@@ -12,10 +12,11 @@ import {
   plain,
 } from "../kit";
 import { height, rand, PI, seeded, range, pick } from "../land";
-import { streamX, streamY } from "./layout";
+import { lakeBasin, peatBasin, streamChannel, streamX, streamY } from "./layout";
 import { optics, underside } from "./Optics";
 
-function basin(g, x, y, z) {
+function basin({x, y, z, width, length}, columns, rows) {
+  const g = new T.PlaneGeometry(width, length, columns, rows);
   const p = g.attributes.position;
   g.setAttribute(
     "basin",
@@ -30,11 +31,12 @@ function basin(g, x, y, z) {
   return g;
 }
 function channel() {
-  const g = new T.PlaneGeometry(9.6, 795, 10, 795);
+  const { start, end, width } = streamChannel;
+  const g = new T.PlaneGeometry(width, end - start, 10, end - start);
   const p = g.attributes.position,
     depth = [];
   for (let i = 0; i < p.count; i++) {
-    const z = -252.5 - p.getY(i),
+    const z = (start + end) / 2 - p.getY(i),
       x = p.getX(i) + streamX(z),
       y = streamY(z);
     p.setXYZ(i, x, y, z);
@@ -205,7 +207,7 @@ export function createWater(skyPower, sunAngle, rain) {
   };
   seeded(414, banks);
   const render = optics(shared);
-  const surface = basin(new T.PlaneGeometry(880, 760, 304, 264), -250, 0, 305);
+  const surface = basin(lakeBasin, 304, 264);
   const lake = new Reflector(surface, {
     textureWidth: 768,
     textureHeight: 432,
@@ -220,7 +222,7 @@ export function createWater(skyPower, sunAngle, rain) {
     transparent: true,
   });
   lake.rotation.x = -PI / 2;
-  lake.position.set(-250, 0, 305);
+  lake.position.set(lakeBasin.x, lakeBasin.y, lakeBasin.z);
   scene.add(lake);
   function water(g, kind, x, y, z) {
     const mesh = new T.Mesh(
@@ -239,15 +241,9 @@ export function createWater(skyPower, sunAngle, rain) {
     scene.add(mesh);
     return mesh;
   }
-  const ceiling = water(surface, "BELOW", -250, 0, 305);
+  const ceiling = water(surface, "BELOW", lakeBasin.x, lakeBasin.y, lakeBasin.z);
   water(channel(), "STREAM", 0, 0, 0);
-  water(
-    basin(new T.PlaneGeometry(486, 422, 96, 84), 600, 22, 450),
-    "PEAT",
-    600,
-    22,
-    450,
-  );
+  water(basin(peatBasin, 96, 84), "PEAT", peatBasin.x, peatBasin.y, peatBasin.z);
   const reflect = lake.onBeforeRender,
     pos = new T.Vector3(),
     rot = new T.Quaternion();

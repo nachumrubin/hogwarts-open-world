@@ -32,7 +32,7 @@ export function noise(x, z) {
     v,
   );
 }
-import { trails, zone, streamX, island, railwayBridge } from "./world/layout";
+import { trails, zone, streamX, island, railwayBridge, stationPlatform } from "./world/layout";
 import { getHeightAt } from "./world/TerrainManager";
 export const roads = trails.map((line) =>
   line.map(([x, z]) => new T.Vector3(x, 0, z)),
@@ -76,7 +76,12 @@ export const height = getHeightAt,
   river = streamX;
 export const railDeck = (x, z) =>
   abs(x + 765) < 3.35 && z > railwayBridge.start && z < railwayBridge.end;
+export function onStationPlatform(x, z) {
+  const { x: centerX, z: centerZ, width, length } = stationPlatform;
+  return abs(x - centerX) <= width / 2 && abs(z - centerZ) <= length / 2;
+}
 export function ground(x, z) {
+  if (onStationPlatform(x, z)) return max(height(x, z), stationPlatform.top);
   if (railDeck(x, z)) return 23;
   if (bridge(x, z)) return 75;
   if (abs(x + 300) < 12 && abs(z + 177) < 28) return 75.17;

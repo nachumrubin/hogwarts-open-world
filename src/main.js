@@ -1,6 +1,6 @@
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
-import {zone} from './world/layout'
+import {zone, waterLevelAt} from './world/layout'
 import { animateCreatures, residents, settled } from "./creatures";
 import { encounters } from "./encounters";
 import { depths } from "./depths";
@@ -41,6 +41,8 @@ const p = {
   hour: 6.7,
   speed: 1,
   fly: false,
+  flightPitch: 0,
+  flightBank: 0,
   weather: "Clear",
   climate: "Dynamic",
   sensitivity: 1,
@@ -48,6 +50,7 @@ const p = {
 let speed = 0,
   side = 0,
   vertical = 0,
+  pointerTurn = 0,
   bob = 0,
   last = 0,
   q = "Balanced";
@@ -85,7 +88,8 @@ function travel(index) {
     y: index === 11 ? -41 : max(0.46, ground(x, z) + 1.72),
     fly: false,
   });
-  speed = side = vertical = 0;
+  speed = side = vertical = pointerTurn = 0;
+  p.flightPitch = p.flightBank = 0;
 }
 function fly() {
   if (p.ride || p.watch) return;
@@ -131,7 +135,9 @@ document.addEventListener("mousemove", (e) => {
     look(e.movementX, e.movementY);
 });
 function look(dx, dy) {
-  p.yaw += dx * 0.0026 * p.sensitivity;
+  const turn = dx * 0.0026 * p.sensitivity;
+  p.yaw += turn;
+  if (p.fly && !p.watch) pointerTurn += turn;
   p.pitch = clamp(p.pitch - dy * 0.0026 * p.sensitivity, -1.51, 1.51);
 }
 canvas.onpointermove = (e) => {
@@ -189,16 +195,19 @@ function move(dt) {
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
     v = held("Space") - held("KeyC");
-  p.yaw += dt * (held("ArrowRight") - held("ArrowLeft")) * 1.64;
+  const keyTurn = held("ArrowRight") - held("ArrowLeft");
+  const turnRate = clamp(keyTurn + (p.fly ? b : 0), -1, 1) * 1.64;
+  p.yaw += dt * turnRate;
   p.pitch = clamp(
     p.pitch + dt * (held("ArrowUp") - held("ArrowDown")) * 1.24,
     -1.51,
     1.51,
   );
   let ease = 1 - Math.exp(-dt * (p.fly ? 3.4 : sub ? 4.8 : 11)),
-    k = scale / max(1, hypot(a, b));
+    strafe = p.fly ? 0 : b,
+    k = scale / max(1, hypot(a, strafe));
   speed += (a * k - speed) * ease;
-  side += (b * k - side) * ease;
+  side += (strafe * k - side) * ease;
   const forward = sub && p.y < 0 ? speed*cos(p.pitch) : speed;
   let dx = (forward * sin(p.yaw) + side * cos(p.yaw)) * dt,
     dz = (-forward * cos(p.yaw) + side * sin(p.yaw)) * dt;
@@ -219,7 +228,10 @@ function move(dt) {
   } else if (p.fly) {
     vertical +=
       (v * (boost ? 30 : 12) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
-    const y = clamp(p.y + vertical * dt, max(1.3, floor + 0.42), 510);
+    const water = waterLevelAt(p.x, p.z);
+    const overWater = water > floor - 1.72 + 0.08;
+    const clearance = overWater ? water + 0.87 : 1.3;
+    const y = clamp(p.y + vertical * dt, max(clearance, floor + 0.42), 510);
     if (!hit(p.x, y, p.z)) p.y = y;
   } else if (floor < .52 && p.y < 1) {
     // Hold at the surface until a deliberate dive, then follow the gaze.
@@ -236,6 +248,18 @@ function move(dt) {
       p.y + max(-19 * dt, (target - p.y) * (1 - Math.exp(-15 * dt))),
     );
   }
+  if (dt > 0) {
+    const pitch = p.fly
+      ? clamp(Math.atan2(vertical, 17 + Math.abs(speed) * 0.45), -0.51, 0.47)
+      : 0;
+    const bank = p.fly
+      ? clamp((turnRate + pointerTurn / dt) * 0.29, -0.58, 0.58)
+      : 0;
+    const response = 1 - Math.exp(-dt * 6);
+    p.flightPitch += (pitch - p.flightPitch) * response;
+    p.flightBank += (bank - p.flightBank) * response;
+    pointerTurn = 0;
+  }
   if (mirror(p)) {
     side = speed = 0;
     toast("Through the looking glass");
@@ -250,7 +274,7 @@ function move(dt) {
     p.z,
   );
   camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
-  camera.rotation.set(p.pitch, -p.yaw, p.fly ? -side * 0.003 : 0, "YXZ");
+  camera.rotation.set(p.pitch, -p.yaw, p.fly ? -p.flightBank * 0.15 : 0, "YXZ");
   const f =
     (p.dining ? 71 : camera.aspect < 1 ? 72 : 54) +
     (p.fly ? min(13, hypot(speed, side) * 0.31) : 0);

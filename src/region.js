@@ -1,4 +1,4 @@
-import { railwayBridge } from "./world/layout";
+import { railwayBridge, stationPlatform } from "./world/layout";
 import {approved} from "./world/approved";
 import * as T from "three";
 import {
@@ -151,7 +151,8 @@ function hamlet() {
   for (let j = 0; j < 7; j++)
     house(305 + j * 17, -192, 10, 11, 7 + 2 * sin(j), 0);
   house(412, -89, 32, 15, 6, PI / 2, "Hogsmeade Station", brick);
-  box(cobbles, 0xbab39a, 427, 23, -82, 9, 0.47, 76);
+  const { x, z: platformZ, top, bottom, width, length } = stationPlatform;
+  box(cobbles, 0xbab39a, x + 1200, (top + bottom) / 2, platformZ, width, top - bottom, length);
   for (let j = -111; j < -55; j += 14) {
     lamp(422, 23, j, 0.92);
     for (let z of [j - 1, j + 1]) box(plain, oak, 424, 23.5, z, 1, 0.6, 0.17);

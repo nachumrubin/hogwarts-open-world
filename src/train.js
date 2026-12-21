@@ -3,7 +3,7 @@ import { exhaust } from "./exhaust";
 import { diningCar } from "./diningCar";
 import * as T from "three";
 import { scene, block, rod, box, ball, cyl, plain, lit, flush } from "./kit";
-import { cos, sin, tau, hypot } from "./land";
+import { cos, sin, tau, hypot, ground } from "./land";
 import { $, toast } from "./hud";
 const brass = 0xc39953,
   oak = 0x472921;
@@ -124,7 +124,7 @@ export function railway(p) {
       Object.assign(p, {
         ride: false,
         x: -769.6,
-        y: 24.95,
+        y: ground(-769.6, -56) + 1.72,
         z: -56,
         yaw: 0.29,
         pitch: 0.195,
