@@ -83,14 +83,15 @@ export function optics(uniforms) {
         shafts+=smoothstep(.115,.62,mask)*exp(.019*q.y-.046*dist)*stepLen;
       }
       float power=day*(1.-rain*.68);
-      vec3 tint=mix(vec3(.006,.063,.092),vec3(.032,.29,.32),
+      vec3 tint=mix(vec3(.005,.055,.13),vec3(.032,.29,.32),
           clamp(.36+rd.y*.63+origin.y*.008,0.,1.))*(.21+.79*day);
       vec3 col=texture2D(image,st).rgb;
-      vec3 transmission=exp(-d*vec3(.054,.022,.018));
+      vec3 transmission=exp(-d*vec3(.022,.012,.009));
+      transmission*=1.-smoothstep(55.,135.,d);
       float caustic=pattern(p.xz-p.y*slope)*power*exp(.04*min(p.y,0.));
       col*=1.+3.2*caustic*smoothstep(.1,1.,-p.y);
       col=mix(tint,col,transmission);
-      col+=vec3(.55,.94,.83)*power*shafts*(.025+.047*pow(max(dot(rd,light),0.),4.));
+      col+=vec3(.55,.94,.83)*power*shafts*(.014+.035*pow(max(dot(rd,light),0.),4.));
       col*=1.-.46*dot(st-.5,st-.5);
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>

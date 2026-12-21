@@ -1,3 +1,4 @@
+import { lakeFlora } from "./world/LakeFlora";
 import { giantSquid } from "./world/Squid";
 import { lakebed } from "./world/Lakebed";
 import { shoals } from "./world/Shoals";
@@ -30,7 +31,7 @@ export function depths() {
       color: 0xa5e6d7,
       size: 0.066,
       transparent: true,
-      opacity: 0.49,
+      opacity: 0.23,
       depthWrite: false,
       blending: T.AdditiveBlending,
       map: glowTexture(),
@@ -89,7 +90,7 @@ export function depths() {
       add(
         weed,
         algae,
-        pick([0x346b40, 0x547744, 0x7b974c, 0x357966]),
+        pick([0x138f82, 0xc04a75, 0xa7c645, 0x43bca1]),
         x + rand(),
         y + H * 0.5,
         z + rand(),
@@ -126,7 +127,7 @@ export function depths() {
         add(
           weed,
           algae,
-          pick([0x36694b, 0x5c8736, 0x708937]),
+          pick([0x1da695, 0x80ac41, 0xea9542, 0xaf487e, 0x477ba7]),
           x,
           y + h * 0.5,
           z,
@@ -141,6 +142,7 @@ export function depths() {
     flush(false, biome);
     return [giantSquid(), lakebed(), shoals()];
   });
+  const flora = seeded(8294, lakeFlora);
   const squid = new T.Vector3();
   for (let i = 0; i < 8; i++) rand();
   const swimmers = [
@@ -148,6 +150,8 @@ export function depths() {
     creature(biome, "mer", 0.92, 1.2),
     creature(biome, "mer", 1.08, 2.1),
     creature(biome, "mer", 0.94, 3.6),
+    creature(biome, "mer", 1.02, 4.1),
+    creature(biome, "mer", 0.9, 5.7),
   ];
   const light = new T.PointLight(0x8de7f4, 37, 12);
   biome.add(light);
@@ -156,6 +160,8 @@ export function depths() {
     [78, -44, 132],
     [95, -39, 128],
     [86, -10, 132],
+    [77, -33, 97],
+    [96, -37, 107],
   ];
   swimmers.forEach((fish, i) => {
     fish.root.position.set(...routes[i]);
@@ -224,6 +230,7 @@ export function depths() {
     squid.copy(world).sub(biome.position);
     schools(player);
     bed(player);
+    flora(player);
     biome.visible = p.y < 0;
     if (biome.visible) {
       const t = clock.value;

@@ -91,7 +91,7 @@ export const places = [
   ["The Viaduct", -129, -125, -1.57, 0.13],
   ["Boathouse Cove", -320, -28, 0, 0.04],
   ["Highland Stream", streamX(-540) - 8, -540, 1.57, -0.24],
-  ["Sunken Circle", -250, 377, 0, -0.095],
+  ["Sunken Circle", -250, 377, 0, 0.09],
   ["Aragog’s Hollow", 880, 109, 0, 0.01],
   ["Hippogriff Rise", 198, -45, 0, 0.03],
   ["Centaur Highlands", 750, -642, 0, 0],
@@ -101,6 +101,9 @@ export const places = [
 export function location(x, y, z) {
   if (y < -20 && hypot(x+215,z-337)<23) return "Durmstrang Ship";
   if (y < -25 && hypot(x+250,z-355)<30) return "Sunken Circle";
+  if (y < -15 && hypot(x+250,z-337)<60) return "The Pearl Court";
+  if (y < -55) return "The Western Trench";
+  if (y < 0 && height(x, z) > -12) return "The Shallows";
   if (y < 0) return "The Black Depths";
   if (bridge(x, z)) return "The Viaduct";
   if (hypot(x + 399, z + 292) < 18) return "The Crystal Hollow";

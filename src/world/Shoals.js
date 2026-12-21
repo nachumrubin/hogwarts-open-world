@@ -259,6 +259,9 @@ export function shoals() {
           target,
           clamp(2.6 - target.length()) * 0.7,
         );
+        const floor = height(obj.position.x, obj.position.z);
+        if (floor > -1.1) continue;
+        obj.position.y = Math.max(obj.position.y, floor + .65);
         obj.rotation.set(
           0,
           Math.atan2(-rate * 0.64 * cos(a), -rate * sin(a)),

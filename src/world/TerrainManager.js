@@ -12,6 +12,28 @@ const heights = Float32Array.from(
   read(elevations),
   (v) => (v * 290) / 65535 - 50,
 );
+// Sculpt the submerged samples before building terrain, collision and water depth.
+// The southern and eastern banks have sand flats. The western shelf drops into a trench.
+for (let j = 1050; j < 1580; j++) {
+  for (let i = 480; i < 1170; i++) {
+    const k = j * 2048 + i;
+    if (heights[k] >= 0) continue;
+    const x = i * 2500 / 2047 + 250 - 1250;
+    const z = j * 2500 / 2047 - 350 - 1250;
+    const radius = Math.hypot(x / 400, z / 300);
+    if (radius > 1.05) continue;
+    const ripple = Math.sin(x * 0.045 + Math.sin(z * 0.061)) + Math.cos(z * 0.079);
+    const bank = radius + ripple * 0.028 + 0.09 * Math.sin((x + z) * 0.015);
+    const { smoothstep, lerp } = T.MathUtils;
+    const shelf = 1.9 + ripple * 0.54 + 9 * (1 - smoothstep(bank, 0.68, 0.84));
+    const trench = 23 * (1 - smoothstep(Math.hypot((x + 129) / 88, (z - 18) / 118), 0.25, 1));
+    const bed = lerp(-50 - trench, -shelf, smoothstep(bank, 0.32, 0.66));
+    // A channel through the sand flats follows the squid's orbit.
+    const orbit = Math.hypot(x / 89, (z - 121) / 118);
+    const channelDepth = 15 * (1 - smoothstep(Math.abs(orbit - 1), 0.08, 0.36));
+    heights[k] = lerp(heights[k], Math.min(bed, -channelDepth), smoothstep(-heights[k], 0, 5));
+  }
+}
 // Keep the entire stadium foundation level, including the trail up to the stands.
 for (let j = 980; j < 1150; j++) {
   for (let i = 460; i < 650; i++) {

@@ -1,3 +1,4 @@
+import { pearlCourt } from "./PearlCourt";
 import * as T from "three";
 import {
   scene,
@@ -127,19 +128,48 @@ function durmstrang() {
 function village(root) {
   const stoneTint = 0x709792;
   // Ribbed, scallop-like vaulted roofs on open basalt colonnades.
-  const cap = new T.SphereGeometry(1, 80, 26, 0, tau, 0, 1.52);
+  const cap = new T.SphereGeometry(1, 144, 26, 0, tau, 0, 1.52);
   const p = cap.attributes.position;
+  const colors = [];
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i),
       y = p.getY(i),
       a = Math.atan2(x, z);
+    const rib = (1 + cos(a * 12)) / 2;
     const f = 1 + 0.067 * cos(a * 12);
+    const hue = new T.Color(0x512b8b).lerp(new T.Color(0x42c8be), y * y);
+    if (rib > .98 || y < .08) hue.set(0xffbf76);
+    else hue.multiplyScalar(.54 + .46 * rib);
+    colors.push(...hue.toArray());
     p.setXYZ(i, x * f, y + 0.53 * y ** 9 + 0.14 * sin(6 * a) * (1 - y), z * f);
   }
+  cap.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   cap.computeVertexNormals();
+  // Fine growth lines and gold inlay follow the twelve flutes of each canopy.
+  const inlay = paint(256, 512, (g, w, h) => {
+    g.fillStyle = "#b8b0cd";
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 44; i++) {
+      g.strokeStyle = i % 6 === 0 ? "#ffebb2" : "#d3d1e6";
+      g.lineWidth = i % 6 === 0 ? 3 : 1;
+      g.beginPath();
+      g.moveTo(0, i * 12);
+      g.quadraticCurveTo(w / 2, i * 12 + 83, w, i * 12);
+      g.stroke();
+    }
+    g.fillStyle = "#fff7d0";
+    for (let i = -4; i <= 4; i++) {
+      g.beginPath();
+      g.arc(w / 2 + i * 24, h - 42 - 3 * i * i, 8 - Math.abs(i), 0, tau);
+      g.fill();
+    }
+  });
+  inlay.wrapS = T.RepeatWrapping;
+  inlay.repeat.x = 12;
   const shell = new T.MeshStandardMaterial({
-    map: texture("rock_face_03"),
+    map: inlay,
+    vertexColors: true, roughness: .32, emissive: 0x180e2c,
     side: T.DoubleSide,
   });
   const arch = new T.TorusGeometry(1, 0.115, 9, 26, Math.PI);
@@ -152,7 +182,16 @@ function village(root) {
     [-276, 338, 6, 7],
   ]) {
     const y = height(x, z) - 0.5;
-    add(cap, shell, 0xc7ebe0, x, y + h, z, r * 1.28, r * 0.8, r * 1.28);
+    const crown = y + h + r * .8 * 1.53;
+    ball(lit, 0xffd687, x, crown, z, .75, 1.25, .75);
+    for(let j=0;j<12;j++){
+      const a=j*tau/12;
+      const X=x+r*1.28*sin(a), Z=z+r*1.28*cos(a);
+      const drop=.68+.44*cos(a*3);
+      rod(plain,0xe6ba74,X,y+h+.24,Z,X,y+h-drop,Z,.035);
+      ball(lit,0xffc871,X,y+h-drop,Z,.18,.41,.18);
+    }
+    add(cap, shell, 0xffffff, x, y + h, z, r * 1.28, r * 0.8, r * 1.28);
     for (let i = 0; i < 8; i++) {
       const a = (i * tau) / 8,
         X = x + r * sin(a),
@@ -187,6 +226,17 @@ function village(root) {
       );
       if (i % 2 === 0)
         ball(lit, 0x7affdc, X, y + h * 0.63, Z, 0.84, 0.97, 0.86);
+    }
+    // Cradles of overlapping shell valves surround a clutch of young pearls.
+    for (let i = 0; i < 3; i++) {
+      const a = 2.1 + i * 1.1;
+      const X = x + r * .68 * sin(a), Z = z + r * .68 * cos(a);
+      for (let j = -3; j <= 3; j++) {
+        ball(plain, 0xe484a2, X + j * .26, y + 1.35, Z, .54, 2.1, .52, 0, -.48, -j * .19);
+      }
+      ball(plain, 0xffc1a7, X, y + .91, Z + .55, 2.3, .7, 1.8);
+      for(let j = -1; j <= 1; j++)
+        ball(lit, 0xffecaf, X + j * .41, y + 1.31, Z + .57, .48);
     }
     for (let j = 0; j < 5; j++) {
       const a = (j * tau) / 5,
@@ -233,6 +283,7 @@ export function lakebed() {
   scene.add(group);
   group.add(durmstrang());
   village(group);
+  pearlCourt(group);
   const outcrops = new T.DodecahedronGeometry(1, 1);
   for (let i = 0; i < 430; i++) {
     const a = tau * rand(),
@@ -240,7 +291,7 @@ export function lakebed() {
     const x = -250 + 395 * r * cos(a),
       z = 350 + 295 * r * sin(a),
       y = height(x, z);
-    if (y > -7 || Math.hypot(x + 243, z - 350) < 43) continue;
+    if (y > -7 || Math.hypot(x + 250, z - 340) < 60) continue;
     const scale = Math.min(range(1, 11), -y * 0.4);
     for (let j = 0; j < 6; j++) {
       const s = scale * range(0.32, 1);

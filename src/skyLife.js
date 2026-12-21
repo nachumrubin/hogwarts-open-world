@@ -12,7 +12,7 @@ export const houses = [
 ];
 let riderAsset;
 export function loadRider() {
-  const url = globalThis.highlandSport?.["rider.glb"] || "/quidditch/rider.glb";
+  const url = globalThis.highlandSport?.["rider.glb"] || import.meta.env.BASE_URL + "quidditch/rider.glb";
   return (riderAsset ??= new GLTFLoader(new T.LoadingManager())
     .loadAsync(url)
     .then((gltf) => gltf.scene)

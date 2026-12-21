@@ -114,7 +114,7 @@ export function sky(renderer) {
       (weather === "Mist" ? 0.0035 : wet * 0.00105);
     if (underwater) {
       fog.color.set(0x11505a).multiplyScalar(0.27 + light * 0.73);
-      fog.density = 0.008;
+      fog.density = 0.005;
     }
     ambient.color.set(0xaccbff).lerp(new T.Color(0xfff4ef), light * 0.52);
     ambient.groundColor.set(0x82726e);
@@ -197,7 +197,9 @@ export function terrain() {
  vec2 p=wp.xz*2.3;
  vec2 n=p+sin(p.yx*1.4+clock*.83)+.33*cos(p*3.1-clock);
  float f=pow(1.-abs(sin(n.x+.58*sin(n.y))+cos(n.y+clock*.4))*.5,12.);
- base=base*vec3(.55,1.73,1.66)+vec3(.04,.18,.15)*f;
+ vec3 sand=vec3(.37,.34,.23)*(.65+st.r+.08*sin(p.x*2.+sin(p.y)));
+ base=mix(base*vec3(.55,1.73,1.66),sand,smoothstep(.76,.96,slope)*smoothstep(-18.,-1.,wp.y));
+ base+=vec3(.19,.29,.23)*f;
  }
  diffuseColor.rgb*=base;`,
       );

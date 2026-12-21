@@ -195,7 +195,7 @@ function loadAssets() {
   return Promise.all([
     ...["stadium", "quaffle", "bludger", "snitch"].map(async (name) => {
       const path = name + ".glb";
-      const url = globalThis.highlandSport?.[path] || "/quidditch/" + path;
+      const url = globalThis.highlandSport?.[path] || import.meta.env.BASE_URL + "quidditch/" + path;
       return (await loader.loadAsync(url)).scene;
     }),
     loadRider(),

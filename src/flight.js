@@ -45,7 +45,7 @@ async function loadFlight() {
   const [template, model] = await Promise.all([
     loadRider(),
     loader.loadAsync(
-      globalThis.highlandSport?.["nimbus.glb"] || "/quidditch/nimbus.glb",
+      globalThis.highlandSport?.["nimbus.glb"] || import.meta.env.BASE_URL + "quidditch/nimbus.glb",
     ),
   ]);
   const rider = clone(template);

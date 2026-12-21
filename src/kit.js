@@ -8,7 +8,7 @@ const loader = new T.TextureLoader(),
   maps = {};
 export function texture(key) {
   if (!maps[key]) {
-    const path = globalThis.labArt?.[key] || "/art/" + key + ".jpg";
+    const path = globalThis.labArt?.[key] || import.meta.env.BASE_URL + "art/" + key + ".jpg";
     const t = globalThis.hostedLab && globalThis.queueLabArt
       ? globalThis.queueLabArt(path, loader)
       : loader.load(path);

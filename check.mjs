@@ -289,7 +289,8 @@ async function check() {
     walk("KeyW", 165);
     const hall = debug.p.z;
     debug.travel(11);
-    walk("Space", 55);
+    // Allow ten seconds to ascend from the 41 m Sunken Circle at 4.6 m/s.
+    walk("Space", 200);
     const surface = debug.p.y;
     walk("KeyC", 33);
     const deep = debug.p.y;

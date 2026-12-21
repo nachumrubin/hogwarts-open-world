@@ -11,7 +11,7 @@ const assets = new Map();
 export const residents = [];
 async function read(name) {
   const embedded = globalThis.highlandWildlife?.[name];
-  const response = await fetch(embedded || "/creatures/" + name);
+  const response = await fetch(embedded || import.meta.env.BASE_URL + "creatures/" + name);
   if (!response.ok) throw Error("Could not load " + name);
   const bytes = await response.arrayBuffer();
   if (new Uint8Array(bytes)[0] !== 31) return bytes;

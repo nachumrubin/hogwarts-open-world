@@ -294,6 +294,8 @@ export function hud(p, travel, fly, sound, quality) {
       }
       el.onclick = () => {
         travel(i);
+        // Release the destination so Space can surface the swimmer without travelling again.
+        el.blur();
         close();
       };
       $(pin ? "#chart" : "#destinations").append(el);

@@ -176,6 +176,12 @@ const fragment = `
    body*=(.12+.88*day)*(.89+.36*n.x);
    float glint=pow(max(dot(R,sunDir),0.),320.)*(1.-rain)*day;
    float alpha=mix(.19+.78*opacity,1.,max(F,foam));
+   #ifdef LAKE
+   float absorption=1.-exp(-depth*.085);
+   body=mix(vec3(.09,.52,.46),vec3(.008,.105,.16),smoothstep(1.,24.,depth));
+   body*=(.12+.88*day)*(.89+.36*n.x);
+   alpha=mix(.07+.92*absorption,1.,max(F,foam));
+   #endif
    vec3 col=mix(body,mirror*vec3(.88,.95,.98),min(1.,(F+.065)/alpha));
    col+=glint*mix(vec3(2.3,2.,1.64),vec3(3.,1.4,.46),skyPower);
    col=mix(col,vec3(.75,.88,.82)*(.08+.92*day),foam);
