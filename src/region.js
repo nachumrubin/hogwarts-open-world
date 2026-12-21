@@ -1,3 +1,4 @@
+import { highStreet } from "./world/Village";
 import { railwayBridge, stationPlatform } from "./world/layout";
 import {approved} from "./world/approved";
 import * as T from "three";
@@ -70,7 +71,7 @@ export function house(x, z, w, d, h, a, shop, material = plain, style = {}) {
   const plaster = style.wall ?? (material === plain
       ? pick([0xbba78d, 0xb89e7c, 0x9e998c, 0x97877e])
       : 0xd2c6b7);
-  block(x, z, a ? d : w, a ? w : d, y - 3, h + w * 0.51 + 3);
+  block(x, z, a ? d : w, a ? w : d, y - 3, h + w * (style.pitch ?? 0.51) + 3);
   wall(material, plaster, 0, h * 0.5 - 1, 0, w, h + 2, d);
   wall(brick, 0xb0afa2, 0, -0.42, 0, w + 0.4, 3.5, d + 0.4);
   gable(
@@ -119,38 +120,22 @@ export function house(x, z, w, d, h, a, shop, material = plain, style = {}) {
   );
 }
 function hamlet() {
-  const shops = [
-    "The Copper Kettle",
-    "Star & Quill",
-    "Honey Lane",
-    "The Three Owls",
-    "Briar Books",
-    "Moonwort",
-    "Hearth & Harp",
-    "The Silk Cloak",
-  ];
-  for (let s of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      let z = -18 - i * 16;
-      if (i === 3 || i === 6) continue;
-      let x = 351 - 8 * sin(z * 0.015) + s * 15;
-      house(
-        x,
-        z,
-        range(8, 12),
-        range(8, 13),
-        range(6.8, 9),
-        (-s * PI) / 2,
-        shops.shift(),
-      );
-      let X = x - s * 8;
-      lamp(X, height(X - 1200, z), z);
-      if (i % 2) house(x + s * 18, z + range(-7, 6), 9, 10, 6, 0);
-    }
+  highStreet();
+  house(412, -89, 32, 15, 6, PI / 2, "Hogsmeade Station", brick, { pitch: 0.29 });
+  // The station's west gable overlooks the village approach.
+  for (let z = -101; z <= -77; z += 4) {
+    windowAt(404.37, 25.7, z, 1.92, 3.5, -PI / 2, z % 3 !== 0);
+    box(plain, oak, 404.39, 26, z + 2, .25, 6, .22);
   }
-  for (let j = 0; j < 7; j++)
-    house(305 + j * 17, -192, 10, 11, 7 + 2 * sin(j), 0);
-  house(412, -89, 32, 15, 6, PI / 2, "Hogsmeade Station", brick);
+  box(plain, oak, 404.38, 29, -89, .25, .27, 32);
+  for (const s of [-1,1]) {
+    for (let k = 1; k <= 3; k++) {
+      const h = (4 - k) * 2.32;
+      box(plain, oak, 404.38, 29 + h / 2, -89 + s * k * 4, .24, h, .24);
+    }
+    windowAt(404.37, 31.45, -89 + s*6, 1.72, 2.77, -PI / 2, true);
+  }
+  placard("Hogsmeade Station", 404.34, 31.5, -89, -PI / 2);
   const { x, z: platformZ, top, bottom, width, length } = stationPlatform;
   box(cobbles, 0xbab39a, x + 1200, (top + bottom) / 2, platformZ, width, top - bottom, length);
   for (let j = -111; j < -55; j += 14) {

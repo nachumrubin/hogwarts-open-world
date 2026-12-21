@@ -444,6 +444,11 @@ progress::-webkit-progress-value {
   }
 }
 @media (pointer: coarse) {
+  output {
+    bottom: min(235px, 65vh);
+    font-size: 14px;
+    width: 75vw;
+  }
   #touch {
     display: block;
   }
@@ -476,7 +481,31 @@ progress::-webkit-progress-value {
     transform: translate(var(--x, 0), var(--y, 0));
   }
   #touch #sink {
-    bottom: 95px;
+    bottom: 115px;
+  }
+  #touch #rise {
+    bottom: 175px;
+  }
+  #boost:not([hidden]) {
+    position: absolute;
+    right: 82px;
+    bottom: 147px;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: 1px solid #ffe3a3b0;
+    background: #05161990;
+    color: var(--gold);
+    font-size: 12px;
+  }
+  #boost[aria-pressed="true"] {
+    background: var(--gold);
+    color: #13242c;
+    text-shadow: none;
+    box-shadow: 0 0 16px #ffd27488;
   }
   #map {
     bottom: auto;

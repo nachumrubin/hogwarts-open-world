@@ -76,7 +76,20 @@ terrain();
 landmark(castle,-241,37,-180);
 nature();
 region();
+// A tap leaves both thumbs free for steering and altitude. Secondary
+// touches (while holding the stick) do not always generate a click.
+const boostButton = $("#boost");
+let touchBoost = false;
+function setBoost(enabled) {
+  touchBoost = enabled;
+  boostButton.setAttribute("aria-pressed", String(enabled));
+}
+boostButton.onpointerdown = () => setBoost(p.fly && !touchBoost);
+boostButton.onclick = (e) => {
+  if (e.detail === 0) setBoost(p.fly && !touchBoost);
+};
 function travel(index) {
+  setBoost(false);
   const [, x, z, yaw, pitch] = places[index];
   Object.assign(p, {
     x,
@@ -99,9 +112,12 @@ function fly() {
     return;
   }
   p.fly = !p.fly;
+  setBoost(false);
   if (p.fly) {
     vertical = 8;
-    toast("Space to rise  ·  C to descend  ·  Shift to boost");
+    toast(matchMedia("(pointer: coarse)").matches
+      ? "↑ ↓ to change height  ·  Tap Boost for speed"
+      : "Space to rise  ·  C to descend  ·  Shift to boost");
   } else {
     speed *= 0.1;
     side *= 0.1;
@@ -113,7 +129,10 @@ addEventListener("keydown", (e) => {
   if (!$("dialog").open) keys.add(e.code);
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => {
+  keys.clear();
+  setBoost(false);
+});
 let drag = null,
   joy = [0, 0];
 canvas.onpointerdown = (e) => {
@@ -177,7 +196,7 @@ function move(dt) {
     speed = side = 0;
     return;
   }
-  const boost = held("ShiftLeft") || held("ShiftRight"),
+  const boost = held("ShiftLeft") || held("ShiftRight") || (p.fly && touchBoost),
     sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
   p.swimming=sub;

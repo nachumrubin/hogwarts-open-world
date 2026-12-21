@@ -26,7 +26,7 @@ Open http://localhost:3000. The first load constructs the terrain, meshes and fo
 | P                                  | Set time, speed, weather, rendering quality and sensitivity               |
 | H, U, V                            | Controls, hide interface, sound                                           |
 
-Touch controls include a movement pad, drag to look, vertical controls and contextual buttons. Desktop is the primary target. The **Sunken Circle** destination starts underwater. The **Great Lake** destination returns to the opening view.
+Touch controls include a movement pad, drag to look, vertical controls and contextual buttons. In flight, tap **Boost** beside the altitude arrows to accelerate while steering. Tap it again to return to normal speed. Landing or travelling switches Boost off. The **Sunken Circle** destination starts underwater. The **Great Lake** destination returns to the opening view.
 
 ## New routes
 
@@ -34,6 +34,7 @@ Touch controls include a movement pad, drag to look, vertical controls and conte
 - Choose **Sunken Circle** to visit the merpeople at a depth of 41 metres. Swim northeast toward the masts of the Durmstrang ship.
 
 - Visit **Siren’s Rest** in clear weather between 07:00 and 18:30. Three mermaids swim ashore to rest on the rocks. Give them about nine seconds after the weather clears.
+- Choose **Hogsmeade** to walk the cobbled high street. Look for the hanging signs, lit shop displays and the turreted houses above them.
 - At **Hogsmeade Station**, press E to board. Press R once for a seat in the dining car with the students and sweets trolley, then again for a view of the viaduct. The train reaches the southern edge in 78 seconds and returns to the station. Press E to leave early.
 - Select **Hogwarts Castle**. Walk up to the owl on the right of the path and use E to open the post. Watch for riders above the lake and other owls swooping past the towers.
 - Visit **Unicorn Glades**. Walk slowly around the mare and foal. Follow the trail north to the Centaur Highlands. At **Aragog’s Hollow**, pluck the web.

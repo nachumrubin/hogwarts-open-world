@@ -301,6 +301,10 @@ export function hud(p, travel, fly, sound, quality) {
       $(pin ? "#chart" : "#destinations").append(el);
     }
   }
+  if (matchMedia("(pointer: coarse)").matches) {
+    $("#controls p").textContent =
+      "Drag to look around. Steer with the stick and use ↑ and ↓ for height. Tap Boost while flying to speed up, then tap again to slow down.";
+  }
   for (let [act, key] of [
     ["Walk or steer", "W A S D"],
     ["Look around", "Mouse / Arrows"],
@@ -351,6 +355,7 @@ export function hud(p, travel, fly, sound, quality) {
         ? "Night"
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
+    $("#boost").hidden = !p.fly || p.ride || p.watch;
     $("#broom b").textContent = p.fly ? "Land" : "Mount Broom";
     mapDraw(mini, p.x, p.z, 165, p);
     compass(p.yaw);

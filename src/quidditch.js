@@ -73,7 +73,7 @@ function blend(a, b, f) {
   );
 }
 const shaft = [-0.58, 0.265, 1];
-const steering = hand(
+const racingGrip = hand(
   V(-0.381, -0.012, 0.515),
   grip(shaft, [0.46, -0.84, 0.49]),
   V(0.044, 0, 0.082),
@@ -230,7 +230,18 @@ function makeArm(scene, bone, side) {
 const batAxis = V(-0.46, 0.888, 0).normalize();
 const batAlign = Q().setFromUnitVectors(batAxis, V(0, 1, 0));
 const batHandle = V(-0.024, -0.027, 0);
-export function mountRider(scene, role) {
+export function mountRider(scene, role, broom) {
+  const steering = broom
+    ? hand(
+        broom.position,
+        grip(
+          forward.clone().applyQuaternion(broom.quaternion).toArray(),
+          [0.46, -0.84, 0.49],
+        ),
+        racingGrip.offset,
+        racingGrip.flex,
+      )
+    : racingGrip;
   const bone = (name) => scene.getObjectByName(name);
   const [spine, chest, neck, head, mantle, ball, bat, iron, orb] = [
     "Spine",

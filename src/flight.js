@@ -82,7 +82,6 @@ async function loadFlight() {
   ]);
   const rider = clone(template);
   splitBroom(rider);
-  const rig = mountRider(rider, "Seeker");
   // Map the source's diagonal shaft to +Z before removing the stirrups.
   const wood = model.scene.getObjectByProperty("isMesh", true);
   wood.geometry
@@ -110,18 +109,21 @@ async function loadFlight() {
     .translate(0, -0.126, -1.19);
   const probes = removeFootrests(wood.geometry);
   wood.name = "Nimbus";
-  wood.rotation.set(-0.107, -Math.atan(0.58), 0, "YXZ");
-  wood.position.set(-0.381, -0.012, 0.515);
+  // The original racing pose is side-on. Centre the boots and head on the
+  // flight axis, then express the straight shaft and grip in rider space.
+  rider.rotation.y = 0.2;
+  rider.position.x = 0.125;
+  wood.position.copy(rider.worldToLocal(new T.Vector3(0, -0.012, 0.61)));
+  wood.rotation.set(-0.107, -rider.rotation.y, 0, "YXZ");
   rider.add(wood);
   const root = new T.Group();
   root.name = "Player on Nimbus";
   root.add(rider);
-  rider.rotation.y = 0.34;
+  const rig = mountRider(rider, "Seeker", wood);
   const grip = wood.clone();
   rig.pose(0);
   grip.add(steeringGlove(rider, wood));
-  grip.rotation.set(-0.048, Math.PI + 0.4, 0, "YXZ");
-  grip.position.set(0.185, -0.289, -0.79);
+  grip.position.set(0, -0.37, -0.79);
   grip.visible = root.visible = false;
   camera.add(grip);
   scene.add(root);
@@ -143,7 +145,7 @@ export function broom() {
   function follow(p) {
     eye.set(p.x, p.y - (p.fly ? 0.18 : 0.4), p.z);
     boom
-      .set(0.43, 0.65, p.fly ? 4.05 : 3.65)
+      .set(p.fly ? 0 : 0.43, 0.65, p.fly ? 4.05 : 3.65)
       .applyQuaternion(camera.quaternion);
     let t = 0;
     for (let i = 1; i <= 24; i++) {
@@ -192,11 +194,11 @@ export function broom() {
     if (flight) {
       const { root, grip, rig, wood, probes } = flight;
       grip.visible = active && p.fly && !third;
-      grip.position.y = -0.289 + 0.009 * sin(t * 3);
+      grip.position.y = -0.37 + 0.009 * sin(t * 3);
       grip.rotation.set(
         -0.048 + clamp(p.pitch - p.flightPitch, -0.54, 0.54),
-        Math.PI + 0.4 - p.flightBank * 0.19,
-        0.94 + p.flightBank * 0.58,
+        Math.PI - p.flightBank * 0.19,
+        p.flightBank * 0.58,
         "YXZ",
       );
       root.visible = !!third && p.fly;

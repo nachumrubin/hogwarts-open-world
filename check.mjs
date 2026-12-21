@@ -364,9 +364,31 @@ async function check() {
     Object.assign(debug.p, { x: -256, z: -143, yaw: 0 });
     walk("KeyW", 72);
     const portal = debug.p.x;
-    return { hall, surface, deep, portal };
+    debug.travel(6);
+    walk("KeyW", 550);
+    const street = debug.p.z;
+    const boost = document.querySelector("#boost");
+    const flightDistance = (accelerate) => {
+      debug.travel(6);
+      debug.p.y = 80;
+      debug.fly();
+      if (accelerate) boost.click();
+      const start = debug.p.z;
+      walk("KeyW", 20);
+      debug.fly();
+      return start - debug.p.z;
+    };
+    const cruise = flightDistance(false);
+    const fast = flightDistance(true);
+    return {
+      hall, surface, deep, portal, street, cruise, fast,
+      landed: boost.getAttribute("aria-pressed"),
+    };
   });
   console.log(route);
+  assert.ok(route.street < -169, "High street should be walkable end to end");
+  assert.ok(route.cruise > 12 && route.fast > route.cruise * 2);
+  assert.equal(route.landed, "false");
   assert.ok(
     route.hall < -156 &&
       route.surface > 0.1 &&
