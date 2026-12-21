@@ -110,6 +110,10 @@ async function check() {
           pitch: -0.58,
           yaw: -0.18,
         });
+      } else if (v === "17") {
+        d.travel(17);
+        Object.assign(d.p, {hour:12, climate:"Clear"});
+        d.clock.value += 10;
       } else if (v === "night") {
         d.p.hour = 23;
         d.travel(1);
@@ -128,6 +132,7 @@ async function check() {
         owl: ["owl"],
         4: ["unicorn"],
         14: ["centaur"],
+        17: ["mer"],
         herd: ["unicorn"],
         twig: ["twig"],
         vale: ["night"],
@@ -142,6 +147,20 @@ async function check() {
           throw Error("Missing animated creature " + id);
       }
     }, v);
+    if (v === "compartment") {
+      await p.waitForFunction(
+        () =>
+          debug.scene
+            .getObjectByName("Express dining saloon")
+            .children.filter((c) => c.userData.student).length === 6,
+      );
+      assert.ok(
+        await p.evaluate(() => {
+          debug.draw();
+          return debug.p.dining;
+        }),
+      );
+    }
     if (v === "watch")
       assert.equal(await p.evaluate(() => debug.p.watch), true);
     if (v === "goal")
@@ -154,6 +173,53 @@ async function check() {
       quality: 92,
       timeout: 90000,
     });
+    if (v === "17") {
+      const resting = await p.evaluate(() => {
+        const count = () =>
+          debug.residents.filter((a) => a.rest && a.rig?.visible).length;
+        const samples = [count()];
+        for (const [hour, weather] of [
+          [12, "Rain"],
+          [12, "Clear"],
+          [22, "Clear"],
+        ]) {
+          debug.clock.value += 10;
+          debug.dive({ ...debug.p, hour, weather });
+          samples.push(count());
+        }
+        debug.p.climate = "Dynamic";
+        return samples;
+      });
+      assert.deepEqual(resting, [3, 0, 3, 0]);
+    }
+    if (v === "compartment") {
+      const trip = await p.evaluate(() => {
+        // The ride scenario has already advanced ten seconds from the platform.
+        const exhaust = debug.scene.getObjectByName("Chimney exhaust");
+        function trail(dt) {
+          debug.rail(dt);
+          const density = exhaust.geometry.getAttribute("density");
+          const pose = exhaust.matrix.clone();
+          const offsets = [];
+          for (let i = 0; i < exhaust.count; i++) {
+            if (density.getX(i) < 0.2) continue;
+            exhaust.getMatrixAt(i, pose);
+            offsets.push(pose.elements[14]);
+          }
+          return offsets;
+        }
+        const outbound = trail(35);
+        const tunnel = trail(33);
+        const farEnd = debug.p.z;
+        const returning = trail(33);
+        debug.rail(46);
+        return { farEnd, aboard: debug.p.ride, outbound, tunnel, returning };
+      });
+      assert.ok(trip.farEnd > 1232 && trip.farEnd < 1234 && !trip.aboard);
+      assert.ok(trip.outbound.some(z => z < -40));
+      assert.equal(trip.tunnel.length, 0);
+      assert.ok(trip.returning.some(z => z > 40));
+    }
     if (v === "1") {
       await p.keyboard.press("e");
       await p.locator("#letter").waitFor({ state: "visible", timeout: 3000 });

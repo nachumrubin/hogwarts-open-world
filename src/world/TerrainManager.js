@@ -1,4 +1,5 @@
 import * as T from "three";
+import { island, railwayBridge } from "./layout";
 import { decode } from "fast-png";
 import elevations from "../assets/heightmap_2048.png?inline";
 import splat from "../assets/splatmap_1024.png?inline";
@@ -32,6 +33,31 @@ for (let j = 1050; j < 1580; j++) {
     const orbit = Math.hypot(x / 89, (z - 121) / 118);
     const channelDepth = 15 * (1 - smoothstep(Math.abs(orbit - 1), 0.08, 0.36));
     heights[k] = lerp(heights[k], Math.min(bed, -channelDepth), smoothstep(-heights[k], 0, 5));
+  }
+}
+// A shallow apron joins the islet to the deeper bed without a vertical seam.
+for (let j = 1365; j < 1435; j++) {
+  for (let i = 655; i < 730; i++) {
+    const x = i * 2500 / 2047 - 1250 - island.x;
+    const z = j * 2500 / 2047 - 1250 - island.z;
+    const k = j * 2048 + i;
+    const r = Math.hypot(x / 1.27, z) + 0.5 * Math.sin(x * .45 + z * .23);
+    const shore = 2.65 - 0.025 * r * r + .24 * Math.sin(z * .46);
+    heights[k] = T.MathUtils.lerp(shore, heights[k], T.MathUtils.smoothstep(r, 15, 26));
+  }
+}
+// Cut a pass into the southern mountains and open a valley under the arches.
+for (let j = 1470; j < 2048; j++) {
+  for (let i = 240; i < 555; i++) {
+    const x = Math.abs(i * 2500 / 2047 - 485);
+    const z = j * 2500 / 2047 - 1250;
+    const k = j * 2048 + i;
+    const { smoothstep, lerp } = T.MathUtils;
+    const valley = smoothstep(z, railwayBridge.start, 699) * (1 - smoothstep(z, 941, railwayBridge.end));
+    const floor = 23 - valley * (21 + 1.4 * Math.sin(z * .052));
+    const width = 13 + valley * 45;
+    const pass = lerp(floor, heights[k], smoothstep(x, width, width + 99));
+    heights[k] = lerp(heights[k], pass, smoothstep(z, 548, 580));
   }
 }
 // Keep the entire stadium foundation level, including the trail up to the stands.

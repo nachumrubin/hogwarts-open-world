@@ -1,3 +1,4 @@
+import { railwayBridge } from "./world/layout";
 import {approved} from "./world/approved";
 import * as T from "three";
 import {
@@ -143,7 +144,7 @@ function hamlet() {
         shops.shift(),
       );
       let X = x - s * 8;
-      lamp(X, height(X-1200,z), z);
+      lamp(X, height(X - 1200, z), z);
       if (i % 2) house(x + s * 18, z + range(-7, 6), 9, 10, 6, 0);
     }
   }
@@ -162,9 +163,15 @@ function hamlet() {
     rod(plain, 0x253537, 429, 26, z, 431, 27.2, z, 0.09);
   }
   box(slate, 0x555859, 428, 27.33, -82, 8, 0.36, 69);
-  for (let x of [434.1, 435.9])
-    box(plain, 0x393436, x, 23.26, 0, 0.16, 0.23, 1150);
-  for (let z = -575; z < 575; z += 1.29)
+  // Short rails keep depth interpolation stable as the camera crosses the tracks.
+  for (let z = -562.5; z < 1250; z += 25) {
+    box(rock, 0x988e81, 435, 22.956, z, 3.97, 0.202, 25);
+    for (const x of [434.1, 435.9]) {
+      box(plain, 0x423637, x, 23.26, z, 0.13, 0.21, 25);
+      box(plain, 0x887f75, x, 23.35, z, 0.16, 0.05, 25);
+    }
+  }
+  for (let z = -575; z < 1250; z += .85)
     box(plain, oak, 435, 23.07, z, 3, 0.19, 0.31);
   for (let z = -551; z < 550; z += 29) {
     if (z < -42 && z > -129) continue;
@@ -178,11 +185,93 @@ function hamlet() {
       }
     }
   }
-  for (let z of [-549, 549]) {
+  railViaduct();
+  for (let z of [-549, 1245]) {
     for (let s of [-1, 1]) box(brick, 0xb6b0a2, 435 + s * 5, 27, z, 3, 12, 16);
     box(brick, 0xb6b0a2, 435, 34, z, 14, 4, 16);
+    if (z > 0) {
+      // Retain a clear bore for the locomotive, chimney and front camera.
+      box(plain, 0x100e0c, 435, 27.5, z + 7, 7.1, 10, 0.25);
+      box(stone, 0xc6b79c, 435, 35.9, z - 8, 15, 0.65, 1);
+      for (const side of [-1, 1]) {
+        const edge = 435 + side * 6;
+        box(stone, 0xc6b79c, edge, 28.7, z - 8, 1.2, 12.6, 1.3);
+        box(stone, 0xdccbb3, edge, 34.7, z - 8, 1.7, 0.9, 1.8);
+        boulder(435 + side * 15, 27, z + 1, 13, 22, 18);
+      }
+      for (let j = 0; j < 19; j++) {
+        const a = ((j + 0.5) * PI) / 19;
+        box(
+          stone,
+          0xcbb995,
+          435 + 3.94 * cos(a),
+          28.6 + 3.94 * sin(a),
+          z - 7.8,
+          1,
+          0.69,
+          1,
+          0,
+          0,
+          a,
+        );
+      }
+    }
     for (let j = 0; j < 22; j++)
-      boulder(435 + range(-14, 14), 37, z + range(-7, 7), 15, 12, 15);
+      boulder(
+        435 + range(-14, 14),
+        z > 0 ? 39 : 37,
+        z + range(-7, 7) + (z > 0 ? 9 : 0),
+        15,
+        12,
+        15,
+      );
+  }
+}
+function railViaduct() {
+  const { start, span, count } = railwayBridge;
+  const profile = new T.Shape();
+  profile.moveTo(-12, 0);
+  profile.lineTo(-10, 0);
+  profile.absarc(0, 0, 10, PI, 0, true);
+  profile.lineTo(12, 0);
+  profile.lineTo(12, 11);
+  profile.lineTo(-12, 11);
+  profile.closePath();
+  const arch = new T.ExtrudeGeometry(profile, {
+    depth: 6,
+    bevelEnabled: false,
+  });
+  arch.translate(0, 0, -3);
+  const masonry = new T.MeshLambertMaterial({ map: stone.map });
+  const uv = arch.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) / 6, uv.getY(i) / 6);
+  for (let i = 0; i <= count; i++) {
+    const z = start + i * span;
+    box(brick, 0xb8a28b, 435, 5, z, 6, 14, 4);
+    box(stone, 0xddc5aa, 435, 11, z, 6.6, 0.74, 4.6);
+    if (i === count) break;
+    add(arch, masonry, 0xc4aa8e, 435, 11, z + 12, 1, 1, 1, PI / 2);
+    box(cobbles, 0x877b6e, 435, 22.43, z + 12, 6.8, 1.1, span);
+    for (const side of [-1, 1]) {
+      box(stone, 0xb09d87, 435 + side * 3.23, 23.32, z + 12, 0.4, 1.05, span);
+      box(plain, 0xd2b99b, 435 + side * 3.23, 23.9, z + 12, 0.56, 0.16, span);
+    }
+    for (let j = 0; j < 21; j++) {
+      const a = ((j + 0.5) * PI) / 21;
+      box(
+        stone,
+        j === 10 ? 0xfde0ae : 0xd9c1a0,
+        435,
+        11 + 10.43 * sin(a),
+        z + 12 + 10.43 * cos(a),
+        6.24,
+        1.53,
+        j === 10 ? 1.38 : 0.9,
+        0,
+        -a,
+      );
+    }
   }
 }
 function garden() {

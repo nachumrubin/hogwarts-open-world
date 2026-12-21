@@ -106,6 +106,12 @@ function attach(a) {
         a.head = a.rig.getObjectByName("Head");
         a.headPose = a.head.quaternion.clone();
       }
+      if (a.id === "mer") {
+        a.fins = [-0.94, -0.59, 0.26, 0.46].map((bend, i) => {
+          const bone = a.rig.getObjectByName("Fin" + i);
+          return { bone, bend, original: bone.quaternion.clone() };
+        });
+      }
       a.actions = Object.fromEntries(
         gltf.animations.map((clip) => [clip.name, a.mixer.clipAction(clip)]),
       );
@@ -214,7 +220,13 @@ export function animateCreatures(p, dt, t, q, audio) {
     action.paused = true;
     // The mixer skips identical samples. Remove last frame's gaze first.
     if (a.head) a.head.quaternion.copy(a.headPose);
+    if (a.fins) for (const fin of a.fins) fin.bone.quaternion.copy(fin.original);
     a.mixer.update(Math.max(dt, Math.min(0.3, t - (a.last ?? t))));
+    // Bend the tail over the ledge, leaving the tip free to flutter.
+    if (a.fins) for (const {bone, bend, original} of a.fins) {
+      original.copy(bone.quaternion);
+      if (a.rest) bone.rotation.x = T.MathUtils.lerp(bone.rotation.x, bend, a.rest);
+    }
     a.last = t;
     if (a.head) {
       a.headPose.copy(a.head.quaternion);

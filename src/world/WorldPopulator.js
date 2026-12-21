@@ -3,7 +3,7 @@ import {treeCards,specimen} from "./specimens";
 import { plain, plane, rod, flush } from "../kit";
 import { height, rand, range, pick, noise, PI } from "../land";
 import { clearing } from "../refuges";
-import { zone, streamX } from "./layout";
+import { zone, streamX, island } from "./layout";
 import { channel } from "./TerrainManager";
 const grid = new Map(),
   cell = (x) => Math.floor(x / 25);
@@ -25,7 +25,9 @@ function reserved(x, z) {
     rect(-580, 50, 109, 61) ||
     rect(-320, -45, 45, 37) ||
     rect(-851, -94, 86, 115) ||
-    rect(-765, 0, 18, 600) ||
+    rect(-765, 325, 17, 930) ||
+    rect(island.x, island.z, 16, 14) ||
+    rect(-792, 883, 15, 370) ||
     rect(140, 60, 35, 32) ||
     rect(-399, -292, 26, 26) ||
     rect(-250, 673, 13, 22) ||

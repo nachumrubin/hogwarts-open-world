@@ -1,3 +1,5 @@
+import { island } from "./layout";
+import { perches } from "./SirensRest";
 import * as T from "three";
 import { creature } from "../creatures";
 import { clock, glowTexture, scene } from "../kit";
@@ -88,7 +90,7 @@ export function lakeMerpeople() {
     return [
       [-255, 577, 4],
       [-89, 446, 4],
-      [-405, 458, 4],
+      [island.x, island.z, 4],
       [-323, 217, 4],
       [-154, 245, 3],
     ].flatMap(([x, z, count]) =>
@@ -97,9 +99,11 @@ export function lakeMerpeople() {
         actor.range = 182;
         actor.radius = 9;
         actor.tint = palette[(index + Math.abs(x)) % palette.length];
-        const radius = 11 + 4.2 * index;
+        const nearIsland = x === island.x;
+        const radius = (nearIsland ? 24 : 11) + 4.2 * index;
         return {
           actor,
+          seat: nearIsland ? perches[index] : undefined,
           x,
           z,
           radius,
@@ -113,14 +117,32 @@ export function lakeMerpeople() {
       }),
     );
   });
+  let lastTime;
   return (player) => {
     const t = clock.value;
+    const dt = lastTime === undefined ? 0 : Math.max(0, t - lastTime);
+    lastTime = t;
+    const sunny =
+      player.weather === "Clear" && player.hour >= 7 && player.hour < 18.5;
     for (const swimmer of swimmers) {
-      const { actor, x, z, radius, angle, rate, interval, delay, jumps } =
-        swimmer;
+      const { actor, x, z, radius, rate, interval, delay, jumps } = swimmer;
+      // Keep the same point on the patrol while approaching and leaving the rocks.
+      if (swimmer.seat) {
+        const progress = swimmer.progress ?? (sunny ? 1 : 0);
+        swimmer.progress = T.MathUtils.clamp(
+          progress + ((sunny ? 1 : -1) * dt) / 9,
+          0,
+          1,
+        );
+        if (progress || swimmer.progress) {
+          swimmer.angle -= rate * dt;
+          // Pause the breach cycle while on land so they never leap on a rock.
+          swimmer.delay += dt;
+        }
+      }
       const sinceStart = t - delay;
       const phase = sinceStart >= 0 ? sinceStart % interval : interval;
-      const heading = angle + rate * t;
+      const heading = swimmer.angle + rate * t;
       const px = x + radius * sin(heading),
         pz = z + radius * cos(heading);
       const rising = !jumps && phase < 8;
@@ -153,6 +175,43 @@ export function lakeMerpeople() {
         bobbing ? "Idle" : "Swim",
         jumping ? 1.4 : bobbing ? 0.82 : 1.03,
       );
+
+      if (swimmer.seat) {
+        const { seat } = swimmer;
+        actor.rest = smooth(0.72, 1, swimmer.progress);
+        if (swimmer.progress > 0) {
+          const blend = smooth(0, 1, swimmer.progress);
+          const bearing = Math.atan2(seat.x - x, seat.z - z);
+          const turn = Math.atan2(
+            sin(heading - bearing),
+            cos(heading - bearing),
+          );
+          const angle = bearing + turn * (1 - blend);
+          const distance = T.MathUtils.lerp(
+            radius,
+            Math.hypot(seat.x - x, seat.z - z),
+            blend,
+          );
+          const X = x + distance * sin(angle),
+            Z = z + distance * cos(angle);
+          const Y = Math.max(
+            height(X, Z) + 0.37,
+            T.MathUtils.lerp(Math.max(depth, floor + 1.45), seat.y, blend),
+          );
+          actor.root.position.set(X, Y, Z);
+          actor.root.visible = player.y < 0 || Y > -2.4;
+          const startYaw = Math.PI / 2 + heading;
+          const change = seat.yaw - startYaw;
+          actor.root.rotation.set(
+            -Math.atan(slope) * (1 - blend),
+            startYaw + blend * Math.atan2(sin(change), cos(change)),
+            0,
+          );
+          actor.pose(actor.rest > 0.01 ? "Idle" : "Swim");
+          swimmer.wake(X, Z, -1, false, false);
+          continue;
+        }
+      }
 
       const impact = jumps && phase >= entryTime;
       const event = jumps ? (impact ? entryTime : thrustTime) : 2.1;

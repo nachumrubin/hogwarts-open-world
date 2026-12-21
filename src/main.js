@@ -252,7 +252,7 @@ function move(dt) {
   camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
   camera.rotation.set(p.pitch, -p.yaw, p.fly ? -side * 0.003 : 0, "YXZ");
   const f =
-    (camera.aspect < 1 ? 72 : 54) +
+    (p.dining ? 71 : camera.aspect < 1 ? 72 : 54) +
     (p.fly ? min(13, hypot(speed, side) * 0.31) : 0);
   if (abs(camera.fov - f) > 0.05) {
     camera.fov += (f - camera.fov) * ease;

@@ -32,7 +32,7 @@ export function noise(x, z) {
     v,
   );
 }
-import { trails, zone, streamX } from "./world/layout";
+import { trails, zone, streamX, island, railwayBridge } from "./world/layout";
 import { getHeightAt } from "./world/TerrainManager";
 export const roads = trails.map((line) =>
   line.map(([x, z]) => new T.Vector3(x, 0, z)),
@@ -74,7 +74,10 @@ export function path(x, z) {
 export const bridge = (x, z) => x >= -235 && x <= 5 && abs(z + 125) < 4.3;
 export const height = getHeightAt,
   river = streamX;
+export const railDeck = (x, z) =>
+  abs(x + 765) < 3.35 && z > railwayBridge.start && z < railwayBridge.end;
 export function ground(x, z) {
+  if (railDeck(x, z)) return 23;
   if (bridge(x, z)) return 75;
   if (abs(x + 300) < 12 && abs(z + 177) < 28) return 75.17;
   return height(x, z);
@@ -87,7 +90,7 @@ export const places = [
   ["Unicorn Glades", 500, -242, -0.07, -0.023],
   ["Quidditch Pitch", -580, 79, 0, 0.36],
   ["Hogsmeade", -851, -56, 0, 0],
-  ["Hogsmeade Station", -776, -56, 0.51, 0],
+  ["Hogsmeade Station", -769.6, -56, 0.29, 0.195],
   ["The Viaduct", -129, -125, -1.57, 0.13],
   ["Boathouse Cove", -320, -28, 0, 0.04],
   ["Highland Stream", streamX(-540) - 8, -540, 1.57, -0.24],
@@ -97,8 +100,10 @@ export const places = [
   ["Centaur Highlands", 750, -642, 0, 0],
   ["Thestral Bog", 600, 458, 0, 0],
   ["Forbidden Forest", 285, 12, 0, 0],
+  ["Siren’s Rest", island.x, island.z + 3, 0, -0.25],
 ];
 export function location(x, y, z) {
+  if (hypot(x - island.x, z - island.z) < 17 && y > -2) return "Siren’s Rest";
   if (y < -20 && hypot(x+215,z-337)<23) return "Durmstrang Ship";
   if (y < -25 && hypot(x+250,z-355)<30) return "Sunken Circle";
   if (y < -15 && hypot(x+250,z-337)<60) return "The Pearl Court";

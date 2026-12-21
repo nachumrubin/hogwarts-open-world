@@ -90,7 +90,7 @@ function cartography() {
   g.stroke()
   g.strokeStyle="#332e27"
   g.setLineDash([9,6])
-  g.beginPath();g.moveTo(485,675);g.lineTo(485,1825);g.stroke()
+  g.beginPath();g.moveTo(485,675);g.lineTo(485,2500);g.stroke()
   g.setLineDash([])
   g.fillStyle = "#b9ab87";
   g.strokeStyle = "#202e2c";

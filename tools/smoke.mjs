@@ -28,10 +28,16 @@ try {
       errors.push(m.text().slice(0, 300));
   });
   page.setDefaultTimeout(95000);
-  await page.setContent(readFileSync("Hogwarts.html", "utf8"), {
-    waitUntil: "domcontentloaded",
-    timeout: 100000,
+  // Send the single-file game in chunks to avoid a 110 MB DevTools message.
+  const html = readFileSync("Hogwarts.html", "utf8");
+  const chunk = 2 ** 20;
+  await page.evaluate(() => {
+    document.open();
   });
+  for (let i = 0; i < html.length; i += chunk) {
+    await page.evaluate((part) => document.write(part), html.slice(i, i + chunk));
+  }
+  await page.evaluate(() => document.close());
   await page.locator("#load").waitFor({ state: "detached", timeout: 90000 });
   await page.keyboard.press("h");
   await page.locator("dialog[open]").waitFor({ timeout: 75000 });

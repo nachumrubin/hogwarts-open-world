@@ -1,8 +1,9 @@
 import { nearTree } from "../world/WorldPopulator";
 import { zone } from "../world/layout";
 import { hit } from "../kit";
-import { ground, bridge, height } from "../land";
+import { ground, bridge, railDeck, height } from "../land";
 export function floorAt(x, z, y) {
+  if (railDeck(x,z) && y < 22) return height(x,z);
   return bridge(x, z) && y < 70 && height(x, z) < 67
     ? height(x, z)
     : ground(x, z);
@@ -16,6 +17,7 @@ export function canStep(p, x, z) {
   if (p.fly || (p.y < 1 && height(x,z)<p.y-.65)) return true;
   // Use the terrain gradient, allowing the hall threshold and bridge deck.
   if (bridge(x, z) && bridge(p.x, p.z) && p.y > 70) return true;
+  if (railDeck(x,z) && p.y > 22) return true;
   const rise = height(x, z) - height(p.x, p.z);
   return (
     rise <= Math.tan((38 * Math.PI) / 180) * Math.hypot(x - p.x, z - p.z) + 1e-5

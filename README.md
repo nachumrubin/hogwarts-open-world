@@ -33,6 +33,8 @@ Touch controls include a movement pad, drag to look, vertical controls and conte
 - From **The Great Lake**, walk north until you float. Hold C to dive, point where you want to swim, use Shift for speed and hold Space to surface. Touch players use the down and up buttons. Swimming uses first person and restores the prior camera on land. The squid passes the southern shore and breaches roughly every 45 seconds along its route.
 - Choose **Sunken Circle** to visit the merpeople at a depth of 41 metres. Swim northeast toward the masts of the Durmstrang ship.
 
+- Visit **Siren’s Rest** in clear weather between 07:00 and 18:30. Three mermaids swim ashore to rest on the rocks. Give them about nine seconds after the weather clears.
+- At **Hogsmeade Station**, press E to board. Press R once for a seat in the dining car with the students and sweets trolley, then again for a view of the viaduct. The train reaches the southern edge in 78 seconds and returns to the station. Press E to leave early.
 - Select **Hogwarts Castle**. Walk up to the owl on the right of the path and use E to open the post. Watch for riders above the lake and other owls swooping past the towers.
 - Visit **Unicorn Glades**. Walk slowly around the mare and foal. Follow the trail north to the Centaur Highlands. At **Aragog’s Hollow**, pluck the web.
 - At **Hippogriff Rise**, bow and stay a few steps back. Give the hippogriff a moment to answer and take off.

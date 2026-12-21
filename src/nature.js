@@ -1,3 +1,4 @@
+import { sirensRest } from "./world/SirensRest";
 import {populate} from "./world/WorldPopulator";
 import * as T from "three";
 import {
@@ -186,4 +187,5 @@ export function nature() {
     heather = grass(true);
   firCrown = fir;
   populate(fir,oak,blade,heather,boulder);
+  sirensRest(oak,heather,blade,boulder);
 }

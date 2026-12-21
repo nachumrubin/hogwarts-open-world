@@ -1,3 +1,7 @@
+export const island = { x: -405, z: 458 };
+export const railwayBridge = { start: 640, span: 24, count: 15 };
+railwayBridge.end = railwayBridge.start + railwayBridge.span * railwayBridge.count;
+
 export const streamX = (z) =>
   804 -
   (z + 650) * 1.04 +
