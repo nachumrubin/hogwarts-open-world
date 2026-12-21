@@ -1,0 +1,86 @@
+{
+  "rider": {
+    "name": "Quidditch rider",
+    "category": "Humans",
+    "height": 1.48,
+    "task": "01a27601-4db8-7407-8cc3-ef153e1e4099",
+    "original": "quidditch_broom_rider",
+    "tags": "Meshy, Quidditch, rider",
+    "sport": "rider",
+    "changes": "Reweighted sleeves, rebuilt shaft and articulated leather gloves, house dyes, role equipment and hand sockets, stabilized head weights and corrected ball sizes",
+    "license": "Private",
+    "components": [
+      "bat",
+      "quaffle",
+      "bludger",
+      "snitch"
+    ]
+  },
+  "stadium": {
+    "name": "Quidditch stadium",
+    "category": "Architecture",
+    "height": 39,
+    "task": "cb138ac6-9ee1-4545-b688-cdc0e9ad632b",
+    "original": "quidditch_stadium_remesh_300k",
+    "tags": "Meshy, Quidditch, stadium",
+    "sport": "stadium",
+    "changes": "Spaced the goals and added two raised centre hoops",
+    "license": "Private"
+  },
+  "snitch": {
+    "name": "Golden Snitch",
+    "category": "Props",
+    "height": 0.09064,
+    "task": "01a275ba-6c05-7799-b682-1ff137a85941",
+    "original": "Snitch",
+    "tags": "Meshy, Quidditch, snitch",
+    "sport": "snitch",
+    "changes": "Articulated wings, scaled to 3.5 cm orb diameter",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Creator not listed in Meshy task",
+    "url": "Meshy task 01a275ba-6c05-7799-b682-1ff137a85941",
+    "diameter": 0.035
+  },
+  "quaffle": {
+    "name": "Quaffle",
+    "category": "Props",
+    "height": 0.3,
+    "task": "01a275b8-9b15-7341-b0e9-bc309da9299f",
+    "original": "Meshy_AI_Vintage_Leather_Medicine_Ball_20260908_generate",
+    "tags": "Meshy, Quidditch, quaffle",
+    "sport": "quaffle",
+    "changes": "Leather base colour, stitching and grain normal map, scaled to 30 cm diameter",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Creator not listed in Meshy task",
+    "url": "Meshy task 01a275b8-9b15-7341-b0e9-bc309da9299f",
+    "diameter": 0.3
+  },
+  "bludger": {
+    "name": "Bludger",
+    "category": "Props",
+    "height": 0.255,
+    "task": "1cc29d99-5703-42ca-a81e-44e693caadec",
+    "original": "hammered_metal_sphere_remeshed",
+    "tags": "Meshy, Quidditch, bludger",
+    "sport": "bludger",
+    "changes": "Optimized mesh and textures, scaled to 25.5 cm diameter",
+    "license": "Private",
+    "diameter": 0.255
+  },
+  "bat": {
+    "name": "Beater’s bat",
+    "category": "Props",
+    "height": 0.76,
+    "task": "01a275b7-3651-7672-81ca-8c21af405d43",
+    "original": "Meshy_AI_model_20260911_texture",
+    "tags": "Meshy, Quidditch, bat",
+    "sport": "bat",
+    "changes": "Scaled and set grip origin",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Creator not listed in Meshy task",
+    "url": "Meshy task 01a275b7-3651-7672-81ca-8c21af405d43"
+  }
+}
