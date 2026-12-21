@@ -1,0 +1,129 @@
+# Hogwarts • The Highlands
+
+An original, unofficial Three.js exploration game with custom geography and architecture. Start beside the Great Lake at dawn. Fly north to the castle, walk through the doors of the Great Hall, or visit the western village. There is no quest checklist.
+
+## Run locally
+
+Use Node 22.12 or newer, npm and a WebGL 2 browser with hardware acceleration.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. The first load constructs the terrain, meshes and foliage. All game assets and fonts are local. The world resets on reload. Sound starts on the first click or movement. Press V or use the speaker button to mute it. The mix changes with your environment and time of day.
+
+| Input                              | Action                                                                    |
+| ---------------------------------- | ------------------------------------------------------------------------- |
+| WASD, Shift                        | Move, hold to sprint or boost                                             |
+| Drag, or click then move the mouse | Look around. Escape releases the pointer                                  |
+| Arrows                             | Look using the keyboard                                                   |
+| F                                  | Take off or land                                                          |
+| Space, C                           | Rise or descend in flight, surface or dive in water                       |
+| M                                  | Open the atlas and travel to a named place                                |
+| E                                  | Respond to a nearby creature or toggle the Quaffle camera at the pitch    |
+| E, R                               | Board or leave the train at Hogsmeade Station, change camera while aboard |
+| P                                  | Set time, speed, weather, rendering quality and sensitivity               |
+| H, U, V                            | Controls, hide interface, sound                                           |
+
+Touch controls include a movement pad, drag to look, vertical controls and contextual buttons. Desktop is the primary target. The **Sunken Circle** destination starts underwater. The **Great Lake** destination returns to the opening view.
+
+## New routes
+
+- From **The Great Lake**, walk north until you float. Hold C to dive, point where you want to swim, use Shift for speed and hold Space to surface. Touch players use the down and up buttons. Swimming uses first person and restores the prior camera on land. The squid passes the southern shore and breaches roughly every 45 seconds along its route.
+- Choose **Sunken Circle** to visit the merpeople at a depth of 41 metres. Swim northeast toward the masts of the Durmstrang ship.
+
+- Select **Hogwarts Castle**. Walk up to the owl on the right of the path and use E to open the post. Watch for riders above the lake and other owls swooping past the towers.
+- Visit **Unicorn Glades**. Walk slowly around the mare and foal. Follow the trail north to the Centaur Highlands. At **Aragog’s Hollow**, pluck the web.
+- At **Hippogriff Rise**, bow and stay a few steps back. Give the hippogriff a moment to answer and take off.
+- At **Quidditch Pitch**, watch the house match from the grass, fly beside the teams, or press E to track the ball. Press E again or Escape to leave that view.
+
+The 117-second spectator match features 14 riders. Each of the eight possessions has two passes and a shot. A seeded simulation varies passing order, target hoop, keeper reaction and dive speed, and the Seeker race. Formations follow authored flight paths. Goals earn 10 points and the Snitch catch earns 150. The camera follows the final pursuit automatically. Run `node check.mjs match` against the development server for the Chromium flight and full-match test.
+
+## Wildlife
+
+Look on the sapling by the pumpkin fence for the Bowtruckle. The Thestrals gather between the unicorn clearing and Crystal Hollow at dusk. Dive at the Sunken Circle to meet the merpeople. The courtyard owl is the perched Meshy model. The distant flying flock uses the original flying models.
+
+The game includes the optimized animals and all three detail levels in public/creatures. Use a modern WebGL 2 browser with DecompressionStream support. To recreate the separate offline viewer, run `node tools/study.mjs`. Run `CREATURE_STUDY=1 node check.mjs` with Vite running to check habitat and audio behavior.
+
+To rebuild the creature exports, put the original remeshed GLBs in a separate folder using the IDs in rigs/sources.json as filenames. Run `python3 tools/creature_rigs.py /path/to/remeshes` with NumPy, SciPy and Pillow installed. Then run `blender -b -t 2 -P tools/editable.py --` using Blender 4.3.2. The original Meshy downloads are unnecessary to run the game.
+
+## World Asset Lab
+
+Build the lab with `npm ci` and `npm run lab`. Serve `dist-lab/` as a static website or run `python -m http.server 3000 --directory dist-lab` locally. The web build works at a domain root or a subdirectory, including GitHub Pages. Keep the generated folder structure intact. The browser downloads the selected model and any requested distance mesh on demand.
+
+Use a current desktop or mobile browser with WebGL 2. On a narrow screen, tap a category to open the gallery. Tap the inspector button to access editing controls. To check all 49 studies in desktop and mobile Chromium, run `LAB_URL=http://127.0.0.1:3000/ node tools/lab/check-hosted.mjs` while the site is running. The report includes the transferred startup bytes, click-to-render timings, collected JavaScript heap and counts of resident WebGL resources.
+
+**Humans → Student A–D** opens an animated fitting. Students A and C wear skirts by default, B and D wear trousers. Seeds preserve the selected outfit. Choose **Wave wand** or **Hold wand** on the timeline for any of the four students, two professors or two ghosts. The right hand grips the carved wand in those clips. The other clips leave the hands free. Students and both professors have Walk, Idle and Greet clips. The two ghosts have Float, Look around and Bow. Use the timeline to pause and scrub. Export GLB includes the skeleton, fitted clothing, wand and all five clips. Under **Design → Wardrobe**, choose a pleated skirt, trousers or the original base model. Toggle the tie and choose its house colours. The standalone uniforms and tie are under **Wardrobe**, and both professors are under **Humans**. The lab loads the shared wardrobe when you select a student and releases it when you leave the fitting.
+
+**Humans → Quidditch rider** opens the house and position controls in Design. Use **Throw** to compare Chaser passes and shots. The six-second timeline starts in a tucked carry, releases at 2.55 s and receives at 4.47 s. Beaters strike at 2.84 s. Keepers and Seekers lift both hands from riding position and catch at 2.8 s. Set Reach to 1 to hold their hands out while inspecting the grip. The lab and match share runtime animation code in `src/quidditch.js`. The rider and Snitch GLBs contain the weighted skeletons. The procedural motion runs in Three.js. Use **Architecture → Quidditch stadium** for the six hoops and **Props** for the individual balls and bat. The source task IDs, modifications and license records are in `public/quidditch/catalog.json`. The rider includes the private Bludger and CC BY 4.0 bat, Snitch and Quaffle for role previews. Meshy did not supply creator names for the three CC BY assets. Keep private assets in the project owner's environment.
+
+New Meshy imports add **Hogsmeade Cottage**, **Gothic Stone Church**, **Lantern Arch**, and **Lake Rowboat** from your library. They are in Architecture and Props respectively. Each entry lists its Meshy creator, source task, original model name and CC BY 4.0 attribution in Asset record. These are now available in the compact bundled GLBs.
+
+The Meshy collection adds **Props → Clockwork Owl** (34 cm) and **Travel Pack** (64 cm), plus **Creatures → Perched Owl** (38 cm). These are static studies. Choose **Barn owl** for the animated rig. All three models are CC0 1.0 according to Meshy. Their source task IDs and original names are in `tools/lab/meshy/catalog.json`. The browser requests the reduced GLBs on selection. Saved projects reference their IDs and require this edition or later. Use Export GLB for a standalone copy.
+
+- Select a category, then an asset. Use a star to filter favorites. In **Design**, open a section and use **Lock** to keep its current values during generation. An empty section seed follows the master. Try the same master seed on two variations with just the palette locked. Use **Seed grid** to choose a result and **Keep** to name it.
+- **Open rig editor** brings up the original creature tools. Return to design for global scale, proportions, materials and the lab collection. The rig editor's own saved looks remain in the rig project. Creature anatomy adjustments affect the animated tracks. The medium and low meshes come from the game and do not include hand-edited weights or duplicated limbs.
+- Use **Scene** for light, time, camera, wind and surface settings. The top menus select the habitat and weather. **Pin view** pauses and captures a reference for wipe or side-by-side inspection. Choose **Single** to resume free camera movement. **Capture** downloads a clean PNG of the current view.
+- **Inspect** shows estimated memory, geometry, frame time, draw calls, distance and bounds. Change population on human or foliage studies, or select the distance mesh on built-in creatures. Large patches may take longer to export.
+- **Import model** reads a local GLB or a glTF with its buffers and images selected together. Use uncompressed GLB for portability. Imported models retain their existing animation clips and expose material slots and available morphs. They do not acquire a procedural skeleton or modular building parts. **Save project** embeds the imported files in the project.
+- **Open** accepts both .asset.json and legacy .rig.json projects. Save a project before closing. A built-in asset's last auto-saved edit can also be recovered from **Asset record → Restore local draft** when the browser permits local storage. A GLB is an export of the active asset, excluding the scene. Generated people and foliage export static poses. Imported clips and creature animations are retained.
+
+### Opting designs into the game
+
+For a built-in model, check **Approved** in **Asset record**, then use **Export approved preset**. Put the downloaded `.approved.json` in `src/approved/` and rebuild the game. The game selects from the active design and kept looks by placement or actor index. Remove the preset and rebuild to revert. No approval is required to experiment, save projects or export GLBs.
+
+This bridge supports creature coats, scale and surface values, human colors, build and glasses, cottage finishes and roof styles, and foliage specimens. Placement, building footprints, character schedules and original rig files stay under game control. Imported meshes, tower geometry, custom rig edits and behavior previews require separate integration. Lab habitats are compact test scenes. Weather, lighting and sounds are previews, not a full world simulation.
+
+### Creature Rig lab
+
+Open `Creature-Viewer.html` locally in a desktop browser. Use the joint menu for bones that overlap, or click a marker. Use **Focus** to bring the selected joint to the center. **Skeleton** hides the overlay and handles for a clean preview.
+
+- **Pose** lets you scrub a clip, pause and rotate a joint with the rings or degree fields. Corrections apply throughout one clip or all clips. A clip correction is added after the global correction.
+- **Joints** shows the rest pose. Move a pivot with the arrows or metre fields. Enable **Move branch together** to move its descendants too. Select a parent and click **+ Joint** to extend the chain, then assign influence in **Weights**.
+- **Copy limb with surface** duplicates the original mesh region weighted to the selected joint and its children, including their animation. Select the top joint of a leg or wing. Move the copy as a branch to place the cut edge inside the body. Check the seam from several angles during playback. The tool doesn't weld the copied surface to the body.
+- **Weights** displays the selected joint's influence from dark blue to gold. Drag to paint, Shift to reverse, Alt to orbit. The brush follows connected vertices, normalizes the remaining weights and keeps up to four influences per vertex.
+- **Variants** creates individuals from a shared rig. Enter a word or number and click **Generate**, or use the die for a random seed. The same seed on the same creature repeats the starting colors and markings. For example, try barn owl seeds `5` and `10` for Dusk and Frost.
+
+Adjust **Base**, **Accent**, the marking pattern and intensity, then name the individual and click **Keep**. Use a different name to keep another look, or **Update** to replace the one with that name. Select a collection entry to preview it during playback. **Original colors** clears the active appearance while preserving your collection and rig edits. **Restore original** resets the entire creature, including the collection.
+
+Save the project to retain the collection and all manual color adjustments. Each GLB contains just the active look, with color baked into its texture. Export each individual separately. Run `node tools/test-viewer.mjs --variants` to test repeatable seeds, saved looks and exports.
+
+Switching creatures keeps edits in this tab. **Save project** downloads the current creature's changes as a `.rig.json` file. Use **Open project** to resume with the same viewer version. **Save GLB** exports the edited full-detail mesh, skeleton and clips. These downloads leave the game and its distance meshes unchanged. Run `node tools/test-viewer.mjs --edit` to check a project and GLB round trip.
+
+## Build and verify
+
+```sh
+npm run build
+npm test
+```
+
+Serve the generated dist directory from a web root. Tests use the running Vite development server and a local Chromium executable. Set CHROME_PATH if it is installed somewhere other than /usr/bin/chromium. Tests use a development-only manually advanced clock to capture repeatable views, exercise the controls and check collision, travel, swimming, boarding and the hidden passage. Set GAME_URL to override the local server URL. The tests also check the post owl, creature actions, scoring and nonzero Web Audio signals across five habitats. Screenshots go to /tmp. The test uses software WebGL for compatibility and takes longer than normal GPU rendering.
+
+## Scope
+
+This is a playable vertical slice. The hall and library have interiors. Other wings, cottages and shops are exterior models. The simulation uses procedural meshes, schedules and predefined paths with limited interactions. The railway is a short valley shuttle. The landscape has a finite outer boundary. Time advances one in-game minute per second of simulation at the natural setting. The weather follows a daily sequence. Performance and input on physical mobile devices have not been verified.
+
+## Implementation
+
+- The world spans 2,500 m on each axis. North is negative Z. Edit src/world/layout.js and src/refuges.js, then run `node tools/generate_heightmap.js` to regenerate both terrain textures before building.
+- src/world/TerrainManager.js decodes terrain and builds the LOD grid. WaterManager.js creates lake and stream surfaces. WorldPopulator.js indexes trees for PlayerController.js. land.js defines destinations and local place names.
+- kit.js batches static architecture, vegetation and props. air.js controls daylight, weather, reflections and terrain shading.
+- castle.js, library.js, nature.js and region.js build the world. train.js owns train movement and view changes.
+- depths.js animates the underwater ecosystem. life.js controls inhabitants and wildlife. audio.js synthesizes ambient audio.
+- encounters.js handles local actions. creatures.js loads rigged wildlife and switches mesh detail, forest.js and wayside.js handle woodland behavior, post.js and skyLife.js handle owl post and student flights, and match.js stages the house match.
+- main.js integrates motion, simulation and rendering. hud.js contains the map and game controls.
+
+## Sources and rights
+
+Nine private Meshy remeshes supplied by the owner are listed in rigs/sources.json. They use custom skeletons and animation clips. Other structures, models, foliage, interface, effects and audio were built for this project. The fictional place names belong to their respective rights holders. This is a fan project with no official affiliation. No game files, film stills or Reddit media are distributed.
+
+Photographic material is from [Poly Haven under CC0](https://polyhaven.com/license). The sky is [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). The surface maps use [Castle Brick 01](https://polyhaven.com/a/castle_brick_01), [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Sparse Grass](https://polyhaven.com/a/sparse_grass). Maps have been resized or recompressed.
+
+The lake uses a Three.js WebGL adaptation of [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura. The animated wave and caustic texture, underwater surface, light integration, kelp motion, schooling paths, gliding rays and hull geometry draw on its WGSL shaders and procedural world. The game uses its own terrain, depth buffer and camera. See [the MIT notice](public/licenses/abyssal-garden.txt).
+
+Three.js and the Reflector and BufferGeometryUtils add-ons use the MIT license. Cinzel, Cormorant Garamond and Inter are distributed through Fontsource under the SIL Open Font License. See public/licenses.
+
+## Portable copy
+
+Run `npm run offline` to create Hogwarts.html with code, textures and fonts embedded. Use `npm run smoke` to load its HTML in an offline Chromium page and check that the controls open. To serve the production build instead, run `npm run preview`. For a cloud preview, set PREVIEW_HOST to the hostname assigned to the server.

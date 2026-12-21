@@ -1,0 +1,29 @@
+{
+  "name": "highlands",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node check.mjs 1 5 watch goal 4 listen 13 bow 12 pluck 2 11 7 ride compartment 4 library flight",
+    "dev": "vite",
+    "lab": "node tools/study.mjs --assets",
+    "build": "vite build",
+    "format": "prettier --write src index.html check.mjs vite.config.js",
+    "offline": "npm run build && node tools/offline.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "preview": "vite preview"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "fast-png": "^8.0.0",
+    "playwright-core": "^1.66.0",
+    "simplex-noise": "^4.0.3",
+    "three": "^0.180.0",
+    "vite": "^7.3.8"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2"
+  },
+  "private": true
+}

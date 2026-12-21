@@ -1,0 +1,234 @@
+import * as T from "three";
+import { tau, cos, sin, abs, hypot, clamp } from "./land";
+export const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(54, 1, 0.1, 3500);
+export const clock = { value: 0 },
+  day = { value: 1 };
+const loader = new T.TextureLoader(),
+  maps = {};
+export function texture(key) {
+  if (!maps[key]) {
+    const path = globalThis.labArt?.[key] || "/art/" + key + ".jpg";
+    const t = globalThis.hostedLab && globalThis.queueLabArt
+      ? globalThis.queueLabArt(path, loader)
+      : loader.load(path);
+    t.colorSpace = T.SRGBColorSpace;
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = 2;
+    maps[key] = t;
+  }
+  return maps[key];
+}
+export function paint(w, h, draw) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  draw(c.getContext("2d", { willReadFrequently: true }), w, h);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 2;
+  return t;
+}
+export const plain = new T.MeshLambertMaterial(),
+  lit = new T.MeshBasicMaterial(),
+  both = new T.MeshLambertMaterial({ side: T.DoubleSide });
+export function surface(key, unit) {
+  let mat = new T.MeshLambertMaterial({ map: texture(key) });
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      "#include <uv_vertex>",
+      `#include <uv_vertex>
+ vec3 dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+ vec3 size=dims*(1.-abs(normal));
+ vMapUv=uv*vec2(max(size.x,size.z),normal.y*normal.y>.8?size.z:size.y)/${unit.toFixed(2)} + instanceMatrix[3].xz*.817;`,
+    );
+  };
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+export const stone = surface("castle_brick_01", 4.7),
+  brick = surface("castle_wall_slates", 3.2),
+  slate = surface("roof_slates_02", 3.3),
+  cobbles = surface("mossy_cobblestone", 3.5),
+  rock = surface("rock_face_03", 5.5);
+const boxGeo = new T.BoxGeometry(),
+  planeGeo = new T.PlaneGeometry(),
+  ballGeo = new T.SphereGeometry(0.5, 7, 5),
+  cyls = {};
+const temp = new T.Object3D(),
+  color = new T.Color(),
+  batches = new Map();
+export function add(
+  g,
+  m,
+  c,
+  x,
+  y,
+  z,
+  w = 1,
+  h = 1,
+  d = 1,
+  a = 0,
+  b = 0,
+  r = 0,
+) {
+  let k = g.id + ":" + m.id;
+  if (
+    m.userData.grass ||
+    m === rock ||
+    (g.type === "CylinderGeometry" && w < 0.65 && h > 3)
+  ) {
+    const gx = Math.floor((x+1250) / 312.5),
+      gz = Math.floor((z+1250) / 312.5);
+    k += ":" + gx + ":" + gz;
+  }
+  if (!batches.has(k)) batches.set(k, { g, m, items: [] });
+  temp.position.set(x, y, z);
+  temp.scale.set(w, h, d);
+  if (a?.isQuaternion) temp.quaternion.copy(a);
+  else temp.rotation.set(b, a, r, "YXZ");
+  temp.updateMatrix();
+  batches.get(k).items.push([temp.matrix.clone(), color.set(c).clone()]);
+}
+const details = [];
+export function visibility(quality) {
+  for (let [obj, x, z, r] of details) {
+    const dx = camera.position.x - x,
+      dz = camera.position.z - z;
+    obj.visible = dx * dx + dz * dz < (quality === "High" ? r * 1.5 : r) ** 2;
+  }
+}
+export function flush(shadow = true, parent = scene) {
+  for (let { g, m, items } of batches.values()) {
+    const o = new T.InstancedMesh(g, m, items.length);
+    items.forEach(([matrix, tint], i) => {
+      o.setMatrixAt(i, matrix);
+      o.setColorAt(i, tint);
+    });
+    o.castShadow = shadow && !m.isMeshBasicMaterial && !m.transparent;
+    o.receiveShadow = !m.userData.grass;
+    if (o.castShadow && m.alphaTest)
+      o.customDepthMaterial = new T.MeshDepthMaterial({
+        depthPacking: T.RGBADepthPacking,
+        map: m.map,
+        alphaTest: m.alphaTest,
+        side: T.DoubleSide,
+      });
+    o.matrixAutoUpdate = false;
+    parent.add(o);
+    if (parent !== scene) continue;
+    if (
+      m.userData.grass ||
+      m === rock ||
+      g === ballGeo ||
+      (g.type === "CylinderGeometry" &&
+        items.length > 20 &&
+        items.every(
+          ([ma]) =>
+            ma.elements[0] ** 2 + ma.elements[1] ** 2 + ma.elements[2] ** 2 <
+            0.43,
+        ))
+    ) {
+      o.computeBoundingSphere();
+      let { center, radius } = o.boundingSphere;
+      details.push([
+        o,
+        center.x,
+        center.z,
+        radius + (m === rock ? 360 : m.userData.grass ? 68 : 175),
+      ]);
+    }
+  }
+  batches.clear();
+}
+export function box(m, c, x, y, z, w, h, d, a, b, r) {
+  add(boxGeo, m, c, x, y, z, w, h, d, a, b, r);
+}
+export function plane(m, c, x, y, z, w, h, a, b, r) {
+  add(planeGeo, m, c, x, y, z, w, h, 1, a, b, r);
+}
+export function ball(m, c, x, y, z, w, h = w, d = w, a, b, r) {
+  add(ballGeo, m, c, x, y, z, w, h, d, a, b, r);
+}
+export function cyl(m, c, x, y, z, rad, h, ratio = 1, n = 12, a = 0) {
+  let key = n + ":" + ratio;
+  cyls[key] ??= new T.CylinderGeometry(0.5 * ratio, 0.5, 1, n);
+  add(cyls[key], m, c, x, y, z, rad * 2, h, rad * 2, a);
+}
+const up = new T.Vector3(0, 1, 0);
+export function rod(m, c, x, y, z, X, Y, Z, w, r = 1, n = 7) {
+  const v = new T.Vector3(X - x, Y - y, Z - z),
+    len = v.length();
+  cyl(
+    m,
+    c,
+    (x + X) / 2,
+    (y + Y) / 2,
+    (z + Z) / 2,
+    w,
+    len,
+    r,
+    n,
+    new T.Quaternion().setFromUnitVectors(up, v.normalize()),
+  );
+}
+export const solid = [];
+export function block(x, z, w, d, y, h) {
+  const bounds = { x, z, a: w / 2, b: d / 2, y, top: y + h };
+  solid.push(bounds);
+  return bounds;
+}
+export function hit(x, y, z, r = 0.29) {
+  for (const o of solid)
+    if (
+      abs(o.x - x) < o.a + r &&
+      abs(o.z - z) < o.b + r &&
+      y > o.y &&
+      y < o.top + 1.6
+    )
+      return true;
+  return false;
+}
+export function glowTexture() {
+  return paint(128, 128, (g) => {
+    let a = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    ["#fffffff0", "#ffffff70", "#ffffff22", "#ffffff09", "#ffffff00"].forEach(
+      (c, i) => a.addColorStop([0, 0.09, 0.32, 0.59, 1][i], c),
+    );
+    g.fillStyle = a;
+    g.fillRect(0, 0, 128, 128);
+  });
+}
+const halo = new T.SpriteMaterial({
+  map: glowTexture(),
+  blending: T.AdditiveBlending,
+  depthWrite: false,
+  transparent: true,
+  color: 0xff993c,
+});
+export function glow(x, y, z, size, mat = halo) {
+  let s = new T.Sprite(mat);
+  s.position.set(x, y, z);
+  s.scale.setScalar(size);
+  scene.add(s);
+  return s;
+}
+
+// The authored buildings use local coordinates. Move their collision boxes
+// with their render groups, including the quarter turn of the pitch.
+export function landmark(build,x,y,z,rotate=false){
+ const first=scene.children.length, start=solid.length
+ build();flush()
+ const group=new T.Group()
+ group.add(...scene.children.slice(first))
+ group.position.set(x,y,z)
+ if(rotate)group.rotation.y=Math.PI/2
+ scene.add(group)
+ for(const o of solid.slice(start)){
+ if(rotate){[o.x,o.z]=[o.z,-o.x];[o.a,o.b]=[o.b,o.a]}
+ o.x+=x;o.z+=z;o.y+=y;o.top+=y
+ }
+ for(const row of details)if(row[0].parent===group){
+ const p=group.localToWorld(row[0].boundingSphere.center.clone());row[1]=p.x;row[2]=p.z
+ }
+}

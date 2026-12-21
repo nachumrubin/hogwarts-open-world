@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no"
+    />
+    <title>Hogwarts · The Highlands</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas
+      id="world"
+      aria-label="Explore the Highlands. Drag to look around or use the arrow keys. Press H for controls."
+    ></canvas>
+    <div id="hud">
+      <header>
+        <svg
+          class="crest"
+          viewBox="0 0 64 72"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.35"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M32 1l1.5 6L38 9l-4.5 1L32 16l-1.5-6L26 9l4.5-2Z"
+            fill="currentColor"
+          />
+          <path
+            d="M22 13Q11 16 4 27M42 13q11 3 18 14M3 42q7 16 29 26Q55 57 61 42M8 44q7 13 24 20 17-7 24-20"
+          />
+          <path
+            d="M6 38h6l3-17 4 17h3v-8l3-14 3 14h1l3-12 4 16h3l3-11 4 16 3-10 3 10h6L32 59Z"
+            fill="#302d29"
+            fill-opacity=".5"
+          />
+          <path
+            d="M13 38v6m5-6v10m4-17v20m6-20v17m8-14v14m3-14v17m6-12v8m5-8v5M28 52v-9l4-5 4 5v9M12 38h7m3-7h6m1 3h7m3 1h6M15 16v6m10-13v8m17 1v6"
+          />
+          <path
+            d="m5 32 1 2-1 2-2-2Zm53 0 2 2-2 2-1-2ZM29 67l3-3 3 3-3 4Z"
+            fill="currentColor"
+          />
+        </svg>
+        <div>
+          <h1 id="place">The Great Lake</h1>
+          <div class="meta">
+            <span id="weatherIcon"></span><span id="time">6:42 AM</span><i></i
+            ><span id="weather">Clear</span>
+          </div>
+        </div>
+      </header>
+      <canvas id="compass" width="920" height="118"></canvas>
+      <div id="actions">
+        <button
+          id="sound"
+          aria-label="Turn sound on"
+          title="Sound (V)"
+        ></button>
+        <button
+          id="settings"
+          aria-label="World settings"
+          title="World settings (P)"
+        ></button>
+      </div>
+      <div id="aim"></div>
+      <button id="map" aria-label="Open map" title="Map (M)">
+        <div class="rim">
+          <canvas id="mini" width="340" height="340"></canvas><span>N</span
+          ><i></i>
+        </div>
+        <div class="mapLabel"><kbd>M</kbd> Map</div>
+      </button>
+      <div id="shortcuts">
+        <button hidden id="changeView">Change view <kbd>R</kbd></button>
+        <button id="broom"><span></span><b>Mount Broom</b><kbd>F</kbd></button>
+        <button id="help"><span></span>Controls<kbd>H</kbd></button>
+      </div>
+      <div id="touch">
+        <div id="stick"></div>
+        <div id="rise">↑</div>
+        <div id="sink">↓</div>
+      </div>
+      <div id="score" hidden>
+        <div class="result">
+          <span>Gryffindor</span><strong id="redScore">0</strong><i>✦</i
+          ><strong id="greenScore">0</strong><span>Slytherin</span>
+        </div>
+        <div id="play"></div>
+        <div id="riderViews" hidden>
+          <button id="prevRider" title="Previous view ([)" aria-label="Previous view">‹</button>
+          <select id="riderView" aria-label="Match camera">
+            <option value="-1">Follow the action</option>
+          </select>
+          <button id="nextRider" title="Next view (])" aria-label="Next view">›</button>
+        </div>
+      </div>
+      <button hidden id="encounter"><kbd>E</kbd><span id="act"></span></button>
+      <button hidden id="ride"></button><output></output>
+    </div>
+    <dialog>
+      <div class="inside">
+        <button id="close" aria-label="Close">×</button>
+        <div class="eyebrow">Hogwarts &nbsp; ◇ &nbsp; The Highlands</div>
+        <h2></h2>
+        <section id="letter">
+          <p>
+            The twig by the pumpkin fence waved at me this morning. I waved
+            back.
+          </p>
+          <p>
+            Keep east past the hut. When you see the white mare, slow down. Last
+            time I ran and she took the little one straight back into the trees.
+          </p>
+          <p>
+            The centaurs played three notes. I tried to whistle them back, and a
+            line of lights appeared between the roots. South of the highlands I
+            caught my sleeve on a strand of silk as thick as bootlace.
+          </p>
+          <p>At dusk, look for wings by the blue crystals. Walk quietly.</p>
+          <p class="sign">Nell</p>
+        </section>
+        <section id="atlas">
+          <div id="chart">
+            <canvas id="big" width="900" height="900"></canvas>
+          </div>
+          <p>Select a landmark to travel there.</p>
+          <div id="destinations"></div>
+        </section>
+        <section id="controls">
+          <div id="keys"></div>
+          <p>
+            Click the landscape to capture the mouse, or drag to look around.
+            Press Esc to release the pointer.
+          </p>
+        </section>
+        <section id="options">
+          <label>Time of day <span id="hourLabel"></span></label
+          ><input
+            id="hour"
+            aria-label="Time of day"
+            type="range"
+            min="0"
+            max="23.99"
+            step=".01"
+          />
+          <label
+            >Time flow<select id="speed">
+              <option value="0">Frozen</option>
+              <option value="1">Natural</option>
+              <option value="6">Fast</option>
+            </select></label
+          >
+          <label
+            >Weather<select id="climate">
+              <option>Dynamic</option>
+              <option>Clear</option>
+              <option>Mist</option>
+              <option>Rain</option>
+            </select></label
+          >
+          <label
+            >Look sensitivity<input
+              id="sensitivity"
+              type="range"
+              min=".3"
+              max="2"
+              step=".1"
+              value="1"
+          /></label>
+          <label
+            >Rendering<select id="quality">
+              <option>Balanced</option>
+              <option>High</option>
+              <option>Performance</option>
+            </select></label
+          >
+          <button class="wide" id="back">Return to the world</button>
+        </section>
+      </div>
+    </dialog>
+    <div id="load">
+      <div>Hogwarts</div>
+      <span>The Highlands</span><progress max="100" value="2"></progress>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

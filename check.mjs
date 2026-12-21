@@ -1,0 +1,316 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const b = await chromium.launch({
+  executablePath: process.env.CHROME_PATH || "/usr/bin/chromium",
+  args: [
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--enable-unsafe-swiftshader",
+    "--use-angle=swiftshader",
+  ],
+});
+const p = await b.newPage({ viewport: { width: 1280, height: 760 } });
+let errors = [];
+p.on("console", (m) => {
+  console.log(m.text().slice(0, 1100));
+  if (m.type() === "error") errors.push(m.text());
+});
+p.on("pageerror", (e) => {
+  console.log(e.stack);
+  errors.push(e);
+});
+async function check() {
+  console.time("Load");
+  await p.goto((process.env.GAME_URL || "http://localhost:3000/") + "?shot", {
+    timeout: 120000,
+  });
+  await p.waitForFunction(
+    () => window.debug?.renderer.info.render.frame > 0,
+    null,
+    { timeout: 90000 },
+  );
+  if(process.argv[2]==="match"){
+    const {default:checkMatch}=await import("./tools/check-match.mjs");
+    await checkMatch(p,errors);
+    return;
+  }
+  console.log(await p.evaluate(() => debug.renderer.info.render));
+  await p.waitForTimeout(820);
+  console.timeEnd("Load");
+  await p.screenshot({ path: "/tmp/view.jpg", quality: 95, timeout: 90000 });
+  await p.keyboard.press("w");
+  assert.equal(await p.evaluate(() => debug.audio.enabled), true);
+  for (const v of process.argv.slice(2)) {
+    console.time(v);
+    await p.evaluate(async (v) => {
+      const d = window.debug;
+      if (["watch", "bow", "pluck", "listen"].includes(v)) {
+        document.querySelector("#encounter").click();
+        d.clock.value += { watch: 1, bow: 3.87, listen: 3, pluck: 0.4 }[v];
+      } else if (v === "glide" || v === "land") {
+        d.clock.value += v === "glide" ? 4.13 : 7.3;
+      } else if (v === "goal") {
+        d.clock.value = 9.75;
+      } else if (v === "ride") {
+        document.querySelector("#ride").click();
+        d.rail(10);
+      } else if (v === "compartment") {
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyR" }));
+      } else if (v === "library") {
+        Object.assign(d.p, { x: -256, z: -143, y: 76.7, yaw: 0, pitch: 0.075 });
+      } else if (v === "twig") {
+        Object.assign(d.p, {
+          x: 139.17,
+          y: 29.72,
+          z: 79.21,
+          yaw: 0.17,
+          pitch: -0.31,
+        });
+      } else if (v === "vale") {
+        Object.assign(d.p, {
+          x: 600,
+          y: 25.72,
+          z: 458,
+          yaw: -0.79,
+          pitch: -0.07,
+          hour: 17.85,
+        });
+      } else if (v === "herd") {
+        Object.assign(d.p, {
+          x: 500,
+          y: 49.72,
+          z: -242,
+          yaw: -0.42,
+          pitch: -0.05,
+          hour: 10,
+        });
+      } else if (v === "mer") {
+        Object.assign(d.p, {
+          x: -250,
+          y: -8.55,
+          z: 374,
+          yaw: 0,
+          pitch: 0,
+          hour: 12,
+        });
+      } else if (v === "owl") {
+        Object.assign(d.p, {
+          x: -298.6,
+          z: -129.9,
+          y: 76.8,
+          yaw: 0.51,
+          pitch: -0.129,
+        });
+      } else if (v === "flight") {
+        d.p.fly = true;
+        Object.assign(d.p, {
+          x: -277,
+          z: -75,
+          y: 147,
+          pitch: -0.58,
+          yaw: -0.18,
+        });
+      } else if (v === "night") {
+        d.p.hour = 23;
+        d.travel(1);
+      } else d.travel(+v);
+      d.draw();
+      if (v === "5") {
+        await d.moments.game.prepare();
+        d.draw();
+      }
+      if (d.residents.some((a) => a.pending && !a.rig)) {
+        await d.settled();
+        d.draw();
+      }
+      const expected = {
+        1: ["owl"],
+        owl: ["owl"],
+        4: ["unicorn"],
+        14: ["centaur"],
+        herd: ["unicorn"],
+        twig: ["twig"],
+        vale: ["night"],
+        13: ["griff"],
+        12: ["weaver", "spider"],
+        11: ["mer"],
+        mer: ["mer"],
+      };
+      for (const id of expected[v] || []) {
+        const a = d.residents.find((a) => a.id === id && a.rig?.visible);
+        if (!a || a.meshes.length !== 3 || !a.current)
+          throw Error("Missing animated creature " + id);
+      }
+    }, v);
+    if (v === "watch")
+      assert.equal(await p.evaluate(() => debug.p.watch), true);
+    if (v === "goal")
+      assert.equal(await p.locator("#redScore").textContent(), "10");
+    if (v === "bow" || v === "listen" || v === "pluck")
+      assert.ok(await p.locator("#encounter").isHidden());
+    if (v === "ride") assert.equal(await p.evaluate(() => debug.p.ride), true);
+    await p.screenshot({
+      path: "/tmp/" + v + ".jpg",
+      quality: 92,
+      timeout: 90000,
+    });
+    if (v === "1") {
+      await p.keyboard.press("e");
+      await p.locator("#letter").waitFor({ state: "visible", timeout: 3000 });
+      await p.screenshot({ path: "/tmp/letter.jpg", quality: 90 });
+      await p.click("#close");
+    }
+    const metrics = await p.evaluate(() => ({
+      tris: debug.renderer.info.render.triangles,
+      calls: debug.renderer.info.render.calls,
+      textures: debug.renderer.info.memory.textures,
+      actors: debug.residents
+        .filter((a) => a.rig?.visible)
+        .map((a) => a.id + "." + a.state + "/" + a.detail),
+    }));
+    console.log(v, JSON.stringify(metrics));
+    console.timeEnd(v);
+  }
+  if (process.env.CREATURE_STUDY) {
+    const study = await p.evaluate(async () => {
+      const { p, residents, travel, draw, clock, moments, settled } = debug;
+      const { animateCreatures, dive } = debug;
+      const sample = [],
+        issued = [];
+      const audio = { creature: (_p, _x, key) => issued.push(key) };
+      const observe = (s = 0) => {
+        clock.value += 0.05;
+        moments.update(0.05, s);
+        dive(p);
+        animateCreatures(p, 0.05, clock.value, "Balanced", audio);
+      };
+      for (const hour of [12, 18, 23]) {
+        p.hour = hour;
+        for (const index of [1, 3, 4, 12, 13, 11]) {
+          travel(index);
+          observe();
+          await settled();
+          for (let i = 0; i < 90; i++) observe();
+          const actors = residents.filter((a) => a.rig?.visible);
+          const required = {
+            1: "owl",
+            3: "twig",
+            4: "unicorn",
+            12: "spider",
+            13: "griff",
+            11: "mer",
+          }[index];
+          if (!actors.some((a) => a.id === required))
+            throw Error("Missing " + required + " at " + hour + "h");
+          sample.push([hour, index, actors.length]);
+        }
+      }
+      travel(4);
+      const mare = residents.find((a) => a.id === "unicorn");
+      for (let i = 0; i < 240; i++) observe();
+      const calm = mare.root.position.z;
+      p.z = -249;
+      for (let i = 0; i < 90; i++) observe(7);
+      const flight = mare.root.position.z;
+      return { sample, calm, flight, voices: [...new Set(issued)] };
+    });
+    console.log(study);
+    assert.ok(study.calm > 1 && study.flight < 0);
+    for (const cue of ["hoof", "silk", "leaf", "breath", "fin"])
+      assert.ok(study.voices.includes(cue), "Missing sound cue " + cue);
+  }
+  const report = await p.evaluate(async () => {
+    const { clock, moments, p, travel, audio } = debug,
+      game = moments.game;
+    travel(5);
+    await game.prepare();
+    const read = (t) => {
+      clock.value = t - 1.9;
+      game.update(p);
+      return {
+        red: +document.querySelector("#redScore").textContent,
+        green: +document.querySelector("#greenScore").textContent,
+        z: game.state.quaffle.position.z,
+        play: document.querySelector("#play").textContent,
+      };
+    };
+    const sequence = [11.399, 11.402, 25.408, 109.61].map(read);
+    let levels = {};
+    for (let i of [4, 12, 1, 5, 11]) {
+      travel(i);
+      audio.update(0.05, p, 3);
+      await new Promise((r) => setTimeout(r, 220));
+      levels[audio.area] = audio.level();
+    }
+    return { levels, sequence, players: game.state.squads.flat().length };
+  });
+  console.log(report);
+  assert.equal(report.players, 14);
+  assert.ok(
+    report.sequence[0].red === 0 &&
+      report.sequence[1].red === 10 &&
+      Math.abs(report.sequence[0].z + 43.54) < 0.1,
+  );
+  assert.match(report.sequence[2].play, /save/);
+  assert.match(report.sequence[3].play, /Snitch/);
+  assert.ok(report.sequence[3].red >= 150);
+  for (const region of ["woods", "web", "school", "match", "submerged"])
+    assert.ok(report.levels[region] > 0.00001);
+  await p.keyboard.press("m");
+  await p.screenshot({ path: "/tmp/map.jpg" });
+  await p.locator("#destinations button").nth(8).click();
+
+  await p.keyboard.down("w");
+  await p.evaluate(() => {
+    for (let i = 0; i < 20; i++) debug.move(0.05);
+  });
+  await p.keyboard.up("w");
+  assert.ok((await p.evaluate(() => debug.p.x)) < -131);
+  await p.keyboard.press("f");
+  await p.keyboard.down("Space");
+  await p.evaluate(() => {
+    for (let i = 0; i < 10; i++) debug.move(0.05);
+  });
+  await p.keyboard.up("Space");
+  assert.ok(await p.evaluate(() => debug.p.fly && debug.p.y > 79));
+  await p.keyboard.press("p");
+  await p.selectOption("#climate", "Rain");
+  await p.click("#back");
+  await p.click("#sound");
+  assert.ok(!(await p.evaluate(() => debug.audio.enabled)));
+  assert.equal(await p.evaluate(() => debug.p.climate), "Rain");
+  const route = await p.evaluate(() => {
+    const walk = (code, n) => {
+      dispatchEvent(new KeyboardEvent("keydown", { code }));
+      for (let i = 0; i < n; i++) debug.move(0.05);
+      dispatchEvent(new KeyboardEvent("keyup", { code }));
+    };
+    debug.travel(1);
+    walk("KeyW", 165);
+    const hall = debug.p.z;
+    debug.travel(11);
+    walk("Space", 55);
+    const surface = debug.p.y;
+    walk("KeyC", 33);
+    const deep = debug.p.y;
+    debug.travel(1);
+    Object.assign(debug.p, { x: -256, z: -143, yaw: 0 });
+    walk("KeyW", 72);
+    const portal = debug.p.x;
+    return { hall, surface, deep, portal };
+  });
+  console.log(route);
+  assert.ok(
+    route.hall < -156 &&
+      route.surface > 0.1 &&
+      route.deep < -4 &&
+      route.portal < -800,
+  );
+  assert.equal(errors.length, 0);
+  console.log("Map, walking, broom flight, climate and sound passed.");
+}
+try {
+  await check();
+} finally {
+  await b.close();
+}

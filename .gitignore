@@ -1,0 +1,34 @@
+node_modules/
+dist/
+*.log
+dist-lab/
+
+# Local credentials, editor state and working directories
+.env
+.env.*
+!.env.example
+/.aws/
+/.agents/
+/.codex/
+/.codex-attachments/
+/.*-work/
+/.fit/
+/.pitch/
+/.stands/
+/.student-preview/
+/.water/
+/scratch/
+/shared/
+/library-files/
+__pycache__/
+*.pyc
+
+# Generated packages and visual checks
+/*.zip
+/*.bundle
+/*.jpg
+/Quidditch-poses/
+/Asset-Lab-Chromium-results.json
+/Asset-Lab.html
+/Creature-Viewer.html
+/Hogwarts.html

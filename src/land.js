@@ -1,0 +1,126 @@
+import { clearings } from "./refuges";
+import * as T from "three";
+export const { sin, cos, PI, hypot, abs, min, max, pow, floor } = Math,
+  tau = 2 * PI;
+export const clamp = (x, a = 0, b = 1) => max(a, min(b, x)),
+  mix = (a, b, t) => a + (b - a) * t;
+export const smooth = (a, b, x) => {
+  let t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+let seed = 16723;
+// Variant generation must not consume the world's random sequence.
+export function seeded(value, build) {
+  const saved = seed;
+  seed = value >>> 0;
+  try { return build(); } finally { seed = saved; }
+}
+export const rand = () =>
+  (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+export const range = (a, b) => mix(a, b, rand()),
+  pick = (a) => a[floor(rand() * a.length)];
+const table = Float32Array.from({ length: 65536 }, () => rand() * 2 - 1);
+export function noise(x, z) {
+  const i = floor(x),
+    j = floor(z),
+    u = smooth(0, 1, x - i),
+    v = smooth(0, 1, z - j),
+    k = (i + Math.imul(j, 317)) & 65535;
+  return mix(
+    mix(table[k], table[(k + 1) & 65535], u),
+    mix(table[(k + 317) & 65535], table[(k + 318) & 65535], u),
+    v,
+  );
+}
+import { trails, zone, streamX } from "./world/layout";
+import { getHeightAt } from "./world/TerrainManager";
+export const roads = trails.map((line) =>
+  line.map(([x, z]) => new T.Vector3(x, 0, z)),
+);
+const grid = new Map();
+for (let road of roads)
+  for (let i = 1; i < road.length; i++) {
+    const { x, z } = road[i - 1],
+      a = road[i].x - x,
+      b = road[i].z - z,
+      d = 1 / (a * a + b * b);
+    for (
+      let u = floor((min(x, x + a) - 12) / 32);
+      u <= floor((max(x, x + a) + 12) / 32);
+      u++
+    )
+      for (
+        let v = floor((min(z, z + b) - 12) / 32);
+        v <= floor((max(z, z + b) + 12) / 32);
+        v++
+      ) {
+        const k = u * 1000 + v;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push([x, z, a, b, d]);
+      }
+  }
+export function path(x, z) {
+  let dist = 144,
+    segments = grid.get(floor(x / 32) * 1000 + floor(z / 32));
+  if (segments)
+    for (let [u, v, a, b, d] of segments) {
+      const m = x - u,
+        n = z - v,
+        t = clamp((m * a + n * b) * d);
+      dist = min(dist, (m - a * t) ** 2 + (n - b * t) ** 2);
+    }
+  return Math.sqrt(dist);
+}
+export const bridge = (x, z) => x >= -235 && x <= 5 && abs(z + 125) < 4.3;
+export const height = getHeightAt,
+  river = streamX;
+export function ground(x, z) {
+  if (bridge(x, z)) return 75;
+  if (abs(x + 300) < 12 && abs(z + 177) < 28) return 75.17;
+  return height(x, z);
+}
+export const places = [
+  ["The Great Lake", -250, 673, 0, 0.11],
+  ["Hogwarts Castle", -300, -127, 0, 0.24],
+  ["The Great Hall", -300, -154, 0, 0.08],
+  ["Hagrid’s Hut", 148, 74, -0.48, 0.04],
+  ["Unicorn Glades", 500, -242, -0.07, -0.023],
+  ["Quidditch Pitch", -580, 79, 0, 0.36],
+  ["Hogsmeade", -851, -56, 0, 0],
+  ["Hogsmeade Station", -776, -56, 0.51, 0],
+  ["The Viaduct", -129, -125, -1.57, 0.13],
+  ["Boathouse Cove", -320, -28, 0, 0.04],
+  ["Highland Stream", streamX(-540) - 8, -540, 1.57, -0.24],
+  ["Sunken Circle", -250, 377, 0, -0.095],
+  ["Aragog’s Hollow", 880, 109, 0, 0.01],
+  ["Hippogriff Rise", 198, -45, 0, 0.03],
+  ["Centaur Highlands", 750, -642, 0, 0],
+  ["Thestral Bog", 600, 458, 0, 0],
+  ["Forbidden Forest", 285, 12, 0, 0],
+];
+export function location(x, y, z) {
+  if (y < -20 && hypot(x+215,z-337)<23) return "Durmstrang Ship";
+  if (y < -25 && hypot(x+250,z-355)<30) return "Sunken Circle";
+  if (y < 0) return "The Black Depths";
+  if (bridge(x, z)) return "The Viaduct";
+  if (hypot(x + 399, z + 292) < 18) return "The Crystal Hollow";
+  if (hypot(x - 198, z + 52) < 19) return "Hippogriff Rise";
+  if (abs(x + 765) < 32 && abs(z + 80) < 145) return "Hogsmeade Station";
+  if (abs(x + 851) < 75 && abs(z + 94) < 112) return "Hogsmeade";
+  if (abs(x + 580) < 95 && abs(z - 50) < 53) return "Quidditch Pitch";
+  if (hypot(x - 140, z - 60) < 50) return "Hagrid’s Hut";
+  if (hypot(x + 320, z + 40) < 36) return "Boathouse Cove";
+  if (abs(x + 256) < 8 && abs(z + 150) < 9 && y < 84) return "The Library";
+  if (abs(x + 300) < 12 && z < -149 && z > -206 && y < 97)
+    return "The Great Hall";
+  if (abs(x + 300) < 112 && abs(z + 180) < 75) return "Hogwarts Castle";
+  if (hypot((x + 250) / 400, (z - 350) / 300) < 1.15) return "The Great Lake";
+  return [
+    "The Highlands",
+    "Forbidden Forest",
+    "Unicorn Glades",
+    "Centaur Highlands",
+    "Thestral Bog",
+    "Aragog’s Hollow",
+  ][zone(x, z)];
+}

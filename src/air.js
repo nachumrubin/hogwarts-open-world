@@ -1,0 +1,206 @@
+import {chunks,biome} from './world/TerrainManager'
+import * as T from "three";
+import {CSM} from 'three/addons/csm/CSM.js'
+import {createWater} from './world/WaterManager'
+export const lake=()=>createWater(skyPower,sunAngle,rain)
+import { scene, camera, texture, clock, day, paint } from "./kit";
+import {
+  height,
+  path,
+  noise,
+  clamp,
+  abs,
+  rand,
+  smooth,
+  sin,
+  cos,
+  PI,
+  max,
+  min,
+} from "./land";
+const skyPower = { value: 0 },
+  sunAngle = { value: 0 },
+  rain = { value: 0 },
+  submerged = { value: 0 };
+export function sky(renderer) {
+  scene.fog = new T.FogExp2(0xffebd4, 0.0013);
+  const sun = new T.DirectionalLight(),
+    ambient = new T.HemisphereLight();
+  scene.add(ambient)
+  const csm=new CSM({camera,parent:scene,cascades:3,maxFar:430,mode:"practical",shadowMapSize:1024,lightMargin:300})
+  for(const light of csm.lights){
+    light.shadow.bias=-.00023
+    light.shadow.normalBias=.13
+  }
+  const seen=new WeakSet()
+  function bind(m){
+    if(!m||seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial))return
+    seen.add(m)
+    const original=m.onBeforeCompile,key=m.customProgramCacheKey()
+    csm.setupMaterial(m)
+    const setup=m.onBeforeCompile
+    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);setup.call(this,shader,r)}
+    m.customProgramCacheKey=()=>key
+    m.needsUpdate=true
+  }
+  let aspect=0,fov=0,checked=-10
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = true;
+  const dome = new T.Mesh(
+    new T.SphereGeometry(2600, 48, 28),
+    new T.ShaderMaterial({
+      uniforms: {
+        sky: { value: texture("sky") },
+        day,
+        sunAngle,
+        skyPower,
+        rain,
+        submerged,
+      },
+      side: T.BackSide,
+      depthWrite: false,
+      vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged;
+ void main(){
+ vec3 d=normalize(dir);float a=atan(d.x,-d.z)-sunAngle;
+ vec2 uv=vec2(.61+a/6.283185,.50+max(0.,asin(d.y)-.14)/3.141593);
+ vec3 col=texture2D(sky,uv).rgb;
+ float dist=length(vec2(sin(a*.5)*2.,d.y-.163));
+ vec3 evening=col*vec3(1.26,.84,.70)+vec3(.58,.27,.065)*exp(-dist*3.)+vec3(.13,.049,.025);
+ col=mix(col,evening,skyPower);
+ col+=vec3(1.,.72,.29)*(.35*exp(-dist*11.)+1.8*smoothstep(.017,.011,dist))*skyPower;
+ float stars=step(.9987,fract(sin(dot(floor(d*570.),vec3(24.3,53.8,91.57)))*338.3));
+ col=mix(vec3(.004,.009,.026)+.045*col+stars*.53,col,day);
+ col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),rain*.8);
+ col=mix(col,vec3(.04,.29,.33)*(.3+day),submerged);
+ gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
+  );
+  dome.renderOrder = 4;
+  scene.add(dome);
+  let last = -900,
+    anchor = new T.Vector3(0, 0, 0);
+  return (hour, weather) => {
+    const t = ((hour - 6) * PI) / 12,
+      light = smooth(-0.19, 0.19, sin(t)),
+      warm = (1 - smooth(0.18, 0.73, sin(t))) * light;
+    const wet = weather === "Rain" ? 1 : weather === "Mist" ? 0.58 : 0;
+    day.value = light;
+    skyPower.value = warm;
+    sunAngle.value = 0.345 + t * 0.89 - 0.14;
+    rain.value = wet;
+    const underwater = camera.position.y < 0;
+    submerged.value = +underwater;
+    // The water column attenuates the view before the far shore.
+    const horizon = underwater ? 220 : 3500;
+    if (camera.far !== horizon) {
+      camera.far=horizon;
+      camera.updateProjectionMatrix();
+      csm.updateFrustums();
+    }
+    dome.position.copy(camera.position);
+    const fog = scene.fog;
+    fog.color
+      .set(0x152439)
+      .lerp(new T.Color(0xc8dfec), light)
+      .lerp(new T.Color(0xdad3d1), warm * 0.91)
+      .lerp(new T.Color(0x9baeb6), wet * light);
+    fog.density =
+      0.00131 +
+      (1 - light) * 0.00068 +
+      (weather === "Mist" ? 0.0035 : wet * 0.00105);
+    if (underwater) {
+      fog.color.set(0x11505a).multiplyScalar(0.27 + light * 0.73);
+      fog.density = 0.008;
+    }
+    ambient.color.set(0xaccbff).lerp(new T.Color(0xfff4ef), light * 0.52);
+    ambient.groundColor.set(0x82726e);
+    ambient.intensity = 0.43 + light * 1.22;
+    sun.color
+      .set(0xb7d7ff)
+      .lerp(new T.Color(0xfff0d0), light)
+      .lerp(new T.Color(0xffb763), warm);
+    sun.intensity = (0.46 + light * 2.16) * (1 - wet * 0.76);
+    if (abs(hour - last) > 0.13 || camera.position.distanceTo(anchor) > 130) {
+      last = hour;
+      anchor.copy(camera.position);
+      sun.target.position.set(anchor.x, 0, anchor.z - 55);
+      sun.position
+        .copy(sun.target.position)
+        .add(
+          new T.Vector3(cos(t), 0.44 + max(0, sin(t)) * 0.95, 0.32)
+            .normalize()
+            .multiplyScalar(530),
+        );
+      csm.lightDirection.subVectors(sun.target.position,sun.position).normalize()
+    }
+    if(clock.value-checked>1){
+      scene.traverse(o=>Array.isArray(o.material)?o.material.forEach(bind):bind(o.material))
+      checked=clock.value
+    }
+    if(aspect!==camera.aspect||Math.abs(fov-camera.fov)>.5){
+      aspect=camera.aspect;fov=camera.fov;csm.updateFrustums()
+    }
+    for(const light of csm.lights){
+      light.intensity=sun.intensity
+      light.color.copy(sun.color)
+    }
+    camera.updateMatrixWorld()
+    csm.update()
+  };
+}
+export function terrain() {
+  for (const key of [
+    "sparse_grass",
+    "forest_ground_04",
+    "rock_face_03",
+    "mossy_cobblestone",
+  ])
+    texture(key);
+  const m = new T.MeshStandardMaterial({roughness:1})
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, {
+      clock,
+      zones:{value:biome},grass: { value: texture("sparse_grass") },
+      soil: { value: texture("forest_ground_04") },
+      cliff: { value: texture("rock_face_03") },
+      paving: { value: texture("mossy_cobblestone") },
+    });
+    s.vertexShader =
+      "varying vec3 wp;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n wp=(modelMatrix*vec4(position,1.)).xyz;",
+      );
+    s.fragmentShader =
+      "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones;varying vec3 wp;\n" +
+      s.fragmentShader.replace(
+        "#include <map_fragment>",
+        `
+ vec2 uv=wp.xz; vec4 mask=texture2D(zones,uv/2500.+.5); vec3 gd=vec3(5.*(1.-mask.r),.83,mask.g*.65+mask.b*.43+mask.a*.97);
+ vec3 a=texture2D(grass,uv*.178).rgb,b=texture2D(soil,uv*.2).rgb;
+ vec3 st=texture2D(cliff,(uv+wp.y*vec2(.37,1.))*.067).rgb;
+ vec3 rd=mix(texture2D(paving,uv*.24).rgb,b,.64)*vec3(1.8,1.47,1.17);
+ vec3 base=mix(a*vec3(1.36,1.68,1.15),b*.61,gd.z)*gd.y*gd.y*1.5;
+ float paved=1.-smoothstep(1.45,3.12,gd.x+(a.r-.12)*4.);
+ vec2 field=(uv-vec2(-580.,50.)).yx;
+ float turf=1.-smoothstep(.99,1.1,length(field/vec2(34.,55.)));
+ base=mix(base,mix(rd,b*vec3(1.1,.96,.81),gd.z),paved*(1.-turf));
+ base=mix(base,a*vec3(1.12,2.4,1.59)*(.88+.18*smoothstep(-.3,.3,cos(field.y*.52))),turf);
+ float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
+ base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79),base,smoothstep(.64,.86,slope));
+ base=mix(base,vec3(.89,.9,1.),smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope));
+ if(wp.y<0.){
+ vec2 p=wp.xz*2.3;
+ vec2 n=p+sin(p.yx*1.4+clock*.83)+.33*cos(p*3.1-clock);
+ float f=pow(1.-abs(sin(n.x+.58*sin(n.y))+cos(n.y+clock*.4))*.5,12.);
+ base=base*vec3(.55,1.73,1.66)+vec3(.04,.18,.15)*f;
+ }
+ diffuseColor.rgb*=base;`,
+      );
+  };
+  chunks(scene,m);
+}

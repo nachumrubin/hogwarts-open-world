@@ -1,0 +1,352 @@
+import {register} from "./world/approved";
+import {canStep,grounded,floorAt} from './player/PlayerController'
+import {zone} from './world/layout'
+import { animateCreatures, residents, settled } from "./creatures";
+import { encounters } from "./encounters";
+import { depths } from "./depths";
+import { railway } from "./train";
+import { broom } from "./flight";
+import { mirror } from "./library";
+import { life } from "./life";
+import { ambience } from "./audio";
+import { region } from "./region";
+import * as T from "three";
+import { landmark,scene, camera, clock, hit, visibility } from "./kit";
+import {
+  ground,
+  places,
+  clamp,
+  sin,
+  cos,
+  hypot,
+  PI,
+  abs,
+  max,
+  min,
+  bridge,
+  height,
+} from "./land";
+import { sky, terrain, lake } from "./air";
+import { castle } from "./castle";
+import { nature } from "./nature";
+import { hud, toast, $ } from "./hud";
+register(import.meta.glob("./approved/*.approved.json",{eager:true,import:"default"}));
+const canvas = $("#world"),
+  renderer = new T.WebGLRenderer({
+    antialias: true,
+    canvas,
+    powerPreference: "high-performance",
+  });
+const p = {
+  hour: 6.7,
+  speed: 1,
+  fly: false,
+  weather: "Clear",
+  climate: "Dynamic",
+  sensitivity: 1,
+};
+let speed = 0,
+  side = 0,
+  vertical = 0,
+  bob = 0,
+  last = 0,
+  q = "Balanced";
+function quality(next = q) {
+  q = next;
+  renderer.setPixelRatio(
+    q === "High"
+      ? Math.min(devicePixelRatio, 2)
+      : q === "Performance"
+        ? 0.65
+        : Math.min(1.25, devicePixelRatio),
+  );
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 72 : 54;
+  camera.updateProjectionMatrix();
+}
+quality();
+addEventListener("resize", () => quality());
+const air = sky(renderer),
+  water = lake();
+terrain();
+landmark(castle,-241,37,-180);
+nature();
+region();
+function travel(index) {
+  const [, x, z, yaw, pitch] = places[index];
+  Object.assign(p, {
+    x,
+    z,
+    yaw,
+    pitch,
+    ride: false,
+    watch: false,
+    y: index === 11 ? -41 : max(0.46, ground(x, z) + 1.72),
+    fly: false,
+  });
+  speed = side = vertical = 0;
+}
+function fly() {
+  if (p.ride || p.watch) return;
+  if (!p.fly && grounded(p.x,p.y,p.z)) return toast("The canopy is too tangled to fly");
+  if (!p.fly && p.y < 0) {
+    toast("Surface to mount your broom");
+    return;
+  }
+  p.fly = !p.fly;
+  if (p.fly) {
+    vertical = 8;
+    toast("Space to rise  ·  C to descend  ·  Shift to boost");
+  } else {
+    speed *= 0.1;
+    side *= 0.1;
+    vertical = 0;
+  }
+}
+const keys = new Set();
+addEventListener("keydown", (e) => {
+  if (!$("dialog").open) keys.add(e.code);
+});
+addEventListener("keyup", (e) => keys.delete(e.code));
+addEventListener("blur", () => keys.clear());
+let drag = null,
+  joy = [0, 0];
+canvas.onpointerdown = (e) => {
+  drag = [e.clientX, e.clientY];
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointerup = (e) => {
+  if (
+    !p.watch && e.pointerType === "mouse" &&
+    drag &&
+    hypot(drag[0] - e.clientX, drag[1] - e.clientY) < 3 &&
+    !document.pointerLockElement
+  )
+    canvas.requestPointerLock?.()?.catch(() => {});
+  drag = null;
+};
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement || (drag && e.buttons))
+    look(e.movementX, e.movementY);
+});
+function look(dx, dy) {
+  p.yaw += dx * 0.0026 * p.sensitivity;
+  p.pitch = clamp(p.pitch - dy * 0.0026 * p.sensitivity, -1.51, 1.51);
+}
+canvas.onpointermove = (e) => {
+  if (e.pointerType === "touch" && drag) {
+    look((e.clientX - drag[0]) * 1.8, (e.clientY - drag[1]) * 1.8);
+    drag = [e.clientX, e.clientY];
+  }
+};
+for (let id of ["stick", "rise", "sink"]) {
+  const el = $("#" + id);
+  const key = id === "rise" ? "Space" : "KeyC";
+  el.onpointerdown = (e) => {
+    el.setPointerCapture(e.pointerId);
+    if (id === "stick") el.onpointermove(e);
+    else keys.add(key);
+  };
+  el.onpointermove = (e) => {
+    if (id !== "stick" || !el.hasPointerCapture(e.pointerId)) return;
+    const b = el.getBoundingClientRect();
+    joy = [
+      clamp((e.clientX - b.x - 50) / 31, -1, 1),
+      clamp((e.clientY - b.y - 50) / 31, -1, 1),
+    ];
+    el.style.setProperty("--x", joy[0] * 30 + "px");
+    el.style.setProperty("--y", joy[1] * 30 + "px");
+  };
+  el.onlostpointercapture = () => {
+    if (id === "stick") {
+      joy = [0, 0];
+      el.removeAttribute("style");
+    } else keys.delete(key);
+  };
+}
+const held = (k) => +keys.has(k);
+function move(dt) {
+  if (p.watch) {
+    speed = side = 0;
+    return;
+  }
+  const boost = held("ShiftLeft") || held("ShiftRight"),
+    sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
+  if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
+  p.swimming=sub;
+  const scale = p.ride
+    ? 0
+    : p.fly
+      ? boost
+        ? 53
+        : 21
+      : sub
+        ? (boost ? 9 : 4.6)
+        : boost
+          ? 8.2
+          : 4.3;
+  const a = held("KeyW") - held("KeyS") - joy[1],
+    b = held("KeyD") - held("KeyA") + joy[0],
+    v = held("Space") - held("KeyC");
+  p.yaw += dt * (held("ArrowRight") - held("ArrowLeft")) * 1.64;
+  p.pitch = clamp(
+    p.pitch + dt * (held("ArrowUp") - held("ArrowDown")) * 1.24,
+    -1.51,
+    1.51,
+  );
+  let ease = 1 - Math.exp(-dt * (p.fly ? 3.4 : sub ? 4.8 : 11)),
+    k = scale / max(1, hypot(a, b));
+  speed += (a * k - speed) * ease;
+  side += (b * k - side) * ease;
+  const forward = sub && p.y < 0 ? speed*cos(p.pitch) : speed;
+  let dx = (forward * sin(p.yaw) + side * cos(p.yaw)) * dt,
+    dz = (-forward * cos(p.yaw) + side * sin(p.yaw)) * dt;
+  let steps = Math.ceil(hypot(dx, dz) / 0.33);
+  for (let i = 0; i < steps; i++) {
+    let x = clamp(p.x + dx / steps, -1249, 1249),
+      z = clamp(p.z + dz / steps, -1249, 1249);
+    if (canStep(p,x,p.z)) p.x = x;
+    if (canStep(p,p.x,z)) p.z = z;
+  }
+  if(p.fly&&grounded(p.x,p.y,p.z)){
+    fly()
+    toast("Tangled canopy · Continue on foot")
+  }
+  const floor=floorAt(p.x,p.z,p.y)+1.72;
+  if (p.ride) {
+    speed = side = 0;
+  } else if (p.fly) {
+    vertical +=
+      (v * (boost ? 30 : 12) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
+    const y = clamp(p.y + vertical * dt, max(1.3, floor + 0.42), 510);
+    if (!hit(p.x, y, p.z)) p.y = y;
+  } else if (floor < .52 && p.y < 1) {
+    // Hold at the surface until a deliberate dive, then follow the gaze.
+    const aim = p.y < 0 ? speed*sin(p.pitch) : 0;
+    const desired = v ? v*(boost?8:4.6) : p.y>=0 ? 1.7 : aim;
+    vertical += (desired-vertical)*(1-Math.exp(-dt*6));
+    p.y = clamp(p.y+dt*vertical, floor, .52);
+    if(p.y===floor || p.y===.52)vertical=0;
+  } else {
+    vertical=0;
+    const target = max(0.5, floor);
+    p.y = max(
+      target - 0.26,
+      p.y + max(-19 * dt, (target - p.y) * (1 - Math.exp(-15 * dt))),
+    );
+  }
+  if (mirror(p)) {
+    side = speed = 0;
+    toast("Through the looking glass");
+  }
+  bob += dt * hypot(speed, side) * 2;
+  camera.position.set(
+    p.x,
+    p.y +
+      (p.fly
+        ? 0.067 * sin(clock.value * 2)
+        : sub ? .035*sin(clock.value*2.2)*min(1,abs(p.y)*4) : sin(bob) * 0.033 * min(1, hypot(speed, side))),
+    p.z,
+  );
+  camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
+  camera.rotation.set(p.pitch, -p.yaw, p.fly ? -side * 0.003 : 0, "YXZ");
+  const f =
+    (camera.aspect < 1 ? 72 : 54) +
+    (p.fly ? min(13, hypot(speed, side) * 0.31) : 0);
+  if (abs(camera.fov - f) > 0.05) {
+    camera.fov += (f - camera.fov) * ease;
+    camera.updateProjectionMatrix();
+  }
+}
+travel(0);
+const dive = depths(),
+  rail = railway(p),
+  mount = broom(),
+  population = life(),
+  audio = ambience();
+const moments = encounters(p, audio);
+const updateHud = hud(p, travel, fly, audio.toggle, quality);
+let ready = false;
+let mist=0;
+function draw(t = performance.now()) {
+  const dt = last ? min(0.1, (t - last) * 0.001) : 0;
+  last = t;
+  if ($("dialog").open) {
+    keys.clear();
+    requestAnimationFrame(draw);
+    return;
+  }
+  clock.value += dt;
+  p.hour = (p.hour + (dt * p.speed) / 60) % 24;
+  p.weather =
+    p.climate === "Dynamic"
+      ? [
+          "Clear",
+          "Mist",
+          "Mist",
+          "Clear",
+          "Clear",
+          "Rain",
+          "Clear",
+          "Clear",
+          "Clear",
+          "Clear",
+          "Mist",
+          "Rain",
+        ][Math.floor(p.hour / 2)]
+      : p.climate;
+  rail(dt);
+  move(dt);
+  mount(p, side, speed, dt);
+  population(dt, p);
+  audio.update(dt, p, hypot(speed, side));
+  moments.update(dt, hypot(speed, side));
+  updateHud();
+  const squid = dive(p);
+  animateCreatures(p, dt, clock.value, q, audio);
+  visibility(q);
+  air(p.hour, p.weather);
+  const density=[0,.45,.24,.12,.85,1][zone(p.x,p.z)]
+  mist+=(density-mist)*(1-Math.exp(-dt*2))
+  if (mist>.001 && p.y > 0) {
+    const f = mist*clamp((height(p.x,p.z)+45-p.y)/25);
+    scene.fog.density += f * 0.0145;
+    scene.fog.color.lerp(new T.Color(0x425964), f * 0.88);
+  }
+  water(renderer,squid);
+
+  if (!ready) {
+    ready = true;
+    $("#load").style.opacity = 0;
+    setTimeout(() => $("#load").remove(), 650);
+  }
+  if (!(import.meta.env.DEV && location.search.includes("shot")))
+    requestAnimationFrame(draw);
+}
+if (import.meta.env.DEV)
+  window.debug = {
+    camera,
+    renderer,
+    scene,
+    p,
+    move,
+    fly,
+    travel,
+    draw,
+    rail,
+    moments,
+    residents,
+    animateCreatures,
+    dive,
+    settled,
+    quality,
+    audio,
+    clock,
+  };
+T.DefaultLoadingManager.onProgress = (_, i, n) =>
+  $("progress") && ($("progress").value = (i / n) * 100);
+T.DefaultLoadingManager.onLoad = () => {
+  T.DefaultLoadingManager.onLoad = undefined;
+  draw();
+};

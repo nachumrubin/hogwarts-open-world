@@ -1,0 +1,65 @@
+[
+  {
+    "id": "twig",
+    "task": "dd8465fc-6bb1-4849-9316-dae1c3b09d25",
+    "name": "Bowtruckle Remeshed",
+    "triangles": 31154,
+    "license": "private"
+  },
+  {
+    "id": "griff",
+    "task": "98c2d0bd-7fb8-4055-95b2-cfaf13ceb79d",
+    "name": "Hippogriff 60k Poly",
+    "triangles": 62450,
+    "license": "private"
+  },
+  {
+    "id": "weaver",
+    "task": "967c439c-e921-46f0-a838-1f7289bb68ae",
+    "name": "Hairy Spider 60k Poly",
+    "triangles": 61568,
+    "license": "private"
+  },
+  {
+    "id": "spider",
+    "task": "4a37954f-00d6-46f8-852b-2f2a698d8330",
+    "name": "Spider 30k Poly",
+    "triangles": 31379,
+    "license": "private"
+  },
+  {
+    "id": "night",
+    "task": "959d2f73-811f-4f8e-ae2e-8608afdd26a3",
+    "name": "Thestral Remeshed 100k",
+    "triangles": 103254,
+    "license": "private"
+  },
+  {
+    "id": "owl",
+    "task": "54d2fe36-1f3e-4c3d-a856-126273833709",
+    "name": "Barn Owl 50k Poly",
+    "triangles": 51239,
+    "license": "private"
+  },
+  {
+    "id": "centaur",
+    "task": "01a21be3-8ab7-7613-b9a8-e2f9d83b9dcf",
+    "name": "centaur_archer",
+    "triangles": 51861,
+    "license": "private"
+  },
+  {
+    "id": "unicorn",
+    "task": "01a21bdb-f751-77e6-ab5e-1536898fcf9c",
+    "name": "white_unicorn",
+    "triangles": 35976,
+    "license": "private"
+  },
+  {
+    "id": "mer",
+    "task": "838042c7-0312-4b57-8fa3-5e489efcc11c",
+    "name": "merperson_remesh_30k",
+    "triangles": 30908,
+    "license": "private"
+  }
+]

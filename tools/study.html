@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<title>Highlands • Creature Rig Lab</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>/* styles */</style>
+<body>
+<header>
+  <div class="title"><svg aria-hidden="true" width="38" height="42" viewBox="0 0 38 42" fill="none" stroke="currentColor"><path d="M19 1 36 11V30L19 41 2 30V11Z M19 6V36M6 14 32 28M6 28 32 14"/><path d="M19 9 22 18 30 21 22 24 19 33 16 24 8 21 16 18Z" fill="currentColor"/></svg>
+  <div><small>Highlands</small><select aria-label="Creature" id="animal"><!-- species --></select></div></div>
+  <button id="lab" aria-expanded="true">Hide rig lab</button>
+  <a id="save" hidden>Save GLB ↓</a>
+</header>
+<main>
+  <section id="stage" aria-label="3D viewport">
+    <canvas id="world"></canvas><canvas id="overlay"></canvas>
+    <div class="views">
+      <button id="bones" aria-pressed="true">Skeleton</button>
+      <button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button>
+      <button id="reset">Reset view</button>
+    </div>
+    <output role="status">Opening study…</output>
+    <div id="brush"></div>
+    <div id="help">Drag to orbit · Scroll to zoom · Right drag to pan</div>
+    <footer>
+      <div class="row"><button id="play">Pause</button><select id="clip" aria-label="Animation"></select>
+      <select id="speed" aria-label="Speed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="1.5">1½×</option></select>
+      <span id="time"></span></div>
+      <input type="range" id="scrub" min="0" max="1" step=".001" value="0" aria-label="Animation time">
+    </footer>
+  </section>
+  <aside>
+    <div class="row"><h1>Rig lab</h1><button id="undo" title="Undo (Ctrl Z)">Undo</button><button id="redo" title="Redo (Ctrl Shift Z)">Redo</button></div>
+    <div class="tabs row modes"><button data-mode="pose">Pose</button><button data-mode="pivot">Joints</button><button data-mode="paint">Weights</button><button data-mode="variants">Variants</button></div>
+    <section id="variants" hidden>
+      <div class="row"><label class="caption" for="seed">Seed</label><button id="originalLook">Original colors</button></div>
+      <div class="row"><input id="seed" maxlength="32" value="1" placeholder="Number or word" autocomplete="off"><button id="generate">Generate</button><button id="roll" title="Generate a random seed" aria-label="Random seed">⚄</button></div>
+      <p id="variantHelp">Use the same seed to repeat a look, or roll the die for a new one.</p>
+      <div id="customize" hidden>
+        <div class="row colors">
+          <label><input type="color" id="bodyColor">Base</label>
+          <label><input type="color" id="accentColor">Accent</label>
+        </div>
+        <div class="row"><label class="caption" for="pattern">Markings</label><select id="pattern"></select></div>
+        <label class="caption" for="amount">Intensity <span id="amountValue"></span></label>
+        <input type="range" id="amount" min="0" max="100">
+        <label class="caption" for="lookName">Individual name</label>
+        <div class="row"><input id="lookName" maxlength="48" autocomplete="off"><button id="keep">Keep</button></div>
+      </div>
+      <div class="row collectionHead"><span class="caption">Collection</span><span id="lookCount"></span></div>
+      <div id="collection"></div>
+      <p>Keep several looks on this rig. Save project stores the collection. Save GLB exports the active look.</p>
+    </section>
+    <div id="jointPicker">
+    <label for="joint" class="caption">Selected joint</label>
+    <select id="joint"></select>
+    <div class="row sub"><span id="parent"></span><button id="focus">Focus</button></div>
+    </div>
+    <section id="pose">
+      <label class="caption" for="scope">Apply rotation to</label>
+      <select id="scope"><option value="all">All animations</option><option value="clip">This animation only</option></select>
+      <p>Pause at any frame. Drag the rings or enter an angle to adjust the motion.</p>
+    </section>
+    <section id="pivot" hidden>
+      <label class="check"><input type="checkbox" id="branch">Move branch together</label>
+      <p>Drag the arrows in the rest pose. Moving a joint changes its pivot. Move a copied branch together to place its surface.</p>
+    </section>
+    <section id="axes">
+      <div class="row"><span class="caption" id="axisLabel"></span><button id="zero">Reset</button></div>
+      <div class="row fields">
+        <label>X<input type="number" id="x"></label><label>Y<input type="number" id="y"></label><label>Z<input type="number" id="z"></label>
+      </div>
+    </section>
+    <section id="append" hidden>
+      <label class="caption" for="name">Extend skeleton</label>
+      <div class="row"><input id="name" placeholder="Joint name" maxlength="32"><button id="add">+ Joint</button></div>
+      <button id="duplicate">Copy limb with surface</button>
+      <p>A new joint starts with no weights. Copying takes the original limb's surface and motion. Overlap the cut edge with the body.</p>
+    </section>
+    <section id="paint" hidden>
+      <div class="ramp"></div><div class="row scale"><span>0% influence</span><span>100%</span></div>
+      <div class="row tabs"><button id="gain" aria-pressed="true">Paint</button><button id="lose" aria-pressed="false">Erase</button></div>
+      <label for="radius" class="caption">Radius <span id="radval"></span></label>
+      <input type="range" id="radius" min=".5" max="20" step=".5" value="4">
+      <label for="strength" class="caption">Strength <span id="strval"></span></label>
+      <input type="range" id="strength" min="1" max="100" value="28">
+      <p>Drag over the surface in the rest pose. Hold Shift to reverse. Hold Alt to orbit. Switch to Pose to see the result.</p>
+    </section>
+    <div class="project">
+      <div class="row"><span class="caption">Project</span><span id="state"></span></div>
+      <div class="row"><button id="store">Save project</button><button id="open">Open project</button></div>
+      <input id="file" type="file" accept=".json" hidden>
+      <p>Save a project to resume editing later. GLB exports the rig and its animations.</p>
+      <button id="restore">Restore original</button>
+    </div>
+  </aside>
+</main>

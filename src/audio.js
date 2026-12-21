@@ -1,0 +1,318 @@
+import { clamp, cos, sin, hypot, smooth } from "./land";
+const panFor = (p, x, z) =>
+  clamp(
+    ((x - p.x) * cos(p.yaw) + (z - p.z) * sin(p.yaw)) /
+      Math.max(1, hypot(x - p.x, z - p.z)),
+    -1,
+    1,
+  );
+export function ambience() {
+  let ctx,
+    out,
+    buffer,
+    wind,
+    leaves,
+    crowd,
+    rumble,
+    enabled = false,
+    step = 0,
+    next = 0,
+    nextChirp = 0,
+    nextRustle = 0,
+    foot = 0,
+    listener,
+    area = "";
+  let meter;
+  function route(node, pan) {
+    const stereo = ctx.createStereoPanner();
+    stereo.pan.value = clamp(pan, -1, 1);
+    node.connect(stereo).connect(out);
+  }
+  function noise(freq, Q, kind = "bandpass") {
+    const src = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter();
+    src.buffer = buffer;
+    filter.type = kind;
+    filter.frequency.value = freq;
+    filter.Q.value = Q;
+    src.connect(filter);
+    return { src, filter };
+  }
+  function bed(freq, Q, type) {
+    const { src, filter } = noise(freq, Q, type);
+    const vol = ctx.createGain();
+    vol.gain.value = 0;
+    src.loop = true;
+    filter.connect(vol).connect(out);
+    src.start(0, Math.random() * 4);
+    return (v, freq) => {
+      vol.gain.setTargetAtTime(v, ctx.currentTime, 0.31);
+      filter.frequency.setTargetAtTime(freq, ctx.currentTime, 0.42);
+    };
+  }
+  function envelope(s, d, v, pan, attack) {
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0.00001, s);
+    amp.gain.exponentialRampToValueAtTime(v, s + Math.min(attack, d * 0.42));
+    amp.gain.exponentialRampToValueAtTime(0.00001, s + d);
+    route(amp, pan);
+    return amp;
+  }
+  function puff(freq, d, gain, pan = 0, delay = 0, Q = 1, attack = 0.02) {
+    const { src, filter } = noise(freq, Q);
+    let start = ctx.currentTime + delay;
+    filter.connect(envelope(start, d, gain, pan, attack));
+    src.start(start, Math.random() * 3, d);
+  }
+  function note(freq, d, gain, glide = 1, delay = 0, pan = 0, attack = 0.03) {
+    let src = ctx.createOscillator(),
+      s = ctx.currentTime + delay;
+    src.frequency.setValueAtTime(freq, s);
+    src.frequency.exponentialRampToValueAtTime(freq * glide, s + d);
+    src.connect(envelope(s, d, gain, pan, attack));
+    src.start(s);
+    src.stop(s + d);
+  }
+  function toggle() {
+    if (!ctx) {
+      ctx = new AudioContext();
+      out = ctx.createGain();
+      out.gain.value = 0;
+      meter = ctx.createAnalyser();
+      meter.fftSize = 1024;
+      out
+        .connect(meter)
+        .connect(ctx.createDynamicsCompressor())
+        .connect(ctx.destination);
+      buffer = ctx.createBuffer(1, ctx.sampleRate * 7, ctx.sampleRate);
+      const pcm = buffer.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) pcm[i] = Math.random() * 2 - 1;
+      wind = bed(390, 0.3, "lowpass");
+      leaves = bed(3250, 0.73, "bandpass");
+      crowd = bed(570, 1.4, "bandpass");
+      rumble = bed(132, 2, "bandpass");
+    }
+    ctx.resume();
+    enabled = !enabled;
+    out.gain.setTargetAtTime(enabled ? 0.47 : 0, ctx.currentTime, 0.088);
+    return enabled;
+  }
+  function event(id, pan = 0) {
+    if (!enabled) return;
+    if (id === "owl") {
+      for (let [time, freq, d] of [
+        [0, 427, 0.37],
+        [0.5, 383, 0.84],
+        [0.81, 362, 0.65],
+      ]) {
+        note(freq, d, 0.084, 0.89, time, pan, 0.083);
+        note(2.02 * freq, d, 0.012, 0.85, time, pan, 0.095);
+        puff(freq * 1.4, d, 0.067, pan, time, 1.5, 0.1);
+      }
+    } else if (id === "wing") {
+      for (let j = 0; j < 4; j++)
+        puff(406 + j * 44, 0.29, 0.22, pan, j * 0.29, 1, 0.061);
+    } else if (id === "listen" || id === "bow") {
+      for (let [i, f] of [440, 659.26, 880, 987.77, 1318.51, 880].entries()) {
+        const delay = i * 0.42;
+        note(f, 2.9, 0.09, 1, delay, sin(i) * 0.7, 0.11);
+        note(f * 2.01, 1.45, 0.024, 1, delay, -sin(i) * 0.66);
+      }
+    } else if (id === "pluck") {
+      for (let i = 0; i < 9; i++) {
+        note(142 + i * 19, 1.3, 0.118, 0.51, i * 0.062, cos(i) * 0.6, 0.004);
+        puff(2310, 0.11, 0.18, sin(i), 0.71 + Math.random() * 0.92);
+      }
+    } else if (id === "impact") {
+      puff(178, .22, .64, pan);
+      note(81, .24, .28, .32, 0, pan, .004);
+    } else if (id === "goal" || id === "save" || id === "catch") {
+      const big = id !== "save";
+      for (let j = 0; j < 17; j++) {
+        let s = Math.random() * 0.43;
+        puff(
+          380 + Math.random() * 560,
+          big ? 2.9 : 1.5,
+          0.238,
+          Math.random() * 2 - 1,
+          s,
+          2.5,
+          0.39,
+        );
+        note(
+          250 + Math.random() * 296,
+          1.2,
+          0.017,
+          1.24,
+          s,
+          Math.random() * 2 - 1,
+          0.21,
+        );
+      }
+      if (big)
+        for (let f of [1330, 1382]) note(f, 0.53, 0.051, 1.08, 0.084, pan);
+      if (id === "catch")
+        for (let j = 0; j < 3; j++) note(740, 1, 0.074, 1, j * 0.45);
+    } else if (id === "pass") puff(514, 0.26, 0.4, pan);
+  }
+  function update(dt, p, speed) {
+    if (!enabled) return;
+    listener = p;
+    const t = ctx.currentTime,
+      wet = p.weather === "Rain",
+      night = p.hour < 6 || p.hour >= 18;
+    const wood = smooth(225,300,p.x)*smooth(160,75,p.y),
+      pit = smooth(128, 54, hypot(p.x+580,p.z-50)),
+      castle = hypot(p.x+300,p.z+180) < 127;
+    const sub = p.y < 0,
+      web = hypot(p.x-880,p.z-100) < 26,
+      water = p.y < 3.3;
+    const zone = sub
+      ? "submerged"
+      : web
+        ? "web"
+        : wood > 0.45
+          ? "woods"
+          : pit > 0.4
+            ? "match"
+            : castle
+              ? "school"
+              : water
+                ? "shore"
+                : "moor";
+    if (zone !== area) {
+      area = zone;
+      next = t + 0.15;
+      nextRustle = t + 0.65;
+      nextChirp = t + 0.42;
+    }
+    wind(
+      sub ? 0.49 : p.fly ? 0.23 + speed * 0.011 : 0.22,
+      sub ? 88 : p.fly ? 477 + speed * 12 : 370 + 78 * sin(t * 0.38),
+    );
+    leaves(
+      sub
+        ? 0
+        : (wet ? 0.094 : 0.007) +
+            wood * (0.052 + 0.021 * sin(t * 0.8)) +
+            Number(water) * 0.073 * (0.6 + 0.4 * cos(t)),
+      wet ? 3590 : wood ? 1880 + 460 * sin(0.67 * t) : 1080,
+    );
+    crowd(
+      sub ? 0 : pit * (0.32 + 0.089 * cos(t * 0.85)) + (castle ? 0.047 : 0),
+      632 + 111 * sin(0.87 * t),
+    );
+    rumble(
+      sub ? 0.33 : web ? 0.57 : wood * 0.27,
+      web ? 68 + 8 * cos(t) : 128 + 28 * sin(t * 0.33),
+    );
+    if (p.ride && t > step) {
+      note(87, 0.19, 0.13, 0.48);
+      puff(710, 0.12, 0.19, 0.16, 0.08);
+      step = t + 0.37;
+    }
+    if (!p.fly && !p.ride && p.y > 0 && speed > 1.2 && t > step) {
+      foot = 1 - foot;
+      let pan = foot ? 0.21 : -0.21;
+      puff(water ? 1250 : castle ? 493 : 288, 0.215, 0.39, pan);
+      puff(
+        water ? 2560 : wood ? 2340 : 1430,
+        0.148,
+        wood ? 0.16 : 0.065,
+        pan,
+        0.054,
+      );
+      if (castle) note(121, 0.12, 0.064, 0.41, 0, pan);
+      step = t + 1.72 / speed;
+    }
+    if (t > nextRustle && wood > 0.2) {
+      let pan = web ? panFor(p,880,100) : Math.random() * 2 - 1;
+      for (let j = 0; j < 9; j++)
+        puff(
+          web ? 3000 : 1640,
+          0.2,
+          web ? 0.15 : 0.077,
+          pan,
+          j * 0.075 + Math.random() * 0.07,
+        );
+      if (!web)
+        for (let j = 0; j < 4; j++)
+          puff(201, 0.173, 0.7, panFor(p, -369, -74), j * 0.29, 1.3);
+      nextRustle = t + 2.8 + Math.random() * 4;
+    }
+    if (t > nextChirp && !sub && !pit && !web) {
+      let f = night ? 3780 : 1800 + Math.random() * 1460,
+        pan = Math.random() * 2 - 1;
+      for (let j = 0; j < 4; j++)
+        note(
+          f + j * 61,
+          0.137,
+          wet ? 0.007 : 0.024,
+          night ? 0.985 : 1.36 - 0.12 * j,
+          j * 0.151,
+          pan,
+        );
+      nextChirp = t + (wood ? 1.04 : 3.45) + Math.random() * 2.7;
+    }
+    if (t > next) {
+      next = t + 4 + Math.random() * 5;
+      if (sub) {
+        for (let j = 0; j < 5; j++)
+          note(250 + j * 62, 0.23, 0.041, 1.71, j * 0.146, sin(j));
+        return;
+      }
+      if (!web && (wood > 0.5 || castle) && !pit) event("owl", sin(t));
+      if (castle && !wood) {
+        const f = [196, 293.66, 369.99, 392, 440][
+          Math.floor(Math.random() * 5)
+        ];
+        for (let k of [1, 2.01, 3.99, 5.4])
+          note(f * k, 6 / k, 0.062 / k, 1, 0, panFor(p, -68, -10));
+      }
+    }
+  }
+  function creature(p, pos, kind) {
+    if (!enabled) return;
+    const d = Math.hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z);
+    const pan = panFor(p, pos.x, pos.z),
+      v = 1 - smooth(1, kind === "leaf" ? 7 : 21, d);
+    if (v < 0.005 || pos.y < 0 !== p.y < 0) return;
+    const vary = 0.91 + Math.random() * 0.18;
+    if (kind === "hoof") {
+      puff(146 * vary, 0.136, 0.55 * v, pan, 0, 2, 0.005);
+      puff(930, 0.119, 0.29 * v, pan, 0.018, 1, 0.004);
+    } else if (kind === "silk") {
+      puff(3600, 0.086, 0.134 * v, pan, 0, 1, 0.008);
+      note(223 * vary, 0.29, 0.017 * v, 0.59, 0.008, pan);
+    } else if (kind === "plume") {
+      puff(328, 0.52, 0.56 * v, pan, 0, 0.7, 0.13);
+      puff(1800, 0.27, 0.116 * v, pan, 0.08, 1, 0.066);
+    } else if (kind === "call") {
+      note(326, 0.96, 0.087 * v, 1.49, 0, pan, 0.21);
+      note(491, 0.77, 0.042 * v, 0.87, 0.73, pan, 0.2);
+    } else if (kind === "fin") puff(228, 0.7, 0.24 * v, pan, 0, 1, 0.18);
+    else if (kind === "leaf")
+      for (let j = 0; j < 3; j++)
+        puff(3700 * vary, 0.18, 0.17 * v, pan, j * 0.083, 0.6);
+    else puff(552 * vary, 0.93, 0.141 * v, pan, 0, 1, 0.18);
+  }
+  function level() {
+    if (!meter) return 0;
+    const v = new Float32Array(meter.fftSize);
+    meter.getFloatTimeDomainData(v);
+    return Math.sqrt(v.reduce((s, x) => s + x * x, 0) / v.length);
+  }
+  return {
+    toggle,
+    update,
+    event,
+    creature,
+    level,
+    get area() {
+      return area;
+    },
+    get enabled() {
+      return enabled;
+    },
+  };
+}

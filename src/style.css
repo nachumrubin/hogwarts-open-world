@@ -1,0 +1,650 @@
+@import "@fontsource/cinzel/latin-500.css";
+@import "@fontsource/cormorant-garamond/latin-600.css";
+@import "@fontsource/inter/latin-400.css";
+:root {
+  color-scheme: dark;
+  --gold: #f5d597;
+  --light: #fff8e6;
+  --edge: clamp(24px, 3.1vw, 64px);
+  font-family: Inter, sans-serif;
+  color: var(--light);
+  background: #12191c;
+}
+* {
+  margin: 0;
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#world,
+#hud,
+#load {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#hud {
+  background:
+    linear-gradient(
+      180deg,
+      #0a101974,
+      transparent 20%,
+      transparent 74%,
+      #070c12a6
+    ),
+    radial-gradient(ellipse at center, transparent 54%, #090f202e);
+  pointer-events: none;
+  text-shadow: 0 2px 4px #0009;
+}
+button,
+select {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  pointer-events: auto;
+  text-shadow: inherit;
+}
+button:hover {
+  color: #fff0b7;
+  filter: brightness(1.23);
+}
+svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+header,
+#actions {
+  position: absolute;
+  top: calc(var(--edge) * 0.8);
+  display: flex;
+  align-items: center;
+}
+header {
+  left: var(--edge);
+  gap: 16px;
+}
+.crest {
+  width: 56px;
+  height: 64px;
+  color: var(--gold);
+  filter: drop-shadow(0 2px 3px #19100ca8);
+}
+h1 {
+  font:
+    500 clamp(21px, 1.94vw, 36px) / 1.26 Cinzel,
+    serif;
+  letter-spacing: 0.035em;
+}
+.meta,
+.mapLabel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+.meta {
+  margin-top: 5px;
+}
+.meta i {
+  width: 4px;
+  height: 4px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  margin: 0 3px;
+}
+.meta svg {
+  color: var(--gold);
+  width: 19px;
+  height: 19px;
+}
+#compass {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--edge) * 0.58);
+  width: min(35vw, 500px);
+  filter: drop-shadow(0 1px 2px #1e1413a1);
+}
+#actions {
+  right: var(--edge);
+  gap: 14px;
+}
+#actions button,
+#close {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ecd4a891;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #10192380;
+  box-shadow:
+    inset 0 0 0 3px #161f2536,
+    0 2px 8px #0002;
+  backdrop-filter: blur(10px);
+}
+#actions button:hover,
+#close:hover {
+  background: #283134cc;
+  border-color: var(--gold);
+}
+#aim {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fffde7ba;
+  box-shadow: 0 0 3px #292921;
+  transform: translate(-50%, -50%);
+}
+#map {
+  position: absolute;
+  bottom: calc(var(--edge) * 0.71);
+  left: var(--edge);
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+}
+.rim {
+  position: relative;
+  width: clamp(124px, 11.5vw, 187px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: #191f1f;
+  box-shadow:
+    0 0 0 3px #101718a8,
+    0 0 0 4px #e9c68993,
+    0 3px 24px #15151385;
+  display: grid;
+  place-items: center;
+}
+.rim:after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  box-shadow: inset 0 0 22px 3px #040a0dba;
+  border: 1px solid #e9c689ad;
+  border-radius: 50%;
+}
+.rim span {
+  position: absolute;
+  top: -12px;
+  color: #fff7cd;
+  font: 500 14px Cinzel;
+  z-index: 2;
+}
+.rim i {
+  width: 23px;
+  height: 23px;
+  position: absolute;
+  top: -14px;
+  transform: rotate(45deg);
+  background: #233133;
+  border: 1px solid var(--gold);
+  z-index: 1;
+}
+#mini {
+  width: 94%;
+  border-radius: 50%;
+}
+.mapLabel {
+  gap: 8px;
+}
+kbd {
+  font:
+    400 12px Inter,
+    sans-serif;
+  text-align: center;
+  border: 1px solid #f9e8bdad;
+  border-radius: 5px;
+  background: #10182188;
+  color: var(--light);
+  min-width: 25px;
+  height: 24px;
+  padding: 3px 6px;
+  box-shadow: 0 2px 4px #0002;
+}
+.mapLabel kbd {
+  height: 21px;
+  min-width: 22px;
+  font-size: 11px;
+}
+#shortcuts {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  display: flex;
+  gap: 26px;
+}
+#shortcuts button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  letter-spacing: 0.018em;
+}
+#shortcuts b {
+  font-weight: 400;
+}
+#shortcuts svg {
+  color: var(--gold);
+  width: 25px;
+  height: 25px;
+  filter: drop-shadow(0 2px 3px #000c);
+}
+#broom svg {
+  width: 34px;
+  height: 34px;
+}
+output {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 500 19px Cinzel;
+  transition: opacity 0.55s;
+  text-align: center;
+}
+dialog {
+  margin: auto;
+  padding: 7px;
+  background: linear-gradient(135deg, #253333f7, #101b25fa);
+  border: 1px solid #c4a674;
+  color: var(--light);
+  width: min(455px, 93vw);
+  max-height: 95dvh;
+  box-shadow: 0 14px 42px #0008;
+}
+dialog::backdrop {
+  background: #0a101664;
+  backdrop-filter: blur(6px);
+}
+.inside {
+  padding: 32px;
+  border: 1px solid #ad906763;
+}
+#close {
+  position: absolute;
+  top: 23px;
+  right: 23px;
+  font-size: 23px;
+  width: 32px;
+  height: 32px;
+}
+.eyebrow,
+#load span {
+  color: var(--gold);
+  font: 500 11px Cinzel;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+h2 {
+  font: 600 36px "Cormorant Garamond";
+  margin: 5px 0 19px;
+}
+p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #dad6cb;
+  margin-top: 17px;
+}
+label,
+#keys div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #bba16c40;
+  padding: 10px 0;
+  font-size: 14px;
+}
+select,
+.wide,
+#destinations button {
+  padding: 8px 12px;
+  border: 1px solid #b59868;
+  color: #f3d59d;
+  background: #1d292d;
+}
+input {
+  accent-color: var(--gold);
+  width: 130px;
+}
+#hour {
+  width: 100%;
+  margin: 4px 0 23px;
+}
+.wide {
+  width: 100%;
+  margin-top: 24px;
+  font: 500 15px Cinzel;
+}
+dialog:has(#atlas:not([hidden])) {
+  width: min(765px, 96vw);
+}
+#chart {
+  position: relative;
+  width: min(100%, 55vh);
+  margin: auto;
+  border: 1px solid #bba16c;
+}
+#big {
+  display: block;
+  width: 100%;
+}
+#destinations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+  margin-top: 12px;
+}
+#destinations button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+#atlas p {
+  text-align: center;
+}
+.pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  background: #192734;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  font-size: 11px;
+}
+#load {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: radial-gradient(ellipse at center, #24323b, #0c131a);
+  font: 500 42px Cinzel;
+  letter-spacing: 0.12em;
+  transition: opacity 0.55s;
+  pointer-events: none;
+}
+progress {
+  appearance: none;
+  width: 200px;
+  height: 2px;
+  border: none;
+  margin-top: 24px;
+}
+progress::-webkit-progress-bar {
+  background: #424037;
+}
+progress::-webkit-progress-value {
+  background: var(--gold);
+}
+#touch {
+  display: none;
+}
+@media (max-width: 850px) {
+  :root {
+    --edge: 20px;
+  }
+  .crest {
+    width: 38px;
+    height: 48px;
+  }
+  header {
+    gap: 9px;
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .meta {
+    font-size: 11px;
+    margin-top: 2px;
+    gap: 6px;
+  }
+  #actions {
+    gap: 7px;
+  }
+  #actions button {
+    width: 38px;
+    height: 38px;
+  }
+  #shortcuts {
+    gap: 15px;
+  }
+  #shortcuts button {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .rim {
+    width: 99px;
+  }
+  #compass {
+    top: 74px;
+    width: 55vw;
+    max-width: 330px;
+  }
+  .inside {
+    padding: 24px 14px;
+  }
+  dialog,
+  dialog * {
+    touch-action: pan-y;
+  }
+}
+@media (pointer: coarse) {
+  #touch {
+    display: block;
+  }
+  #touch div {
+    position: absolute;
+    border-radius: 50%;
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #ffe3a392;
+    background: #05161955;
+    pointer-events: auto;
+    right: 20px;
+    bottom: 155px;
+  }
+  #touch #stick {
+    left: 28px;
+    bottom: 35px;
+    right: auto;
+    width: 100px;
+    height: 100px;
+  }
+  #stick:before {
+    content: "";
+    width: 39px;
+    height: 39px;
+    border-radius: 100%;
+    background: #f5d59790;
+    transform: translate(var(--x, 0), var(--y, 0));
+  }
+  #touch #sink {
+    bottom: 95px;
+  }
+  #map {
+    bottom: auto;
+    top: 103px;
+  }
+  .rim {
+    width: 76px;
+  }
+  .mapLabel,
+  #shortcuts kbd {
+    display: none;
+  }
+  #shortcuts {
+    flex-direction: column;
+    align-items: end;
+    gap: 7px;
+  }
+}
+#ride {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border: 1px solid var(--gold);
+  background: #121f28df;
+  color: var(--gold);
+  font: 500 14px Cinzel;
+}
+#shortcuts button[hidden] {
+  display: none;
+}
+#score {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: clamp(82px, 10vh, 116px);
+  text-align: center;
+  white-space: nowrap;
+}
+.result {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #5b151edf 10%,
+    #231c17eb 48%,
+    #142926eb 53%,
+    #124834e0 90%,
+    transparent
+  );
+  padding: 6px 36px;
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+  align-items: center;
+  border-image: linear-gradient(
+      90deg,
+      transparent,
+      #c7985e,
+      #fae4a5,
+      #c7985e,
+      transparent
+    )
+    1;
+  border-width: 1px 0;
+  border-style: solid;
+  font: 500 15px Cinzel;
+}
+.result strong {
+  font: 600 25px "Cormorant Garamond";
+  min-width: 24px;
+}
+.result i {
+  color: var(--gold);
+  font-style: normal;
+}
+#riderViews:not([hidden]) {
+  display:flex;
+  align-items:center;
+  margin:8px auto 0;
+  width:min(352px,92vw);
+  border:1px solid #e5be787d;
+  border-radius:4px;
+  background:#0b171ce8;
+  color:var(--gold);
+}
+#riderViews button { width:42px; height:38px; font:24px Georgia,serif; }
+#riderView {
+  flex:1;
+  min-width:0;
+  font: 500 13px Inter;
+  text-align:center;
+  color:var(--light);
+  background:transparent;
+  margin:0;
+  padding:4px 0;
+  height:38px;
+  border:0;
+}
+#riderView option, #riderView optgroup { background:#102227; }
+#play {
+  margin-top: 6px;
+  font-size: 13px;
+  letter-spacing: 0.045em;
+  text-shadow:
+    0 1px 4px black,
+    0 1px 6px black;
+}
+#encounter {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 31px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #121e24df 10%,
+    #101a22e0 90%,
+    transparent
+  );
+  color: var(--gold);
+  font: 500 15px Cinzel;
+  white-space: nowrap;
+}
+#act {
+  margin-left: 12px;
+}
+@media (max-width: 850px) {
+  #score {
+    top: 114px;
+  }
+  .result {
+    gap: 6px;
+    font-size: 12px;
+    padding: 4px 14px;
+  }
+  #encounter {
+    bottom: 23%;
+    font-size: 13px;
+  }
+}
+dialog:has(#letter:not([hidden])) {
+  background: radial-gradient(
+    ellipse at 34% 21%,
+    #ffedc4,
+    #e6ca94 73%,
+    #bd8f59
+  );
+  color: #442c21;
+  border-color: #846538;
+  transform: rotate(-1deg);
+}
+dialog:has(#letter:not([hidden])) .eyebrow {
+  color: #825330;
+}
+#letter p {
+  font:
+    600 21px/1.25 "Cormorant Garamond",
+    serif;
+  color: #422f23;
+}
+#letter .sign {
+  text-align: right;
+  font-size: 29px;
+  font-style: italic;
+}
+dialog:has(#letter:not([hidden])) #close {
+  background: #792a21;
+  color: #ecc980;
+}
