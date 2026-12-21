@@ -1,3 +1,4 @@
+import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
 import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
@@ -190,6 +191,11 @@ export function terrain() {
  float turf=1.-smoothstep(.99,1.1,length(field/vec2(34.,55.)));
  base=mix(base,mix(rd,b*vec3(1.1,.96,.81),gd.z),paved*(1.-turf));
  base=mix(base,a*vec3(1.12,2.4,1.59)*(.88+.18*smoothstep(-.3,.3,cos(field.y*.52))),turf);
+ // Scuffed earth and contact shade follow the terrain under the roots.
+ vec2 roots=uv-vec2(${willow.x.toFixed(1)},${willow.z.toFixed(1)});
+ float scuff=length(roots)+(a.r-.14)*9.;
+ base=mix(base,b*vec3(.86,.73,.56),1.-smoothstep(6.,12.,scuff));
+ base*=.52+.48*smoothstep(1.7,5.7,length(roots*vec2(.56,1.)));
  float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
  base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79),base,smoothstep(.64,.86,slope));
  base=mix(base,vec3(.89,.9,1.),smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope));

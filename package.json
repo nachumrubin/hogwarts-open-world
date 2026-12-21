@@ -2,7 +2,7 @@
   "name": "highlands",
   "version": "1.0.0",
   "scripts": {
-    "test": "node check.mjs 1 5 watch goal 4 listen 13 bow 12 pluck 2 11 7 ride compartment 4 library flight 17",
+    "test": "node check.mjs 1 5 watch goal 4 listen 13 bow 12 pluck 2 11 7 ride compartment 4 library flight 17 18",
     "dev": "vite",
     "lab": "node tools/study.mjs --assets",
     "build": "vite build",

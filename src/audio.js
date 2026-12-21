@@ -123,6 +123,14 @@ export function ambience() {
         note(142 + i * 19, 1.3, 0.118, 0.51, i * 0.062, cos(i) * 0.6, 0.004);
         puff(2310, 0.11, 0.18, sin(i), 0.71 + Math.random() * 0.92);
       }
+    } else if (id === "willow") {
+      // Groaning timber, followed by a short crack as the branches release.
+      note(113, .59, .114, .62, 0, pan, .12);
+      for (let i = 0; i < 8; i++)
+        puff(285 + 51 * i, .095, .19, pan, i * .058, 3.4, .01);
+    } else if (id === "whip") {
+      puff(870, .31, .46, pan, 0, .7, .09);
+      puff(2540, .09, .28, pan, .19);
     } else if (id === "impact") {
       puff(178, .22, .64, pan);
       note(81, .24, .28, .32, 0, pan, .004);

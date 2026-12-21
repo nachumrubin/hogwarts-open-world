@@ -1,3 +1,4 @@
+export const willow = { x: -96, z: -12 };
 export const island = { x: -405, z: 458 };
 export const stationPlatform = {
   x: -773,

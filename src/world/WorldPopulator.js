@@ -1,9 +1,9 @@
 import {approved} from "./approved";
 import {treeCards,specimen} from "./specimens";
 import { plain, plane, rod, flush } from "../kit";
-import { height, rand, range, pick, noise, PI } from "../land";
+import { height, rand, range, pick, noise, PI, seeded } from "../land";
 import { clearing } from "../refuges";
-import { zone, streamX, island } from "./layout";
+import { zone, streamX, island, willow } from "./layout";
 import { channel } from "./TerrainManager";
 const grid = new Map(),
   cell = (x) => Math.floor(x / 25);
@@ -96,6 +96,12 @@ export function populate(fir, oak, blade, heather, boulder) {
                       ? "birch"
                       : "oak";
             const design = approved(type,x*31+z);
+            // Leave room for the willow and a clear view from the arrival point.
+            // Keep the usual canopy colour draw so distant trees stay in place.
+            if (Math.hypot(x - willow.x - 6, z - willow.z - 10) < 37) {
+              if (!design) rand();
+              continue;
+            }
             const key = cell(x) * 128 + cell(z);
             if (!grid.has(key)) grid.set(key, []);
             if(design){
@@ -191,4 +197,22 @@ export function populate(fir, oak, blade, heather, boulder) {
       }
       flush();
     }
+
+  // Low stones and clumps of heather around the churned ground.
+  seeded(1961, () => {
+    for (let i = 0; i < 138; i++) {
+      const a = range(0, PI * 2);
+      const r = i < 38 ? range(2.4, 6) : range(11, 20);
+      const x = willow.x + Math.cos(a) * r;
+      const z = willow.z + Math.sin(a) * r;
+      const size = range(.16, .83);
+      if (i % 3 === 0) boulder(x, height(x,z) - .08, z, size, size*.68, size*.8);
+      for (let j = 0; j < 4; j++) {
+        const X = x + range(-.62,.62), Z = z + range(-.62,.62);
+        const h = range(.33,.87);
+        plane(j===0 ? heather : blade, 0xaaa567, X, height(X,Z) + h*.38, Z, h*1.6, h, range(0,PI));
+      }
+    }
+    flush();
+  });
 }

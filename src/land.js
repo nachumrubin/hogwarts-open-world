@@ -32,7 +32,7 @@ export function noise(x, z) {
     v,
   );
 }
-import { trails, zone, streamX, island, railwayBridge, stationPlatform } from "./world/layout";
+import { trails, zone, streamX, island, willow, railwayBridge, stationPlatform } from "./world/layout";
 import { getHeightAt } from "./world/TerrainManager";
 export const roads = trails.map((line) =>
   line.map(([x, z]) => new T.Vector3(x, 0, z)),
@@ -106,8 +106,10 @@ export const places = [
   ["Thestral Bog", 600, 458, 0, 0],
   ["Forbidden Forest", 285, 12, 0, 0],
   ["Siren’s Rest", island.x, island.z + 3, 0, -0.25],
+  ["Whomping Willow", willow.x + 13, willow.z + 28, -0.433, 0.36],
 ];
 export function location(x, y, z) {
+  if (hypot(x - willow.x, z - willow.z) < 34) return "Whomping Willow";
   if (hypot(x - island.x, z - island.z) < 17 && y > -2) return "Siren’s Rest";
   if (y < -20 && hypot(x+215,z-337)<23) return "Durmstrang Ship";
   if (y < -25 && hypot(x+250,z-355)<30) return "Sunken Circle";

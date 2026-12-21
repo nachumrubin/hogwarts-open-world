@@ -147,6 +147,57 @@ async function check() {
           throw Error("Missing animated creature " + id);
       }
     }, v);
+    if (v === "18") {
+      await p.waitForFunction(() => debug.scene.getObjectByName("WillowBark"));
+      const report = await p.evaluate(() => {
+        const { tree, scene, p, travel, move } = debug;
+        const base = scene.getObjectByName("Whomping Willow").position;
+        const bark = scene.getObjectByName("WillowBark");
+        const step = (count) => {
+          for (let i = 0; i < count; i++) move(0.05);
+        };
+        function approach(altitude, dodge = false) {
+          travel(18);
+          const { swings, hits } = tree.state;
+          Object.assign(p, {
+            x: base.x, z: base.z + 9, y: base.y + (altitude || 1.72),
+            yaw: 0, pitch: 0, fly: altitude > 0,
+          });
+          step(12);
+          if (dodge) dispatchEvent(new KeyboardEvent("keydown", { code: "KeyD" }));
+          step(17);
+          if (dodge) dispatchEvent(new KeyboardEvent("keyup", { code: "KeyD" }));
+          return {
+            attacks: tree.state.swings - swings,
+            hits: tree.state.hits - hits,
+            knockback: p.z - base.z - 9,
+            flying: p.fly,
+          };
+        }
+        const result = {
+          bones: bark.skeleton.bones.length,
+          foot: approach(0),
+          broom: approach(9),
+          high: approach(30),
+          dodge: approach(0, true),
+        };
+        travel(18);
+        step(40);
+        debug.draw();
+        return result;
+      });
+      console.log(report);
+      assert.equal(report.bones, 38);
+      for (const test of [report.foot, report.broom]) {
+        assert.equal(test.attacks, 1);
+        assert.equal(test.hits, 1);
+        assert.ok(test.knockback > 4);
+      }
+      assert.ok(report.broom.flying);
+      assert.equal(report.high.attacks, 0);
+      assert.equal(report.dodge.attacks, 1);
+      assert.equal(report.dodge.hits, 0);
+    }
     if (v === "compartment") {
       await p.waitForFunction(
         () =>

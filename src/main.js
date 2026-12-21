@@ -1,6 +1,7 @@
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
-import {zone, waterLevelAt} from './world/layout'
+import { createWillow } from "./world/Willow";
+import {zone, waterLevelAt, willow} from './world/layout'
 import { animateCreatures, residents, settled } from "./creatures";
 import { encounters } from "./encounters";
 import { depths } from "./depths";
@@ -88,7 +89,12 @@ boostButton.onpointerdown = () => setBoost(p.fly && !touchBoost);
 boostButton.onclick = (e) => {
   if (e.detail === 0) setBoost(p.fly && !touchBoost);
 };
+const recoil = new T.Vector2();
+let shake = 0;
 function travel(index) {
+  tree.reset();
+  recoil.set(0, 0);
+  shake = 0;
   setBoost(false);
   const [, x, z, yaw, pitch] = places[index];
   Object.assign(p, {
@@ -230,6 +236,11 @@ function move(dt) {
   const forward = sub && p.y < 0 ? speed*cos(p.pitch) : speed;
   let dx = (forward * sin(p.yaw) + side * cos(p.yaw)) * dt,
     dz = (-forward * cos(p.yaw) + side * sin(p.yaw)) * dt;
+  // Feed the blow through the same collision substeps as normal movement.
+  const decay = Math.exp(-5 * dt);
+  dx += recoil.x * (1 - decay);
+  dz += recoil.y * (1 - decay);
+  recoil.multiplyScalar(decay);
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
     let x = clamp(p.x + dx / steps, -1249, 1249),
@@ -283,6 +294,17 @@ function move(dt) {
     side = speed = 0;
     toast("Through the looking glass");
   }
+  if (tree.update(p, dt)) {
+    recoil.set(p.x - willow.x, p.z - willow.z);
+    if (!recoil.lengthSq()) recoil.set(0, 1);
+    recoil.setLength(p.fly ? 9 : 6.5);
+    speed *= 0.14;
+    side *= 0.14;
+    if (p.fly) vertical = 8;
+    shake = 0.38;
+    toast("Struck by the Whomping Willow");
+  }
+  shake = max(0, shake - dt);
   bob += dt * hypot(speed, side) * 2;
   camera.position.set(
     p.x,
@@ -294,6 +316,7 @@ function move(dt) {
   );
   camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
   camera.rotation.set(p.pitch, -p.yaw, p.fly ? -p.flightBank * 0.15 : 0, "YXZ");
+  if (shake) camera.rotateZ(0.19 * shake * sin(shake * 58));
   const f =
     (p.dining ? 71 : camera.aspect < 1 ? 72 : 54) +
     (p.fly ? min(13, hypot(speed, side) * 0.31) : 0);
@@ -302,12 +325,12 @@ function move(dt) {
     camera.updateProjectionMatrix();
   }
 }
+const audio = ambience(), tree = createWillow(audio);
 travel(0);
 const dive = depths(),
   rail = railway(p),
   mount = broom(),
-  population = life(),
-  audio = ambience();
+  population = life();
 const moments = encounters(p, audio);
 const updateHud = hud(p, travel, fly, audio.toggle, quality);
 let ready = false;
@@ -379,6 +402,7 @@ if (import.meta.env.DEV)
     draw,
     rail,
     moments,
+    tree,
     residents,
     animateCreatures,
     dive,

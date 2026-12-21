@@ -33,6 +33,7 @@ Touch controls include a movement pad, drag to look, vertical controls and conte
 - From **The Great Lake**, walk north until you float. Hold C to dive, point where you want to swim, use Shift for speed and hold Space to surface. Touch players use the down and up buttons. Swimming uses first person and restores the prior camera on land. The squid passes the southern shore and breaches roughly every 45 seconds along its route.
 - Choose **Sunken Circle** to visit the merpeople at a depth of 41 metres. Swim northeast toward the masts of the Durmstrang ship.
 
+- Choose **Whomping Willow** to arrive outside its reach below the viaduct. Watch for a lifting branch and listen for the creak. Sidestep as the branch swings or climb clear on a broom. A hit knocks you back and leaves you in control.
 - Visit **Siren’s Rest** in clear weather between 07:00 and 18:30. Three mermaids swim ashore to rest on the rocks. Give them about nine seconds after the weather clears.
 - Choose **Hogsmeade** to walk the cobbled high street. Look for the hanging signs, lit shop displays and the turreted houses above them.
 - At **Hogsmeade Station**, press E to board. Press R once for a seat in the dining car with the students and sweets trolley, then again for a view of the viaduct. The train reaches the southern edge in 78 seconds and returns to the station. Press E to leave early.
@@ -50,6 +51,8 @@ Look on the sapling by the pumpkin fence for the Bowtruckle. The Thestrals gathe
 The game includes the optimized animals and all three detail levels in public/creatures. Use a modern WebGL 2 browser with DecompressionStream support. To recreate the separate offline viewer, run `node tools/study.mjs`. Run `CREATURE_STUDY=1 node check.mjs` with Vite running to check habitat and audio behavior.
 
 To rebuild the creature exports, put the original remeshed GLBs in a separate folder using the IDs in rigs/sources.json as filenames. Run `python3 tools/creature_rigs.py /path/to/remeshes` with NumPy, SciPy and Pillow installed. Then run `blender -b -t 2 -P tools/editable.py --` using Blender 4.3.2. The original Meshy downloads are unnecessary to run the game.
+
+The user-supplied Meshy willow is rigged separately. To regenerate `public/creatures/willow.glb` from the original upload, run `python3 tools/willow_rig.py /path/to/Meshy_AI_Whomping_willow_20261221_texture.glb`. The GLB includes Wind and Slam clips. In game, the tree layers a targeted swing over Wind. Run `node check.mjs 18` against the development server to test a ground hit, broom hit, high pass and sidestep.
 
 ## World Asset Lab
 
