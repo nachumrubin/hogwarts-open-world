@@ -115,6 +115,10 @@ function attach(a) {
           { centaur: 0xc4af99, unicorn: 0xffe4c6, night: 0xb0c3e4 }[a.id],
         );
       }
+      if (a.tint !== undefined) {
+        a.mesh.material = a.mesh.material.clone();
+        a.mesh.material.color.set(a.tint);
+      }
       if (a.id === "twig") {
         a.mesh.material.emissiveMap = a.mesh.material.map;
         a.mesh.material.emissive.set(0x8d9135);
@@ -173,7 +177,7 @@ export function animateCreatures(p, dt, t, q, audio) {
   for (const a of residents) {
     const where = a.root.getWorldPosition(temp);
     const d = Math.hypot(where.x - p.x, where.z - p.z, where.y - p.y);
-    if (d < a.range + 24 && !a.pending && (a.id !== "mer" || p.y < 1))
+    if (d < a.range + 24 && !a.pending)
       attach(a);
     if (!a.rig) continue;
     let visible = d < a.range;

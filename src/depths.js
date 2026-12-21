@@ -1,3 +1,4 @@
+import { lakeMerpeople } from "./world/Merpeople";
 import { lakeFlora } from "./world/LakeFlora";
 import { giantSquid } from "./world/Squid";
 import { lakebed } from "./world/Lakebed";
@@ -143,6 +144,7 @@ export function depths() {
     return [giantSquid(), lakebed(), shoals()];
   });
   const flora = seeded(8294, lakeFlora);
+  const patrols = lakeMerpeople();
   const squid = new T.Vector3();
   for (let i = 0; i < 8; i++) rand();
   const swimmers = [
@@ -231,6 +233,7 @@ export function depths() {
     schools(player);
     bed(player);
     flora(player);
+    patrols(player);
     biome.visible = p.y < 0;
     if (biome.visible) {
       const t = clock.value;
