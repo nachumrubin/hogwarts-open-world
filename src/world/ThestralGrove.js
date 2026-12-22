@@ -2,7 +2,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { plain, scene, camera, plane, flush } from "../kit";
-import { height, path, range, seeded } from "../land";
+import { height, path, rand, range, seeded } from "../land";
 import { peatBasin } from "./layout";
 import { updateFloor } from "./BogFloor";
 
@@ -17,6 +17,8 @@ const trees = Object.entries(
 // How each model is used in the wider bog. Anything unlisted takes the defaults.
 // share: how readily it is chosen. stature: height against the original trees.
 // tone: base tint. The Sentinel's bark is nearly white and needs muting.
+// fallen: how readily it is used as a log. Upright models are laid on their side.
+// form: "log" and "stump" models never stand among the trees.
 const character = {
   "elderwood-hollow": { share: 0.62, stature: 0.78, tone: 0xe6dfd2 },
   "twisted-ancient": { share: 1, stature: 0.95, tone: 0xe4dcd2 },
@@ -26,9 +28,11 @@ const character = {
   "weathered-sentinel": { share: 1, stature: 1.05, tone: 0xc4bcb0 },
   "slender-dead-tree": { share: 1, stature: 1.05, tone: 0xffffff },
   // Broken snags from one set. They share bark, so each is used less.
-  "weathered-trunk-1": { share: 0.6, stature: 0.62, tone: 0xb5aca0 },
-  "weathered-trunk-2": { share: 0.6, stature: 0.7, tone: 0xb5aca0 },
-  "weathered-trunk-3": { share: 0.6, stature: 0.55, tone: 0xb5aca0 },
+  "weathered-trunk-1": { share: 0.6, stature: 0.62, tone: 0xb5aca0, fallen: 0.55 },
+  "weathered-trunk-2": { share: 0.6, stature: 0.7, tone: 0xb5aca0, fallen: 0.55 },
+  "weathered-trunk-3": { share: 0.6, stature: 0.55, tone: 0xb5aca0, fallen: 0.55 },
+  "weathered-fallen-log": { form: "log", tone: 0xc8c0b0, fallen: 1.5 },
+  "tree-stump": { form: "stump", tone: 0xa9ada0 },
 };
 
 // Offsets from the grazing patch, height in metres, yaw, trunk rank (broad to thin).
@@ -56,6 +60,13 @@ const stands = [
   [6, 19, 10, 33, 11],
   [-2, 26, 14, 119, 4],
   [-25, 11, 13, -19, 3],
+];
+
+// Deadfall composed around the herd: offset, length or height, yaw, form.
+const props = [
+  [5.2, -10.6, 0.75, 40, "stump"],
+  [7.5, 11.5, 6, -35, "log"],
+  [-7.5, 9.5, 0.9, 200, "stump"],
 ];
 
 // Tufts on the damp side of the high bank tie the roots into the ground.
@@ -159,7 +170,7 @@ function reshape(material) {
 
 // Centre on a cross-section just above the roots. Asymmetric crowns can
 // extend well beyond the trunk, making the full bounds a poor pivot.
-function measure(root) {
+function measure(root, form) {
   const { min, max } = new T.Box3().setFromObject(root, true);
   const h = max.y - min.y;
   let triangles = 0;
@@ -179,13 +190,27 @@ function measure(root) {
     }
     meshes.push(mesh);
   });
+  if (form === "log") {
+    // Lying models run along x. Centre them so they can roll to any side.
+    const size = new T.Vector3(max.x - min.x, h, max.z - min.z);
+    if (size.x < Math.max(size.y, size.z)) throw Error("Expected a log along x");
+    const unit = new T.Matrix4()
+      .makeScale(1 / size.x, 1 / size.x, 1 / size.x)
+      .multiply(new T.Matrix4().makeTranslation(
+        -(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2));
+    // Snapped branches stand proud of the bark, so take a little off the bounds.
+    const body = ((size.y + size.z) / (4 * size.x)) * 0.72;
+    return { meshes, unit, radius: body, body };
+  }
   if (trunk.isEmpty()) throw Error("Cannot locate tree trunk");
   const base = trunk.getCenter(new T.Vector3());
   const size = trunk.getSize(new T.Vector3());
   const unit = new T.Matrix4()
     .makeScale(1 / h, 1 / h, 1 / h)
     .multiply(new T.Matrix4().makeTranslation(-base.x, -min.y, -base.z));
-  return { meshes, unit, radius: (size.x + size.z) / (4 * h) };
+  const radius = (size.x + size.z) / (4 * h);
+  // Above the root flare the trunk is about half as wide.
+  return { meshes, unit, radius, body: radius * 0.52 };
 }
 
 const flat = (attribute, size) => {
@@ -346,16 +371,122 @@ function plant(models) {
   return planted;
 }
 
+// Scatter fallen logs and stumps on the banks and in the shallows.
+function scatter(models, planted) {
+  const logs = models.filter((m) => m.fallen);
+  const stumps = models.filter((m) => m.form === "stump");
+  const down = [];
+  if (!logs.length || !stumps.length) return down;
+  const at = new T.Vector3(), along = new T.Vector3(), side = new T.Vector3();
+  const lay = new T.Quaternion(), roll = new T.Quaternion();
+  const axisX = new T.Vector3(1, 0, 0), axisY = new T.Vector3(0, 1, 0);
+  // Every point must be clear of trails, the herd, trunks and other deadfall.
+  const clear = (x, z, r) => {
+    const ground = height(x, z) - peatBasin.y;
+    return ground > -0.75 && path(x, z) - r > 2.5 &&
+      Math.hypot(x - peatBasin.x, z - peatBasin.z) - r > 8.3 &&
+      !planted.some((t) => Math.hypot(t.x - x, t.z - z) < t.r * 0.8 + r + 0.3) &&
+      !down.some((d) => d.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r + 1.1));
+  };
+  const pick = (list, x, z) => {
+    let model, best = 0, twin;
+    for (const m of list) {
+      let d = 80, near;
+      for (const t of down) {
+        const q = t.model === m ? Math.hypot(t.x - x, t.z - z) : 80;
+        if (q < d) [d, near] = [q, t];
+      }
+      const score = d * (m.fallen ?? 1) * range(0.75, 1.25);
+      if (score > best) [model, best, twin] = [m, score, near];
+    }
+    return [model, twin];
+  };
+  function finish(model, twin, x, y, z, span, matrix, trunks) {
+    const tone = range(0.6, 1.02), drift = range(-0.08, 0.08);
+    down.push({
+      model, x, z, y: y - span / 2, h: span, matrix, trunks, small: true,
+      flip: twin ? 1 - twin.flip : rand() < 0.5 ? 0 : 1,
+      bend: [range(-0.35, 0.35), range(-0.05, 0.05), range(-0.05, 0.05), range(0, 0.02)],
+      crown: [range(-0.25, 0.25), range(-0.25, 0.25), range(-0.1, 0.1)],
+      // A cooler, greener drift than the standing trees.
+      tint: new T.Color(model.tone).multiply(
+        new T.Color().setRGB(tone + drift * 0.6, tone + Math.abs(drift) * 0.4, tone - drift),
+      ),
+    });
+  }
+  function log(x, z, length, yaw) {
+    const [model, twin] = pick(logs, x, z);
+    const thick = range(0.8, 1.25), r = length * model.body * thick;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const points = Math.max(3, Math.ceil(length / (r * 1.5)));
+    const floor = [];
+    for (let i = 0; i < points; i++) {
+      const t = ((i + 0.5) / points - 0.5) * length;
+      if (!clear(x + c * t, z + s * t, r)) return;
+      floor.push([t, height(x + c * t, z + s * t)]);
+    }
+    const first = floor[0], final = floor[points - 1];
+    const slope = (final[1] - first[1]) / (final[0] - first[0]);
+    const middle = (first[1] + final[1]) / 2;
+    // It should rest on the ground, not bridge a hollow or cut through a rise.
+    if (Math.abs(slope) > 0.35 ||
+      floor.some(([t, y]) => Math.abs(y - middle - slope * t) > r * 0.6)) return;
+    const y = middle + r * range(0.3, 0.75);
+    along.set(c, slope, s).normalize();
+    at.set(x, y, z);
+    const upright = model.form !== "log";
+    lay.setFromUnitVectors(upright ? axisY : axisX, along);
+    lay.multiply(roll.setFromAxisAngle(upright ? axisY : axisX, range(0, 6.28)));
+    if (upright) at.addScaledVector(along, -length / 2);
+    side.set(length * thick, length * thick, length * thick);
+    if (upright) side.y = length;
+    else side.x = length;
+    const trunks = floor.map(([t]) => ({
+      x: x + c * t, z: z + s * t, y: y + slope * t - r, h: r * 2, r,
+    }));
+    finish(model, twin, x, y, z, length, new T.Matrix4().compose(at, lay, side), trunks);
+  }
+  function stump(x, z, h, yaw) {
+    const [model, twin] = pick(stumps, x, z);
+    const width = range(0.75, 1.15), r = h * width * model.body * 1.25;
+    if (!clear(x, z, r * 1.3)) return;
+    const y = height(x, z) - h * range(0.08, 0.2);
+    lay.setFromAxisAngle(axisY, yaw);
+    roll.setFromAxisAngle(axisX, range(-0.1, 0.1));
+    side.set(h * width, h, h * width);
+    finish(model, twin, x, y + h / 2, z, h * 1.6,
+      new T.Matrix4().compose(at.set(x, y, z), lay.multiply(roll), side),
+      [{ x, y, z, h, r }]);
+  }
+  seeded(5519, () => {
+    for (const [dx, dz, size, degrees, form] of props)
+      // Shift and turn each prop a little further until it sits on the ground.
+      for (let i = 0, count = down.length; i < 60 && down.length === count; i++)
+        (form === "log" ? log : stump)(
+          peatBasin.x + dx + range(-0.06, 0.06) * i,
+          peatBasin.z + dz + range(-0.06, 0.06) * i,
+          size * (1 - i * 0.005), (degrees * Math.PI) / 180 + range(-0.03, 0.03) * i);
+    for (let i = 0; i < 1300; i++) {
+      const x = peatBasin.x + range(-240, 240), z = peatBasin.z + range(-215, 215);
+      if (i % 7) log(x, z, range(2.6, 8.5), range(0, 6.28));
+      else stump(x, z, range(0.5, 1.5), range(0, 6.28));
+    }
+  });
+  return down;
+}
+
 const frame = () => new Promise((done) => setTimeout(done));
 async function loadGrove(register) {
   const loader = new GLTFLoader(new T.LoadingManager());
   const [models] = await Promise.all([
     Promise.all(
-      trees.map(async ([file, url]) => ({
-        share: 1, stature: 1, tone: 0xffffff,
-        ...character[file.match(/([^/]+)\.glb$/)[1]],
-        ...measure((await loader.loadAsync(url)).scene),
-      })),
+      trees.map(async ([file, url]) => {
+        const traits = character[file.match(/([^/]+)\.glb$/)[1]];
+        return {
+          share: 1, stature: 1, tone: 0xffffff, ...traits,
+          ...measure((await loader.loadAsync(url)).scene, traits?.form),
+        };
+      }),
     ),
     MeshoptSimplifier.ready,
   ]);
@@ -365,14 +496,16 @@ async function loadGrove(register) {
     prepare(model);
     await frame();
   }
-  const planted = plant(models);
+  const planted = plant(models.filter((m) => !m.form));
+  const down = scatter(models, planted);
+  const everything = [...planted, ...down];
   const group = new T.Group();
   group.name = "Thestral grove";
   group.visible = false;
   const up = new T.Vector3(0, 1, 0);
   for (const model of models)
     for (const flip of [0, 1]) {
-      const own = planted.filter((t) => t.model === model && t.flip === flip);
+      const own = everything.filter((t) => t.model === model && t.flip === flip);
       if (!own.length) continue;
       const meshes = levels.map((_, level) =>
         model.sets[flip].map((part) => drawable(part, level, own.length)),
@@ -389,7 +522,11 @@ async function loadGrove(register) {
     );
     register({ x, y, z, h, r, type: "deadwood", layer: group });
   }
-  group.userData.trees = planted;
+  const trunks = down.flatMap((d) => d.trunks);
+  for (const trunk of trunks) register({ ...trunk, type: "deadfall", layer: group });
+  group.userData.trees = everything;
+  // Footprints, for the ground cover and the player.
+  group.userData.trunks = [...planted, ...trunks];
   scene.add(group);
   return group;
 }
@@ -424,7 +561,10 @@ function arrange(group) {
     // The margin covers small turns made before the next update.
     bounds.radius = tree.h * 0.85 + d * 0.08;
     if (d > 45 && !frustum.intersectsSphere(bounds)) continue;
-    const level = levels.findIndex(([, far]) => d < far);
+    // Low deadfall loses its detail sooner and is dropped in the distance.
+    if (tree.small && d > 170) continue;
+    const seen = tree.small ? d * 1.5 : d;
+    const level = levels.findIndex(([, far]) => seen < far);
     for (const mesh of tree.meshes[level]) {
       const i = mesh.count++;
       mesh.setMatrixAt(i, tree.matrix);
@@ -458,11 +598,11 @@ export function updateGrove(distance, register) {
   const { x, z } = camera.position;
   if (
     !grove.visible &&
-    grove.userData.trees.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)
+    grove.userData.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)
   )
     return;
   grove.visible = distance < 700;
   distant.visible = !grove.visible;
   if (grove.visible) arrange(grove);
-  updateFloor(grove.visible, grove.userData.trees);
+  updateFloor(grove.visible, grove.userData.trunks);
 }

@@ -65,11 +65,11 @@ const reeds = () => sketch((tri) => {
     // Some stems carry an old seed head.
     if (i % 3) continue;
     for (let k = 0; k < 4; k++) {
-      const u = (k * PI) / 2, v = u + PI / 2, w = 0.024;
+      const u = (k * PI) / 2, v = u + PI / 2, w = 0.015;
       const p = (q, y) => [x + cos(q) * w, y, z + sin(q) * w];
       const top = h * 0.98, low = h * 0.8;
-      tri([p(u, low), p(v, low), p(v, top)], 0x4a3322, undefined, [0.6, 0.6, 0.9]);
-      tri([p(u, low), p(v, top), p(u, top)], 0x4a3322, undefined, [0.6, 0.9, 0.9]);
+      tri([p(u, low), p(v, low), p(v, top)], 0x3a2c20, undefined, [0.6, 0.6, 0.9]);
+      tri([p(u, low), p(v, top), p(u, top)], 0x3a2c20, undefined, [0.6, 0.9, 0.9]);
       tri([[x, 0, z], [x + 0.008, 0, z], [x, low, z]], 0x6b6546, [0.4, 0.4, 1], [0, 0, 0.6]);
     }
   }

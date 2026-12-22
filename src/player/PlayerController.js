@@ -8,10 +8,20 @@ export function floorAt(x, z, y) {
     ? height(x, z)
     : ground(x, z);
 }
+// Landing can leave the player inside a log or stump. It should not hold them.
+const inDeadfall = (p) =>
+  nearTree(p.x, p.z, (t, d) => t.type === "deadfall" && d < (t.r + 0.25) ** 2);
+function blocks(t, p) {
+  if (t.type !== "deadfall" || p.fly) return p.y < t.y + t.h + 1.4;
+  // On foot, step over whatever barely clears the ground.
+  return t.y + t.h - height(t.x, t.z) > 0.35;
+}
 export function canStep(p, x, z) {
   if (
     hit(x, p.y, z) ||
-    nearTree(x, z, (t, d) => d < (t.r + 0.29) ** 2 && p.y < t.y + t.h + 1.4)
+    nearTree(x, z, (t, d) =>
+      d < (t.r + 0.29) ** 2 && blocks(t, p) &&
+      !(t.type === "deadfall" && inDeadfall(p)))
   )
     return false;
   if (p.fly || (p.y < 1 && height(x, z) < p.y - 0.65)) return true;

@@ -74,6 +74,7 @@ The models replace every procedural tree in Thestral Bog. They load as the playe
 - `stands` lists the composed trees around the herd. Elsewhere the models take over the original tree positions, thinned to suit their wider crowns.
 - `character` sets how often each model is used, its height and its base tint. New imports work without an entry.
 - Each site prefers the model whose nearest twin is furthest away. The tree is then mirrored and turned against that twin.
+- `props` and `scatter()` place the fallen logs and stumps, also private Meshy models from the owner. Models marked `fallen` in `character` are laid down as logs. Logs follow the slope and keep clear of trails, trunks and the herd.
 - The vertex shader gives each tree its own twist, lean, sway and lopsided crown. Height, width and bark tint also vary.
 - `levels` sets the detail distances. Meshoptimizer builds the reduced meshes at load time, and trees hidden by fog or out of view are skipped.
 
