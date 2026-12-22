@@ -77,6 +77,10 @@ The models replace every procedural tree in Thestral Bog. They load as the playe
 - The vertex shader gives each tree its own twist, lean, sway and lopsided crown. Height, width and bark tint also vary.
 - `levels` sets the detail distances. Meshoptimizer builds the reduced meshes at load time, and trees hidden by fog or out of view are skipped.
 
+### Bog ground cover
+
+`src/world/BogFloor.js` plants sedge, reeds, dead bracken, leaf litter, twigs and mushrooms in Thestral Bog. Placement follows the water level, trails, herd and tree trunks. Cells are planted as the player nears them and always grow back the same way. The terrain shader in `src/air.js` blends the leaf litter and mud textures underneath.
+
 ## World Asset Lab
 
 Build the lab with `npm ci` and `npm run lab`. Serve `dist-lab/` as a static website or run `python -m http.server 3000 --directory dist-lab` locally. The web build works at a domain root or a subdirectory, including GitHub Pages. Keep the generated folder structure intact. The browser downloads the selected model and any requested distance mesh on demand.
@@ -147,7 +151,7 @@ This is a playable vertical slice. The hall and library have interiors. Other wi
 
 Nine private Meshy remeshes supplied by the owner are listed in rigs/sources.json. They use custom skeletons and animation clips. Other structures, models, foliage, interface, effects and audio were built for this project. The fictional place names belong to their respective rights holders. This is a fan project with no official affiliation. No game files, film stills or Reddit media are distributed.
 
-Photographic material is from [Poly Haven under CC0](https://polyhaven.com/license). The sky is [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). The surface maps use [Castle Brick 01](https://polyhaven.com/a/castle_brick_01), [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Rock Face 03](https://polyhaven.com/a/rock_face_03) and [Sparse Grass](https://polyhaven.com/a/sparse_grass). Maps have been resized or recompressed.
+Photographic material is from [Poly Haven under CC0](https://polyhaven.com/license). The sky is [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). The surface maps use [Castle Brick 01](https://polyhaven.com/a/castle_brick_01), [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Sparse Grass](https://polyhaven.com/a/sparse_grass), [Forest Leaves 03](https://polyhaven.com/a/forest_leaves_03) and [Brown Mud 03](https://polyhaven.com/a/brown_mud_03). Maps have been resized or recompressed.
 
 The lake uses a Three.js WebGL adaptation of [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura. The animated wave and caustic texture, underwater surface, light integration, kelp motion, schooling paths, gliding rays and hull geometry draw on its WGSL shaders and procedural world. The game uses its own terrain, depth buffer and camera. See [the MIT notice](public/licenses/abyssal-garden.txt).
 

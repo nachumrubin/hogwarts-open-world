@@ -4,6 +4,7 @@ import { MeshoptSimplifier } from "meshoptimizer/simplifier";
 import { plain, scene, camera, plane, flush } from "../kit";
 import { height, path, range, seeded } from "../land";
 import { peatBasin } from "./layout";
+import { updateFloor } from "./BogFloor";
 
 const trees = Object.entries(
   import.meta.glob("../assets/trees/thestral/*.glb", {
@@ -463,4 +464,5 @@ export function updateGrove(distance, register) {
   grove.visible = distance < 700;
   distant.visible = !grove.visible;
   if (grove.visible) arrange(grove);
+  updateFloor(grove.visible, grove.userData.trees);
 }

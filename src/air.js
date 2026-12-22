@@ -153,12 +153,15 @@ export function sky(renderer) {
     csm.update()
   };
 }
+// Fallen leaves, then the mud of the trails and waterline.
+const bogTextures = ["forest_leaves_03", "brown_mud_03"];
 export function terrain() {
   for (const key of [
     "sparse_grass",
     "forest_ground_04",
     "rock_face_03",
     "mossy_cobblestone",
+    ...bogTextures,
   ])
     texture(key);
   const m = new T.MeshStandardMaterial({roughness:1})
@@ -169,6 +172,8 @@ export function terrain() {
       soil: { value: texture("forest_ground_04") },
       cliff: { value: texture("rock_face_03") },
       paving: { value: texture("mossy_cobblestone") },
+      litter: { value: texture(bogTextures[0]) },
+      mud: { value: texture(bogTextures[1]) },
     });
     s.vertexShader =
       "varying vec3 wp;\n" +
@@ -177,7 +182,7 @@ export function terrain() {
         "#include <begin_vertex>\n wp=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones;varying vec3 wp;\n" +
+      "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud;varying vec3 wp;\n" +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -196,6 +201,20 @@ export function terrain() {
  float scuff=length(roots)+(a.r-.14)*9.;
  base=mix(base,b*vec3(.86,.73,.56),1.-smoothstep(6.,12.,scuff));
  base*=.52+.48*smoothstep(1.7,5.7,length(roots*vec2(.56,1.)));
+ // Thestral Bog: leaf litter on the banks, mud on the trails and near the water.
+ vec2 fen=abs(uv-vec2(600.,450.))-vec2(250.,225.);
+ float bog=1.-smoothstep(-14.,6.,max(fen.x,fen.y)+(a.r-.14)*40.);
+ if(bog>0.){
+ // A second, turned sample at another scale hides the repeat.
+ float drift=smoothstep(.35,.65,texture2D(soil,uv*.013).r*1.9);
+ vec3 leaf=mix(texture2D(litter,uv*.31).rgb,texture2D(litter,mat2(.8,.6,-.6,.8)*uv*.19).rgb,drift);
+ vec3 mire=mix(texture2D(mud,uv*.27).rgb,texture2D(mud,mat2(.6,.8,-.8,.6)*uv*.16).rgb,1.-drift);
+ float wet=1.-smoothstep(22.1,23.3,wp.y+(leaf.r-.2)*1.6);
+ float trod=paved*.85;
+ vec3 floorColor=mix(leaf*vec3(.95,.9,.8),mire*vec3(1.,.93,.84),max(wet,trod));
+ floorColor*=1.-.42*wet;
+ base=mix(base,floorColor,bog);
+ }
  float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
  base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79),base,smoothstep(.64,.86,slope));
  base=mix(base,vec3(.89,.9,1.),smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope));
