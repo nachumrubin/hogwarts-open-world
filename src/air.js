@@ -1,6 +1,7 @@
 import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
 import { cover as coverArea, paintCover } from "./world/SanctuaryLand";
+import { gloom, shroud } from "./world/HollowLand";
 import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
 import {createWater} from './world/WaterManager'
@@ -23,7 +24,8 @@ import {
 const skyPower = { value: 0 },
   sunAngle = { value: 0 },
   rain = { value: 0 },
-  submerged = { value: 0 };
+  submerged = { value: 0 },
+  shade = { value: 0 };
 export function sky(renderer) {
   scene.fog = new T.FogExp2(0xffebd4, 0.0013);
   const sun = new T.DirectionalLight(),
@@ -59,11 +61,12 @@ export function sky(renderer) {
         skyPower,
         rain,
         submerged,
+        shade,
       },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged;
+      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade;
  void main(){
  vec3 d=normalize(dir);float a=atan(d.x,-d.z)-sunAngle;
  vec2 uv=vec2(.61+a/6.283185,.50+max(0.,asin(d.y)-.14)/3.141593);
@@ -76,6 +79,8 @@ export function sky(renderer) {
  col=mix(vec3(.004,.009,.026)+.045*col+stars*.53,col,day);
  col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),rain*.8);
  col=mix(col,vec3(.04,.29,.33)*(.3+day),submerged);
+ // Under the hollow's roof the eye finds only dull scraps of sky.
+ col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.30,.36,.34),shade);
  gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,
@@ -120,12 +125,15 @@ export function sky(renderer) {
     }
     ambient.color.set(0xaccbff).lerp(new T.Color(0xfff4ef), light * 0.52);
     ambient.groundColor.set(0x82726e);
-    ambient.intensity = 0.43 + light * 1.22;
+    // Barely any daylight reaches the floor of Aragog's Hollow.
+    const dark = gloom(camera.position.x, camera.position.y, camera.position.z);
+    shade.value = dark;
+    ambient.intensity = (0.43 + light * 1.22) * (1 - dark * 0.52);
     sun.color
       .set(0xb7d7ff)
       .lerp(new T.Color(0xfff0d0), light)
       .lerp(new T.Color(0xffb763), warm);
-    sun.intensity = (0.46 + light * 2.16) * (1 - wet * 0.76);
+    sun.intensity = (0.46 + light * 2.16) * (1 - wet * 0.76) * (1 - dark * 0.45);
     if (abs(hour - last) > 0.13 || camera.position.distanceTo(anchor) > 130) {
       last = hour;
       anchor.copy(camera.position);
@@ -189,7 +197,7 @@ export function terrain() {
         "#include <begin_vertex>\n wp=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover;varying vec3 wp;\n" +
+      shroud + "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover;varying vec3 wp;\n" +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -222,6 +230,18 @@ export function terrain() {
  floorColor*=1.-.42*wet;
  base=mix(base,floorColor,bog);
  }
+ // Aragog's Hollow: black leaf mould under the trees, trodden earth down the path.
+ vec2 lair=uv-vec2(880.,100.);
+ float under=1.-smoothstep(58.,84.,length(lair)+(a.r-.14)*50.);
+ if(under>0.){
+ float turnover=smoothstep(.35,.65,texture2D(soil,uv*.019).r*1.9);
+ vec3 mould=mix(texture2D(litter,uv*.29).rgb,texture2D(litter,mat2(.8,.6,-.6,.8)*uv*.17).rgb,turnover)*vec3(.62,.57,.5);
+ mould=mix(mould,texture2D(mud,uv*.23).rgb*vec3(.5,.47,.42),smoothstep(.45,.75,texture2D(soil,uv*.033).g*1.9));
+ float way=1.-smoothstep(.7,2.1,abs(lair.y+.35*sin(uv.x*.5))+(b.r-.2)*3.)*1.;
+ way*=1.-smoothstep(-14.,-6.,lair.x);
+ mould=mix(mould,texture2D(mud,uv*.3).rgb*vec3(.72,.66,.58),way*.8);
+ base=mix(base,mould*mix(1.25,1.05,den(wp)),under);
+ }
  // The unicorn sanctuary: deep turf and moss, a worn track and a damp shore.
  vec2 glen=(uv-vec2(${coverArea.x.toFixed(1)},${coverArea.z.toFixed(1)}))/${coverArea.size.toFixed(1)};
  if(max(abs(glen.x),abs(glen.y))<.49){
@@ -242,7 +262,7 @@ export function terrain() {
  base=mix(base,earth*vec3(.52,.55,.5),kind.b);
  }
  float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
- base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79),base,smoothstep(.64,.86,slope));
+ base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79)*mix(1.,.38,under*den(wp)),base,smoothstep(.64,.86,slope+under*.12));
  base=mix(base,vec3(.89,.9,1.),smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope));
  if(wp.y<0.){
  vec2 p=wp.xz*2.3;

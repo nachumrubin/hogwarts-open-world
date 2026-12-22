@@ -1,6 +1,7 @@
 import { nearTree } from "../world/WorldPopulator";
 import { zone } from "../world/layout";
 import { giantTop } from "../world/SanctuaryLand";
+import { canopy } from "../world/HollowLand";
 import { hit } from "../kit";
 import { ground, bridge, railDeck, height, onStationPlatform } from "../land";
 export function floorAt(x, z, y) {
@@ -25,6 +26,8 @@ export function canStep(p, x, z) {
     hit(x, p.y, z) ||
     nearTree(x, z, (t, d) =>
       d < (t.r + 0.29) ** 2 && blocks(t, p) &&
+      // Dropping through the canopy can end inside a wide trunk. Let the player out.
+      !(t.type === "ancient" && d > (p.x - t.x) ** 2 + (p.z - t.z) ** 2) &&
       !(t.type === "deadfall" && inDeadfall(p)))
   )
     return false;
@@ -42,7 +45,7 @@ export function canStep(p, x, z) {
 export function grounded(x, y, z) {
   const id = zone(x, z);
   return (
-    id === 5 ||
+    (id === 5 && y < canopy) ||
     (id === 4 &&
       nearTree(
         x,

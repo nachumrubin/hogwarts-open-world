@@ -1,5 +1,6 @@
 import { clamp, cos, sin, hypot, smooth } from "./land";
 import { openness } from "./world/SanctuaryLand";
+import { gloom } from "./world/HollowLand";
 const panFor = (p, x, z) =>
   clamp(
     ((x - p.x) * cos(p.yaw) + (z - p.z) * sin(p.yaw)) /
@@ -20,7 +21,7 @@ export function ambience() {
     step = 0,
     next = 0,
     nextChirp = 0,
-    nextRustle = 0,
+    nextRustle = 0, nextGroan = 0, nextClick = 0,
     foot = 0,
     listener,
     area = "";
@@ -166,7 +167,7 @@ export function ambience() {
         for (let j = 0; j < 3; j++) note(740, 1, 0.074, 1, j * 0.45);
     } else if (id === "pass") puff(514, 0.26, 0.4, pan);
   }
-  function update(dt, p, speed) {
+  function update(dt, p, speed, stalker) {
     if (!enabled) return;
     listener = p;
     const t = ctx.currentTime,
@@ -176,7 +177,8 @@ export function ambience() {
       pit = smooth(128, 54, hypot(p.x+580,p.z-50)),
       castle = hypot(p.x+300,p.z+180) < 127;
     const sub = p.y < 0,
-      web = hypot(p.x-880,p.z-100) < 26,
+      dread = gloom(p.x, p.y, p.z),
+      web = dread > 0.6 || hypot(p.x-880,p.z-100) < 26,
       water = p.y < 3.3;
     // The spring is heard before it is seen. The wood goes quiet around it.
     const glen = openness(p.x, p.z);
@@ -221,7 +223,7 @@ export function ambience() {
     );
     rumble(
       sub ? 0.33 : web ? 0.57 : wood * 0.27 * (1 - 0.9 * glen),
-      web ? 68 + 8 * cos(t) : 128 + 28 * sin(t * 0.33),
+      web ? 58 + 9 * cos(t * 0.4) : 128 + 28 * sin(t * 0.33),
     );
     if (p.ride && t > step) {
       note(87, 0.19, 0.13, 0.48);
@@ -256,6 +258,21 @@ export function ambience() {
         for (let j = 0; j < 4; j++)
           puff(201, 0.173, 0.7, panFor(p, -369, -74), j * 0.29, 1.3);
       nextRustle = t + 2.8 + Math.random() * 4;
+    }
+    if (web && t > nextGroan) {
+      // Old wood shifting, far off and overhead.
+      const pan = Math.random() * 1.8 - 0.9, f = 74 + Math.random() * 60;
+      for (let j = 0; j < 7; j++) puff(f * (3 + j * 0.35), 0.09, 0.2 + 0.05 * j, pan, j * (0.11 - j * 0.006), 9, 0.01);
+      note(f, 1.5, 0.05, 0.72, 0.05, pan, 0.4);
+      nextGroan = t + 7 + Math.random() * 12;
+    }
+    if (web && t > nextClick) {
+      // Pincers. Nearer and quicker when something is keeping pace with you.
+      const close = stalker ? smooth(26, 8, stalker.d) : 0;
+      const pan = stalker ? panFor(p, stalker.x, stalker.z) : Math.random() * 1.8 - 0.9;
+      const count = 3 + Math.floor(Math.random() * 5);
+      for (let j = 0; j < count; j++) puff(2300 + Math.random() * 900, 0.032, 0.16 + 0.34 * close, pan, j * (0.055 + Math.random() * 0.03), 7, 0.002);
+      nextClick = t + (stalker ? 1.9 : 5.5) + Math.random() * 5;
     }
     if (t > nextChirp && glen > 0.5 && !night && !wet) {
       // Unhurried phrases from one side of the meadow, answered from the other.

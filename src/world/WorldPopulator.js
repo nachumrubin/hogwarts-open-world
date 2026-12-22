@@ -116,6 +116,8 @@ export function populate(fir, oak, blade, heather, boulder) {
               if (!design) rand();
               continue;
             }
+            // The hollow's ancient trees are planted in Hollow.js.
+            if (id === 5) continue;
             if(design){
               const scale = h/30;
               register({x,z,y,h:design.height*scale,r:design.radius*scale,type});
@@ -157,21 +159,6 @@ export function populate(fir, oak, blade, heather, boulder) {
                   0.13,
                   5,
                 );
-                if (id === 5)
-                  for (let n = 0; n < 3; n++)
-                    rod(
-                      plain,
-                      0xb0b7b4,
-                      x,
-                      Y - h * (0.07 - n * 0.06),
-                      z,
-                      X,
-                      Y,
-                      Z,
-                      0.014,
-                      1,
-                      3,
-                    );
               }
             } else {
               const c = pine

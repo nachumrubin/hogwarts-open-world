@@ -322,6 +322,12 @@ async function check() {
         }
       }
       // The sanctuary herd trusts a still visitor and runs from a rushing one.
+      // The path into the hollow stays open between the ancient trees.
+      const { trees } = moments.wild.lair;
+      let room = 99;
+      for (let x = 790; x < 868; x++)
+        for (const t of trees) room = Math.min(room, Math.hypot(t.x - x, t.z - 100) - t.r);
+      if (trees.length < 120 || room < 1.5) throw Error("Hollow path blocked: " + room);
       travel(4);
       p.hour = 10;
       Object.assign(p, { x: 588, z: -140 });

@@ -8,6 +8,9 @@ import { sanctuary } from "./world/Sanctuary";
 import { herd } from "./world/SanctuaryHerd";
 import { wildlife } from "./world/SanctuaryLife";
 import { track } from "./world/SanctuaryLand";
+import { hollow } from "./world/Hollow";
+import { hunters } from "./world/HollowHunters";
+import { den } from "./world/HollowLand";
 import {
   scene,
   day,
@@ -47,7 +50,7 @@ function weaver(grove) {
   for (let j = 0; j < 920; j++) rand();
   const webbing = new T.LineBasicMaterial({
     transparent: true,
-    color: 0xc4e2ec,
+    color: 0x9fb0b0,
     opacity: 0.41,
     depthWrite: false,
   });
@@ -103,107 +106,6 @@ function weaver(grove) {
     webbing.opacity = 0.41 + pulse * 0.54;
   };
 }
-function woodland(parent, x, y, z, spider) {
-  // A skirt of old roots, fern fans and foxfire at the limits of each clearing.
-  const leaves = [],
-    roots = [];
-  for (let i = 0; i < 23; i++) {
-    let a = (tau * i) / 23,
-      r = range(10.8, 13.7),
-      u = r * sin(a),
-      v = r * cos(a);
-    let thick = range(0.32, 0.68),
-      h = range(9, 18);
-    cyl(plain, 0x382d28, u, h / 2 - 0.91, v, thick, h, 0.38, 10);
-    for (let j = 0; j < 4; j++) {
-      let m = a + j * 1.57,
-        w = sin(m) * 2.74,
-        d = cos(m) * 2.74;
-      rod(plain, 0x302622, u, h * 0.32, v, u + w, h * 0.61, v + d, 0.18, 0.2);
-      plane(
-        firCrown,
-        0x566551,
-        u,
-        h * 0.69,
-        v,
-        h * 0.89,
-        h * 1.32,
-        (j * PI) / 4 + a,
-      );
-    }
-    for (let j = 0; j < 4; j++) {
-      const b = j * 1.571 + a,
-        X = sin(b),
-        Z = cos(b);
-      roots.push(
-        sweep(
-          0x45342b,
-          [
-            [u, 2.8, v, thick * 0.65],
-            [u + 0.54 * X, 0.45, v + 0.54 * Z, 0.31],
-            [u + 1.55 * X, 0.13, v + 1.55 * Z, 0.146],
-            [u + 2.4 * X, -0.05, v + 2.4 * Z, 0.01],
-          ],
-          6,
-          5,
-        ),
-      );
-    }
-  }
-  model(parent, roots);
-  for (let j = 0; j < 200; j++) {
-    let a = rand() * tau,
-      r = range(5, 12),
-      x = r * cos(a),
-      z = r * sin(a);
-    for (let k = 0; k < 7; k++) {
-      let angle = (tau * k) / 7,
-        h = range(0.3, 1),
-        l = range(0.35, 0.8),
-        c = pick([0x58703a, 0x374f30, 0x808139, 0x345543]);
-      leaves.push(
-        sweep(
-          c,
-          [
-            [x, -0.03, z, 0.015],
-            [
-              x + 0.38 * l * sin(angle),
-              h * 0.58,
-              z + 0.38 * l * cos(angle),
-              0.087,
-              0.03,
-            ],
-            [x + l * sin(angle), h * 0.61, z + l * cos(angle), 0.002],
-          ],
-          4,
-          3,
-        ),
-      );
-    }
-  }
-  model(parent, leaves);
-  for (let i = 0; i < 130; i++) {
-    let a = rand() * tau,
-      r = range(3.2, 10.3),
-      u = sin(a) * r,
-      v = cos(a) * r,
-      h = range(0.12, 0.36);
-    cyl(plain, 0xf7dfad, u, h * 0.5, v, 0.027, h, 0.67, 6);
-    ball(
-      lit,
-      spider ? 0xffaa66 : 0x70ffe1,
-      u,
-      h,
-      v,
-      h * 0.63,
-      h * 0.35,
-      h * 0.63,
-    );
-    if (i % 5 === 0)
-      halo(parent, u, h + 0.033, v, spider ? 0xff7139 : 0x42ffc1, 0.92);
-  }
-  flush(false, parent);
-}
 function motes(parent, color) {
   let points = Array.from({ length: 210 }, () =>
     V(range(-12, 12), range(0.35, 6), range(-12, 12)),
@@ -243,12 +145,14 @@ export function forest() {
   // The old ring of trees here gave way to the sanctuary deeper in the wood.
   // Spend its random draws so the rest of the world keeps its layout.
   for (let i = 0; i < 5059; i++) rand();
-  woodland(web,880,20,100, true);
+  // Likewise for the ring that stood round the lair. See Hollow.js.
+  for (let i = 0; i < 5059; i++) rand();
   let weave = weaver(web),
     embers;
   for (let i = 0; i < 630; i++) rand();
-  embers = motes(web, 0xffba65);
+  embers = motes(web, 0x8f9c94);
   const refuge = sanctuary(), unicorns = herd();
+  const lair = hollow(), stalking = hunters();
   const smallLives = wildlife(refuge.root, unicorns);
   // The gap in the canopy lets moonlight down to the meadow and the pool.
   const moonlight = new T.PointLight(0xa9c0ea, 0, 62, 1.2);
@@ -275,7 +179,8 @@ export function forest() {
     let g = halo(scene, x, height(x, z) + 0.71, z, 0xacffe3, 1.3);
     pathLights.push(g);
   }
-  let fear = 0,
+  let hunted = null,
+    fear = 0,
     start = -100,
     mode = "",
     active = "";
@@ -327,7 +232,20 @@ export function forest() {
       if (d < 14 || near < 12) active = "listen";
     }
     refuge.update(p);
-    moonlight.intensity = 170 * (1 - day.value) * (p.weather === "Rain" ? 0.35 : 1);
+    lair.update(dt, p);
+    hunted = stalking.update(dt, p, speed);
+    // One lamp serves both places: moonlight here, a dropped lantern in the hollow.
+    if (lair.lantern && hypot(p.x - den.x, p.z - den.z) < 130) {
+      moonlight.position.copy(lair.lantern).y += 0.35;
+      moonlight.color.set(0xff9a45);
+      moonlight.distance = 13;
+      moonlight.intensity = 9 * (0.86 + 0.1 * sin(t * 11) * sin(t * 7.3) + 0.09 * sin(t * 2.1));
+    } else {
+      moonlight.position.set(584, 66, -156);
+      moonlight.color.set(0xa9c0ea);
+      moonlight.distance = 62;
+      moonlight.intensity = 170 * (1 - day.value) * (p.weather === "Rain" ? 0.35 : 1);
+    }
     const welcome = unicorns.update(dt, p, speed);
     if (refuge.root.visible && hypot(p.x - 588, p.z + 154) < 170) smallLives(dt, p, speed);
     if (welcome) active = welcome;
@@ -365,5 +283,5 @@ export function forest() {
     }
     return active;
   }
-  return { trigger, update, forest, field, web, eagle, refuge, unicorns };
+  return { trigger, update, forest, field, web, eagle, refuge, unicorns, lair, stalking, get stalker() { return hunted; } };
 }

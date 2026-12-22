@@ -1,3 +1,4 @@
+import { gloom } from "./world/HollowLand";
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
 import { createWillow } from "./world/Willow";
@@ -13,7 +14,7 @@ import { life } from "./life";
 import { ambience } from "./audio";
 import { region } from "./region";
 import * as T from "three";
-import { landmark,scene, camera, clock, hit, visibility } from "./kit";
+import { day, landmark,scene, camera, clock, hit, visibility } from "./kit";
 import {
   ground,
   places,
@@ -336,6 +337,7 @@ const moments = encounters(p, audio);
 const updateHud = hud(p, travel, fly, audio.toggle, quality);
 let ready = false;
 let mist=0;
+const murk = new T.Color();
 function draw(t = performance.now()) {
   const dt = last ? min(0.1, (t - last) * 0.001) : 0;
   last = t;
@@ -367,7 +369,7 @@ function draw(t = performance.now()) {
   move(dt);
   mount(p, side, speed, dt);
   population(dt, p);
-  audio.update(dt, p, hypot(speed, side));
+  audio.update(dt, p, hypot(speed, side), moments.wild.stalker);
   moments.update(dt, hypot(speed, side));
   updateHud();
   const squid = dive(p);
@@ -381,6 +383,12 @@ function draw(t = performance.now()) {
     const f = mist*clamp((height(p.x,p.z)+45-p.y)/25);
     scene.fog.density += f * 0.0145;
     scene.fog.color.lerp(new T.Color(0x425964), f * 0.88);
+  }
+  // In the hollow the mist is dim but paler than the trunks, so they loom out of it.
+  const dread = gloom(camera.position.x, camera.position.y, camera.position.z);
+  if (dread > 0) {
+    scene.fog.density += dread * (0.012 + 0.01 * (1 - day.value));
+    scene.fog.color.lerp(murk.setRGB(0.012 + 0.052 * day.value, 0.018 + 0.066 * day.value, 0.021 + 0.06 * day.value), dread * 0.95);
   }
   water(renderer,squid);
 
