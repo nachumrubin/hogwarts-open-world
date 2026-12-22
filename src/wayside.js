@@ -84,44 +84,6 @@ export function wayside(vale, web, forest) {
   const rim = new T.PointLight(0x9bd1fe, 31, 11);
   rim.position.set(1.3, 3.6, -2.8);
   vale.add(rim);
-  const shoots = [];
-  for (let i = 0; i < 116; i++) {
-    const x = sin(i * 2.4) * (3.75 + sin(i * 14) * 1.2),
-      z = cos(i * 2.4) * (4.5 + sin(i * 32) * 1.1);
-    for (let k = 0; k < 6; k++) {
-      const a = k * 1.047 + i,
-        h = 0.43 + 0.18 * cos(i + k * 4);
-      shoots.push(
-        sweep(
-          k % 2 ? 0x425c42 : 0x65816b,
-          [
-            [x, -0.14, z, 0.014],
-            [x + 0.18 * cos(a), h * 0.72, z + 0.18 * sin(a), 0.044, 0.016],
-            [x + 0.42 * cos(a), h, z + 0.42 * sin(a), 0.002],
-          ],
-          4,
-          4,
-        ),
-      );
-    }
-    if (i % 4 === 0) {
-      shoots.push(
-        sweep(
-          0x89bbb7,
-          [
-            [x, 0, z, 0.023],
-            [x, 0.34, z, 0.012],
-            [x + 0.046, 0.51, z, 0.053],
-            [x + 0.051, 0.554, z, 0.007],
-          ],
-          4,
-          5,
-        ),
-      );
-      halo(vale, x + 0.046, 0.51, z, 0x95fbe1, 0.53);
-    }
-  }
-  model(vale, shoots);
   shade(steed.root, 3.6, 5.2);
   shade(companion.root, 3.2, 4.7);
   const thread = new T.LineBasicMaterial({

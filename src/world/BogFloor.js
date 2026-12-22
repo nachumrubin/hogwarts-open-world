@@ -213,8 +213,10 @@ function plantCell(i, j, trees) {
       const trail = path(x, z);
       const herd = Math.hypot(x - peatBasin.x, z - peatBasin.z);
       // Trodden ground: bare in the middle, a few stray leaves at its edge.
-      const worn = trail < 1.7 || herd < 6.8;
+      const worn = trail < 1.7 || herd < 3;
       const edge = trail < 3 || herd < 9.5;
+      // The herd crops the sedge around it. It grows back toward the bank.
+      const grazed = 0.45 + 0.55 * Math.min(1, Math.max(0, herd - 3) / 7);
       let trunk = 9;
       for (const t of near)
         trunk = Math.min(trunk, Math.hypot(t.x - x, t.z - z) - t.r);
@@ -234,7 +236,7 @@ function plantCell(i, j, trees) {
       } else if (worn) continue;
       else if (roll < 0.52 + 0.3 * clump) {
         if (clump > 0.36 && !(edge && rand() < 0.6))
-          put("sedge", x, z, range(0.5, 1.15) * (0.7 + clump * 0.5), false, range(0.8, 1.2));
+          put("sedge", x, z, range(0.5, 1.15) * (0.7 + clump * 0.5) * grazed, false, range(0.8, 1.2));
       } else if (roll < 0.87) {
         if (patch > 0.52 && !edge) put("bracken", x, z, range(0.6, 1.15));
       } else if (roll < 0.93) {
