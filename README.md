@@ -54,6 +54,12 @@ To rebuild the creature exports, put the original remeshed GLBs in a separate fo
 
 The user-supplied Meshy willow is rigged separately. To regenerate `public/creatures/willow.glb` from the original upload, run `python3 tools/willow_rig.py /path/to/Meshy_AI_Whomping_willow_20261221_texture.glb`. The GLB includes Wind and Slam clips. In game, the tree layers a targeted swing over Wind. Run `node check.mjs 18` against the development server to test a ground hit, broom hit, high pass and sidestep.
 
+### Habitat trees
+
+Run `node tools/import-trees.mjs thestral /path/to/dead-trees/*.glb` on self-contained static Meshy exports. The importer counts triangles across mesh primitives and repeated nodes. It skips models with 60,000 triangles or more. Use `unicorn` or `centaur` to store other trees separately for future habitat work.
+
+At Thestral Bog, the game loads the imported dead trees on approach. The positions in `src/world/ThestralGrove.js` follow the banks and flooded ground around the herd. The original trees and their collisions remain active until the replacements load. Without any imports the clearing stays unchanged.
+
 ## World Asset Lab
 
 Build the lab with `npm ci` and `npm run lab`. Serve `dist-lab/` as a static website or run `python -m http.server 3000 --directory dist-lab` locally. The web build works at a domain root or a subdirectory, including GitHub Pages. Keep the generated folder structure intact. The browser downloads the selected model and any requested distance mesh on demand.

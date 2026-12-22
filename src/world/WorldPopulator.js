@@ -1,3 +1,4 @@
+import { bogLayer, dressBank, updateGrove } from "./ThestralGrove";
 import {approved} from "./approved";
 import {treeCards,specimen} from "./specimens";
 import { plain, plane, rod, flush } from "../kit";
@@ -7,13 +8,21 @@ import { zone, streamX, island, willow } from "./layout";
 import { channel } from "./TerrainManager";
 const grid = new Map(),
   cell = (x) => Math.floor(x / 25);
+function register(tree) {
+  const key = cell(tree.x) * 128 + cell(tree.z);
+  if (!grid.has(key)) grid.set(key, []);
+  grid.get(key).push(tree);
+}
+export function updateBog(distance) {
+  updateGrove(distance, register);
+}
 export function nearTree(x, z, test) {
   for (let i = cell(x) - 1; i <= cell(x) + 1; i++)
     for (let j = cell(z) - 1; j <= cell(z) + 1; j++) {
       const list = grid.get(i * 128 + j);
       if (list)
         for (const t of list)
-          if (test(t, (x - t.x) ** 2 + (z - t.z) ** 2)) return true;
+          if (t.layer?.visible !== false && test(t, (x - t.x) ** 2 + (z - t.z) ** 2)) return true;
     }
   return false;
 }
@@ -102,18 +111,17 @@ export function populate(fir, oak, blade, heather, boulder) {
               if (!design) rand();
               continue;
             }
-            const key = cell(x) * 128 + cell(z);
-            if (!grid.has(key)) grid.set(key, []);
             if(design){
               const scale = h/30;
-              grid.get(key).push({x,z,y,h:design.height*scale,r:design.radius*scale,type});
+              register({x,z,y,h:design.height*scale,r:design.radius*scale,type});
               specimen({...design,trunk:true},pine?fir:oak,x,y,z,scale,angle);
               continue;
             }
-            grid.get(key).push({ x, z, y, h, r, type });
+            const layer = id === 4 ? bogLayer(x, z) : undefined;
+            register({ x, z, y, h, r, type, layer });
             const bark = id === 2 ? 0xc6c0aa : id >= 4 ? 0x403936 : 0x493928;
             rod(
-              plain,
+              layer || plain,
               bark,
               x,
               y,
@@ -132,7 +140,7 @@ export function populate(fir, oak, blade, heather, boulder) {
                   Z = z + Math.sin(ang) * h * 0.25,
                   Y = y + h * (0.53 + k * 0.105);
                 rod(
-                  plain,
+                  layer || plain,
                   bark,
                   x,
                   Y - h * 0.18,
@@ -197,6 +205,8 @@ export function populate(fir, oak, blade, heather, boulder) {
       }
       flush();
     }
+
+  dressBank(blade, boulder);
 
   // Low stones and clumps of heather around the churned ground.
   seeded(1961, () => {

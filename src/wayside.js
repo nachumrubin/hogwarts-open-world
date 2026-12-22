@@ -1,3 +1,4 @@
+import { updateBog } from "./world/WorldPopulator";
 import * as T from "three";
 import { scene, clock } from "./kit";
 import { creature, onFoot } from "./creatures";
@@ -153,6 +154,7 @@ export function wayside(vale, web, forest) {
     treeA(dt, p, speed, t);
     treeB(dt, p, speed, t);
     const d = hypot(p.x-600,p.z-450);
+    updateBog(d);
     vale.visible = d < 108;
     if (vale.visible) {
       const dusk = Math.max(
