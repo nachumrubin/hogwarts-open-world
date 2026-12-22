@@ -58,6 +58,15 @@ The user-supplied Meshy willow is rigged separately. To regenerate `public/creat
 
 Run `node tools/import-trees.mjs thestral /path/to/dead-trees/*.glb` on self-contained static Meshy exports. The importer counts triangles across mesh primitives and repeated nodes. It skips models with 60,000 triangles or more. Use `unicorn` or `centaur` to store other trees separately for future habitat work.
 
+The four bog trees (Elderwood Hollow, Twisted Ancient, Twisted Ash and Bleakwood Sentinel) are private Meshy models supplied by the owner. Their textures were reduced before import to keep the download small, using the glTF Transform CLI:
+
+```sh
+npx @gltf-transform/cli@4 resize tree.glb small.glb --width 2048 --height 2048
+npx @gltf-transform/cli@4 jpeg small.glb tree-ready.glb --formats "*" --quality 88
+```
+
+The original Bleakwood Sentinel has 490,110 triangles, so the importer skips it. The bundled copy was first reduced to 14,702 with `weld`, then `simplify --ratio 0.03 --error 0.01`. The bark detail comes from its normal map.
+
 At Thestral Bog, the game loads the imported dead trees on approach. The positions in `src/world/ThestralGrove.js` follow the banks and flooded ground around the herd. The original trees and their collisions remain active until the replacements load. Without any imports the clearing stays unchanged.
 
 ## World Asset Lab
