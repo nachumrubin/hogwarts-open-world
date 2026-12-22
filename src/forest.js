@@ -4,8 +4,13 @@ import { group, model, sweep, oval, line, shade, halo, V } from "./sculpt";
 import { creature, onFoot } from "./creatures";
 import { wayside } from "./wayside";
 import { clearings } from "./refuges";
+import { sanctuary } from "./world/Sanctuary";
+import { herd } from "./world/SanctuaryHerd";
+import { wildlife } from "./world/SanctuaryLife";
+import { track } from "./world/SanctuaryLand";
 import {
   scene,
+  day,
   clock,
   glowTexture,
   paint,
@@ -235,43 +240,49 @@ export function forest() {
   const [forest, web, field, vale,highlands] = clearings.map(([x, z, y]) =>
     group(scene, x, y, z),
   );
-  woodland(forest,500,48,-250, false);
+  // The old ring of trees here gave way to the sanctuary deeper in the wood.
+  // Spend its random draws so the rest of the world keeps its layout.
+  for (let i = 0; i < 5059; i++) rand();
   woodland(web,880,20,100, true);
   let weave = weaver(web),
-    magic = motes(forest, 0x97ffe8),
-    embers = motes(web, 0xffba65);
-  const mare = creature(forest, "unicorn"),
-    foal = creature(forest, "unicorn", 0.625, 1.1);
+    embers;
+  for (let i = 0; i < 630; i++) rand();
+  embers = motes(web, 0xffba65);
+  const refuge = sanctuary(), unicorns = herd();
+  const smallLives = wildlife(refuge.root, unicorns);
+  // The gap in the canopy lets moonlight down to the meadow and the pool.
+  const moonlight = new T.PointLight(0xa9c0ea, 0, 62, 1.2);
+  moonlight.position.set(584, 66, -156);
+  scene.add(moonlight);
   const guards = [
     creature(highlands, "centaur", 1, 1.5),
     creature(highlands, "centaur", 0.946, 0.2),
   ];
   const eagle = creature(field, "griff");
-  for (const animal of [mare, foal, ...guards]) {
+  for (const animal of guards) {
     animal.range = 98;
     shade(animal.root, 3.3, 5.4);
   }
   const shadow = shade(field, 4.2, 5.8);
   eagle.range = 165;
   const outskirts = wayside(vale, web, forest);
-  const lamp = new T.PointLight(0xa9ffeb, 46, 15);
-  forest.add(lamp);
-  lamp.position.set(-1.55, 2.85, 2.22);
   const pathLights = [];
-  for (let i = 0; i < 35; i++) {
-    let x = 500+2*i,
-      z = -250-1.7*i + sin(i * 0.43) * 1.6;
+  // Answering the forest wakes a line of lights along the deer track.
+  for (let i = 0; i < 46; i++) {
+    const s = (i / 45) * (track.length - 2.001), k = Math.floor(s), u = s - k;
+    const x = track[k][0] + (track[k + 1][0] - track[k][0]) * u + sin(i * 1.7) * 0.9,
+      z = track[k][1] + (track[k + 1][1] - track[k][1]) * u + sin(i * 2.3) * 0.9;
     let g = halo(scene, x, height(x, z) + 0.71, z, 0xacffe3, 1.3);
     pathLights.push(g);
   }
-  let trust = 0,
-    fear = 0,
+  let fear = 0,
     start = -100,
     mode = "",
     active = "";
   function trigger(kind) {
     start = clock.value;
     mode = kind;
+    if (kind === "offer") unicorns.offer();
   }
   function update(dt, p, speed) {
     const t = clock.value,
@@ -280,49 +291,17 @@ export function forest() {
     forest.visible = dist(forest) < 99;
     web.visible = dist(web) < 90;
     field.visible = dist(field) < 165;
-    const call = mode === "listen" && since < 18;
+    const call = mode === "listen" && since < 24;
     pathLights.forEach((g, i) => {
-      g.visible = call && since * 3 > i;
+      g.visible = call && since * 3.4 > i;
       g.material.opacity = 0.55 + 0.38 * sin(t * 4 - i * 0.47);
     });
     active = "";
     outskirts(dt, p, speed);
     highlands.visible=dist(highlands)<130; if (forest.visible||highlands.visible) {
-      const d = dist(forest);
-      fear = clamp(fear + dt * (d < 8 && speed > 4.8 ? 1.14 : -0.126));
-      trust = clamp(
-        trust + dt * (d < 12 && speed < 1.15 && fear < 0.1 ? 0.065 : -0.35),
-      );
-      const settle = Math.max(
-        call ? smooth(0, 2, since) * smooth(18, 14, since) : 0,
-        trust,
-      );
-      magic(t, settle);
-      lamp.intensity = 9 + settle * 7;
+      const d = dist(forest), near = dist(highlands);
+      fear = clamp(fear + dt * (near < 8 && speed > 4.8 ? 1.14 : -0.126));
       const flee = fear > 0.06;
-      const grazing = t % 24 > 16 && !flee && trust < 0.5;
-      // The mare keeps the foal on her far side until the visitor settles.
-      const far = fear > 0.25;
-      const welcome = settle > 0.62;
-      onFoot(
-        mare,
-        dt,
-        far ? 3.45 : welcome ? 0.74 : 1.43,
-        far ? -4.1 : welcome ? 2.79 : 0.5,
-        far ? -0.65 : welcome ? -0.24 : -0.52,
-        far || welcome ? "Listen" : grazing ? "Graze" : "Idle",
-        far ? 2.52 : 0.77,
-      );
-      const stray = t % 17 > 7 && t % 17 < 14;
-      onFoot(
-        foal,
-        dt,
-        far ? 4.74 : stray ? 4.65 : 3.83,
-        far ? -5 : stray ? 0.74 : -1.35,
-        -0.67,
-        far ? "Listen" : "Idle",
-        far ? 1.56 : 0.55,
-      );
       guards.forEach((g, i) => {
         const phase = (t + i * 12) % 30,
           alert = call || flee;
@@ -345,8 +324,13 @@ export function forest() {
         );
       });
 
-      if (d < 12||dist(highlands)<12) active = "listen";
+      if (d < 14 || near < 12) active = "listen";
     }
+    refuge.update(p);
+    moonlight.intensity = 170 * (1 - day.value) * (p.weather === "Rain" ? 0.35 : 1);
+    const welcome = unicorns.update(dt, p, speed);
+    if (refuge.root.visible && hypot(p.x - 588, p.z + 154) < 170) smallLives(dt, p, speed);
+    if (welcome) active = welcome;
     if (web.visible) {
       const d = dist(web),
         pulse = mode === "pluck" ? smooth(4, 0.1, since) : 0;
@@ -381,5 +365,5 @@ export function forest() {
     }
     return active;
   }
-  return { trigger, update, forest, field, web, eagle };
+  return { trigger, update, forest, field, web, eagle, refuge, unicorns };
 }

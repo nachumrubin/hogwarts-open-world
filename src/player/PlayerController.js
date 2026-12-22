@@ -1,9 +1,13 @@
 import { nearTree } from "../world/WorldPopulator";
 import { zone } from "../world/layout";
+import { giantTop } from "../world/SanctuaryLand";
 import { hit } from "../kit";
 import { ground, bridge, railDeck, height, onStationPlatform } from "../land";
 export function floorAt(x, z, y) {
   if (railDeck(x, z) && y < 22) return height(x, z);
+  // The sanctuary's fallen giant can be landed on. Lower down, you walk inside it.
+  const bark = giantTop(x, z);
+  if (Number.isFinite(bark) && bark > height(x, z) && y > bark + 1) return bark;
   return bridge(x, z) && y < 70 && height(x, z) < 67
     ? height(x, z)
     : ground(x, z);

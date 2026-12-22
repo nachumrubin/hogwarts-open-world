@@ -1,5 +1,6 @@
 import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
+import { cover as coverArea, paintCover } from "./world/SanctuaryLand";
 import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
 import {createWater} from './world/WaterManager'
@@ -154,6 +155,9 @@ export function sky(renderer) {
   };
 }
 // Fallen leaves, then the mud of the trails and waterline.
+const cover = new T.DataTexture(paintCover(), coverArea.texels, coverArea.texels);
+cover.magFilter = cover.minFilter = T.LinearFilter;
+cover.needsUpdate = true;
 const bogTextures = ["forest_leaves_03", "brown_mud_03"];
 export function terrain() {
   for (const key of [
@@ -162,6 +166,7 @@ export function terrain() {
     "rock_face_03",
     "mossy_cobblestone",
     ...bogTextures,
+    "forrest_ground_01",
   ])
     texture(key);
   const m = new T.MeshStandardMaterial({roughness:1})
@@ -174,6 +179,8 @@ export function terrain() {
       paving: { value: texture("mossy_cobblestone") },
       litter: { value: texture(bogTextures[0]) },
       mud: { value: texture(bogTextures[1]) },
+      moss: { value: texture("forrest_ground_01") },
+      cover: { value: cover },
     });
     s.vertexShader =
       "varying vec3 wp;\n" +
@@ -182,7 +189,7 @@ export function terrain() {
         "#include <begin_vertex>\n wp=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud;varying vec3 wp;\n" +
+      "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover;varying vec3 wp;\n" +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -214,6 +221,25 @@ export function terrain() {
  vec3 floorColor=mix(leaf*vec3(.95,.9,.8),mire*vec3(1.,.93,.84),max(wet,trod));
  floorColor*=1.-.42*wet;
  base=mix(base,floorColor,bog);
+ }
+ // The unicorn sanctuary: deep turf and moss, a worn track and a damp shore.
+ vec2 glen=(uv-vec2(${coverArea.x.toFixed(1)},${coverArea.z.toFixed(1)}))/${coverArea.size.toFixed(1)};
+ if(max(abs(glen.x),abs(glen.y))<.49){
+ vec4 kind=texture2D(cover,glen+.5);
+ float shift=smoothstep(.3,.7,texture2D(soil,uv*.017).r*1.9);
+ vec3 turfy=mix(texture2D(moss,uv*.23).rgb,texture2D(moss,mat2(.8,.6,-.6,.8)*uv*.13).rgb,shift);
+ // Broad patches of richer and drier growth keep it from reading as a lawn.
+ float patchy=smoothstep(.25,.75,.5+.3*sin(uv.x*.21+sin(uv.y*.17)*2.)+.3*sin(uv.y*.27+sin(uv.x*.13)*1.7)+(a.r-.14)*2.);
+ turfy*=mix(vec3(.33,.46,.20),vec3(.56,.56,.25),patchy);
+ vec3 earth=mix(b*vec3(.82,.74,.62),texture2D(mud,uv*.31).rgb*vec3(.86,.78,.66),.55);
+ vec3 fallen=mix(texture2D(litter,uv*.31).rgb*vec3(.9,.86,.72),b*.66,.35);
+ // Moss and leaf litter grade into the brown forest floor.
+ float green=smoothstep(.25,.8,kind.g+(turfy.g-.2)*.9);
+ base=mix(base,fallen,smoothstep(.02,.45,kind.g));
+ base=mix(base,turfy,green);
+ base=mix(base,turfy*vec3(1.22,1.04,.78),kind.a*.85);
+ base=mix(base,earth,smoothstep(.25,.75,kind.r+(b.r-.2)*.8));
+ base=mix(base,earth*vec3(.52,.55,.5),kind.b);
  }
  float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
  base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79),base,smoothstep(.64,.86,slope));

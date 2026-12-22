@@ -6,9 +6,10 @@ import { height, rand, range, pick, noise, PI, seeded } from "../land";
 import { clearing } from "../refuges";
 import { zone, streamX, island, willow } from "./layout";
 import { channel } from "./TerrainManager";
+import { cleared, meadow } from "./SanctuaryLand";
 const grid = new Map(),
   cell = (x) => Math.floor(x / 25);
-function register(tree) {
+export function register(tree) {
   const key = cell(tree.x) * 128 + cell(tree.z);
   if (!grid.has(key)) grid.set(key, []);
   grid.get(key).push(tree);
@@ -111,6 +112,10 @@ export function populate(fir, oak, blade, heather, boulder) {
               if (!design) rand();
               continue;
             }
+            if (cleared(x, z)) {
+              if (!design) rand();
+              continue;
+            }
             if(design){
               const scale = h/30;
               register({x,z,y,h:design.height*scale,r:design.radius*scale,type});
@@ -191,6 +196,11 @@ export function populate(fir, oak, blade, heather, boulder) {
         const h = range(0.3, 0.96);
         const material=rand()<.09?heather:blade;
         const design=approved(material===heather?"heather":"meadow",k);
+        if (cleared(x, z) && meadow(x, z) < 1.12) {
+          if (!design) rand();
+          rand();
+          continue;
+        }
         if(design){specimen(design,material,x,y,z,h/.6,PI*rand());continue}
         plane(
           material,

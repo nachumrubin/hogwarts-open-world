@@ -13,6 +13,7 @@ import {
 } from "../kit";
 import { height, rand, PI, seeded, range, pick } from "../land";
 import { lakeBasin, peatBasin, streamChannel, streamX, streamY } from "./layout";
+import { pool } from "./SanctuaryLand";
 import { optics, underside } from "./Optics";
 
 function basin({x, y, z, width, length}, columns, rows) {
@@ -142,6 +143,8 @@ const fragment = `
    foam=smoothstep(.27,.84,turbulent+.27*abs(a.y))*(1.-.74*smoothstep(.2,1.8,meters));
    #elif defined(PEAT)
    n*=.36;
+   #elif defined(POOL)
+   n*=.3;
    #else
    vec2 diff=wp.xz-wake.xz;
    float r=length(diff);
@@ -167,6 +170,10 @@ const fragment = `
    #ifdef PEAT
    deep=vec3(.046,.049,.024);
    #endif
+   #ifdef POOL
+   // The banks and trees close in on every side, so low angles mirror foliage.
+   mirror*=mix(vec3(.30,.36,.17),vec3(.86,.92,.9),smoothstep(.22,.62,R.y+n.x*.8));
+   #endif
    #endif
    float depth=max(0.,meters)/max(.19,V.y);
    float opacity=1.-exp(-depth*.33);
@@ -174,6 +181,10 @@ const fragment = `
    #ifdef PEAT
    body=deep;
    opacity=max(.62,opacity);
+   #endif
+   #ifdef POOL
+   // Spring water: clear at the edge, blue-green over the deep middle.
+   body=mix(vec3(.10,.21,.13),vec3(.018,.12,.115),smoothstep(.2,2.6,depth));
    #endif
    body*=(.12+.88*day)*(.89+.36*n.x);
    float glint=pow(max(dot(R,sunDir),0.),320.)*(1.-rain)*day;
@@ -244,6 +255,7 @@ export function createWater(skyPower, sunAngle, rain) {
   const ceiling = water(surface, "BELOW", lakeBasin.x, lakeBasin.y, lakeBasin.z);
   water(channel(), "STREAM", 0, 0, 0);
   water(basin(peatBasin, 96, 84), "PEAT", peatBasin.x, peatBasin.y, peatBasin.z);
+  water(basin(pool, 54, 46), "POOL", pool.x, pool.y, pool.z).name = "Sanctuary pool";
   const reflect = lake.onBeforeRender,
     pos = new T.Vector3(),
     rot = new T.Quaternion();

@@ -1,4 +1,5 @@
 import { clamp, cos, sin, hypot, smooth } from "./land";
+import { openness } from "./world/SanctuaryLand";
 const panFor = (p, x, z) =>
   clamp(
     ((x - p.x) * cos(p.yaw) + (z - p.z) * sin(p.yaw)) /
@@ -14,6 +15,7 @@ export function ambience() {
     leaves,
     crowd,
     rumble,
+    brook,
     enabled = false,
     step = 0,
     next = 0,
@@ -91,6 +93,7 @@ export function ambience() {
       leaves = bed(3250, 0.73, "bandpass");
       crowd = bed(570, 1.4, "bandpass");
       rumble = bed(132, 2, "bandpass");
+      brook = bed(1450, 0.6, "bandpass");
     }
     ctx.resume();
     enabled = !enabled;
@@ -112,7 +115,7 @@ export function ambience() {
     } else if (id === "wing") {
       for (let j = 0; j < 4; j++)
         puff(406 + j * 44, 0.29, 0.22, pan, j * 0.29, 1, 0.061);
-    } else if (id === "listen" || id === "bow") {
+    } else if (id === "listen" || id === "bow" || id === "offer") {
       for (let [i, f] of [440, 659.26, 880, 987.77, 1318.51, 880].entries()) {
         const delay = i * 0.42;
         note(f, 2.9, 0.09, 1, delay, sin(i) * 0.7, 0.11);
@@ -175,10 +178,16 @@ export function ambience() {
     const sub = p.y < 0,
       web = hypot(p.x-880,p.z-100) < 26,
       water = p.y < 3.3;
+    // The spring is heard before it is seen. The wood goes quiet around it.
+    const glen = openness(p.x, p.z);
+    const fall = sub ? 0 : smooth(46, 3, hypot(p.x - 566.5, p.z + 173, p.y - 48));
+    brook(fall * fall * (0.2 + 0.02 * sin(t * 3.1)), 1350 + 180 * sin(t * 1.7) + 500 * fall);
     const zone = sub
       ? "submerged"
       : web
         ? "web"
+        : glen > 0.5
+          ? "sanctuary"
         : wood > 0.45
           ? "woods"
           : pit > 0.4
@@ -211,7 +220,7 @@ export function ambience() {
       632 + 111 * sin(0.87 * t),
     );
     rumble(
-      sub ? 0.33 : web ? 0.57 : wood * 0.27,
+      sub ? 0.33 : web ? 0.57 : wood * 0.27 * (1 - 0.9 * glen),
       web ? 68 + 8 * cos(t) : 128 + 28 * sin(t * 0.33),
     );
     if (p.ride && t > step) {
@@ -233,7 +242,7 @@ export function ambience() {
       if (castle) note(121, 0.12, 0.064, 0.41, 0, pan);
       step = t + 1.72 / speed;
     }
-    if (t > nextRustle && wood > 0.2) {
+    if (t > nextRustle && wood > 0.2 && glen < 0.5) {
       let pan = web ? panFor(p,880,100) : Math.random() * 2 - 1;
       for (let j = 0; j < 9; j++)
         puff(
@@ -247,6 +256,16 @@ export function ambience() {
         for (let j = 0; j < 4; j++)
           puff(201, 0.173, 0.7, panFor(p, -369, -74), j * 0.29, 1.3);
       nextRustle = t + 2.8 + Math.random() * 4;
+    }
+    if (t > nextChirp && glen > 0.5 && !night && !wet) {
+      // Unhurried phrases from one side of the meadow, answered from the other.
+      const pan = Math.random() * 1.6 - 0.8, root = [2093, 2349, 2637, 3136][Math.floor(Math.random() * 4)];
+      const phrase = [[1, 1.12, 0.84], [1.26, 1, 1.12, 1.5], [1, 1, 1.33], [1.5, 1.26, 1]][Math.floor(Math.random() * 4)];
+      phrase.forEach((k, j) => {
+        note(root * k, 0.21, 0.02, 1.07, j * 0.19, pan, 0.03);
+        if (Math.random() < 0.55) note(root * k * 0.84, 0.24, 0.009, 0.95, 1.5 + j * 0.21, -pan, 0.04);
+      });
+      nextChirp = t + 2.2 + Math.random() * 4.2;
     }
     if (t > nextChirp && !sub && !pit && !web) {
       let f = night ? 3780 : 1800 + Math.random() * 1460,

@@ -38,7 +38,7 @@ Touch controls include a movement pad, drag to look, vertical controls and conte
 - Choose **Hogsmeade** to walk the cobbled high street. Look for the hanging signs, lit shop displays and the turreted houses above them.
 - At **Hogsmeade Station**, press E to board. Press R once for a seat in the dining car with the students and sweets trolley, then again for a view of the viaduct. The train reaches the southern edge in 78 seconds and returns to the station. Press E to leave early.
 - Select **Hogwarts Castle**. Walk up to the owl on the right of the path and use E to open the post. Watch for riders above the lake and other owls swooping past the towers.
-- Visit **Unicorn Glades**. Walk slowly around the mare and foal. Follow the trail north to the Centaur Highlands. At **Aragog’s Hollow**, pluck the web.
+- Visit **Unicorn Glades** and answer the forest, or look for the deer track that leaves the clearing to the east. It crosses a ridge to a hidden meadow, the **Unicorn Sanctuary**. Sit still there and the herd may come to you. Follow the main trail north to the Centaur Highlands. At **Aragog’s Hollow**, pluck the web.
 - At **Hippogriff Rise**, bow and stay a few steps back. Give the hippogriff a moment to answer and take off.
 - At **Quidditch Pitch**, watch the house match from the grass, fly beside the teams, or press E to track the ball. Press E again or Escape to leave that view.
 
@@ -79,6 +79,17 @@ The models replace every procedural tree in Thestral Bog. They load as the playe
 - `levels` sets the detail distances. Meshoptimizer builds the reduced meshes at load time, and trees hidden by fog or out of view are skipped.
 
 ### Bog ground cover
+
+### Unicorn sanctuary
+
+The sanctuary is a sunken meadow about 90 m east of Unicorn Glades, with a spring-fed pool under a bank and a hollow fallen giant that serves as a second way in.
+
+- `src/world/SanctuaryLand.js` holds the plan: hollow, pool, deer track, fallen giant and resting places. It reshapes the terrain when the game loads, so the heightmap files stay as they are.
+- `src/world/Sanctuary.js` builds the trees, rocks, giant, spring, plants and light. The model file loads when the player comes within 520 m, and small plants grow only in nearby cells.
+- `src/world/SanctuaryHerd.js` runs the five unicorns. They graze, drink, rest and play by time of day and weather. Running or flying low unsettles them. Standing still builds trust, which brings the foal and then the lead mare closer.
+- `src/world/SanctuaryLife.js` adds songbirds, butterflies, dragonflies, fireflies, falling leaves and a roosting owl.
+
+To rebuild the models, download the 1k glTF files of the sanctuary models credited under Sources and rights, then run `node tools/build-sanctuary.mjs <models folder> src/assets/sanctuary/sanctuary.glb`.
 
 `src/world/BogFloor.js` plants sedge, reeds, dead bracken, leaf litter, twigs and mushrooms in Thestral Bog. Placement follows the water level, trails, herd and tree trunks. Cells are planted as the player nears them and always grow back the same way. The terrain shader in `src/air.js` blends the leaf litter and mud textures underneath.
 
@@ -152,7 +163,7 @@ This is a playable vertical slice. The hall and library have interiors. Other wi
 
 Nine private Meshy remeshes supplied by the owner are listed in rigs/sources.json. They use custom skeletons and animation clips. Other structures, models, foliage, interface, effects and audio were built for this project. The fictional place names belong to their respective rights holders. This is a fan project with no official affiliation. No game files, film stills or Reddit media are distributed.
 
-Photographic material is from [Poly Haven under CC0](https://polyhaven.com/license). The sky is [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). The surface maps use [Castle Brick 01](https://polyhaven.com/a/castle_brick_01), [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Sparse Grass](https://polyhaven.com/a/sparse_grass), [Forest Leaves 03](https://polyhaven.com/a/forest_leaves_03) and [Brown Mud 03](https://polyhaven.com/a/brown_mud_03). Maps have been resized or recompressed.
+Photographic material is from [Poly Haven under CC0](https://polyhaven.com/license). The sky is [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). The surface maps use [Castle Brick 01](https://polyhaven.com/a/castle_brick_01), [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Sparse Grass](https://polyhaven.com/a/sparse_grass), [Forest Leaves 03](https://polyhaven.com/a/forest_leaves_03) and [Brown Mud 03](https://polyhaven.com/a/brown_mud_03). Maps have been resized or recompressed. The unicorn sanctuary adds the models [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Fern 02](https://polyhaven.com/a/fern_02), [Shrub Sorrel 01](https://polyhaven.com/a/shrub_sorrel_01), [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02), [Rock Face 01](https://polyhaven.com/a/rock_face_01) and [Rock Face 02](https://polyhaven.com/a/rock_face_02), simplified and with the tree crown rebuilt from its own fronds, and the textures [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01) and [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01).
 
 The lake uses a Three.js WebGL adaptation of [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura. The animated wave and caustic texture, underwater surface, light integration, kelp motion, schooling paths, gliding rays and hull geometry draw on its WGSL shaders and procedural world. The game uses its own terrain, depth buffer and camera. See [the MIT notice](public/licenses/abyssal-garden.txt).
 

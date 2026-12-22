@@ -12,7 +12,7 @@ const REACH = 72; // Plants shrink into the ground before this distance.
 const water = peatBasin.y;
 
 // Collects coloured triangles. Colours darken toward the ground.
-function sketch(build) {
+export function sketch(build) {
   const points = [], colors = [], sway = [];
   const tint = new T.Color();
   build((corners, color, shade = [1, 1, 1], move = [0, 0, 0]) => {
@@ -32,7 +32,7 @@ function sketch(build) {
 }
 
 // A tapering blade that arches over. Two segments and a point.
-function blade(tri, a, foot, reach, h, w, color, droop = 0.25) {
+export function blade(tri, a, foot, reach, h, w, color, droop = 0.25) {
   const c = cos(a), s = sin(a);
   const at = (t, side) => {
     const out = foot + reach * t * t;

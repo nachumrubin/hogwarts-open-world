@@ -1,4 +1,5 @@
 import { clearings } from "./refuges";
+import { openness } from "./world/SanctuaryLand";
 import * as T from "three";
 export const { sin, cos, PI, hypot, abs, min, max, pow, floor } = Math,
   tau = 2 * PI;
@@ -92,7 +93,7 @@ export const places = [
   ["Hogwarts Castle", -300, -127, 0, 0.24],
   ["The Great Hall", -300, -154, 0, 0.08],
   ["Hagrid’s Hut", 148, 74, -0.48, 0.04],
-  ["Unicorn Glades", 500, -242, -0.07, -0.023],
+  ["Unicorn Glades", 503, -243, 1.35, -0.02],
   ["Quidditch Pitch", -580, 79, 0, 0.36],
   ["Hogsmeade", -851, -56, 0, 0],
   ["Hogsmeade Station", -769.6, -56, 0.29, 0.195],
@@ -110,6 +111,7 @@ export const places = [
 ];
 export function location(x, y, z) {
   if (hypot(x - willow.x, z - willow.z) < 34) return "Whomping Willow";
+  if (openness(x, z) > 0.45 && y < height(x, z) + 40) return "Unicorn Sanctuary";
   if (hypot(x - island.x, z - island.z) < 17 && y > -2) return "Siren’s Rest";
   if (y < -20 && hypot(x+215,z-337)<23) return "Durmstrang Ship";
   if (y < -25 && hypot(x+250,z-355)<30) return "Sunken Circle";

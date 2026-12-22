@@ -1,5 +1,6 @@
 import * as T from "three";
 import { island, railwayBridge } from "./layout";
+import { sculpt } from "./SanctuaryLand";
 import { decode } from "fast-png";
 import elevations from "../assets/heightmap_2048.png?inline";
 import splat from "../assets/splatmap_1024.png?inline";
@@ -69,6 +70,12 @@ for (let j = 980; j < 1150; j++) {
     heights[k] = T.MathUtils.lerp(10, heights[k], T.MathUtils.smoothstep(edge, 0, 17));
   }
 }
+// Open the hidden hollow under the ridge and grade the deer track that leads to it.
+for (let j = 800; j < 950; j++)
+  for (let i = 1425; i < 1560; i++) {
+    const k = j * 2048 + i;
+    heights[k] = sculpt(i * 2500 / 2047 - 1250, j * 2500 / 2047 - 1250, heights[k]);
+  }
 const masks = read(splat);
 export const biome = new T.DataTexture(masks, 1024, 1024);
 biome.magFilter = biome.minFilter = T.LinearFilter;
@@ -150,7 +157,9 @@ export function chunks(scene, material) {
         [64, 400],
         [32, 900],
       ]) {
-        const mesh = new T.Mesh(patch(x, z, n), material);
+        // The sanctuary's pool and banks need the full height map resolution.
+        const fine = n === 128 && i === 1 && j === -1;
+        const mesh = new T.Mesh(patch(x, z, fine ? 256 : n), material);
         mesh.receiveShadow = true;
         mesh.castShadow = true;
         mesh.renderOrder = -2;

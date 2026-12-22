@@ -2,6 +2,7 @@ import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
 import { createWillow } from "./world/Willow";
 import {zone, waterLevelAt, willow} from './world/layout'
+import { openness } from "./world/SanctuaryLand";
 import { animateCreatures, residents, settled } from "./creatures";
 import { encounters } from "./encounters";
 import { depths } from "./depths";
@@ -373,7 +374,8 @@ function draw(t = performance.now()) {
   animateCreatures(p, dt, clock.value, q, audio);
   visibility(q);
   air(p.hour, p.weather);
-  const density=[0,.45,.24,.12,.85,1][zone(p.x,p.z)]
+  // The canopy opens over the sanctuary, so the forest gloom lifts there.
+  const density=[0,.45,.24,.12,.85,1][zone(p.x,p.z)]*(1-.86*openness(p.x,p.z))
   mist+=(density-mist)*(1-Math.exp(-dt*2))
   if (mist>.001 && p.y > 0) {
     const f = mist*clamp((height(p.x,p.z)+45-p.y)/25);

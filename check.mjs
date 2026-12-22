@@ -77,10 +77,10 @@ async function check() {
         });
       } else if (v === "herd") {
         Object.assign(d.p, {
-          x: 500,
-          y: 49.72,
-          z: -242,
-          yaw: -0.42,
+          x: 588,
+          y: 48.6,
+          z: -128,
+          yaw: -0.1,
           pitch: -0.05,
           hour: 10,
         });
@@ -130,7 +130,6 @@ async function check() {
       const expected = {
         1: ["owl"],
         owl: ["owl"],
-        4: ["unicorn"],
         14: ["centaur"],
         17: ["mer"],
         herd: ["unicorn"],
@@ -312,27 +311,31 @@ async function check() {
           const required = {
             1: "owl",
             3: "twig",
-            4: "unicorn",
+            4: "",
             12: "spider",
             13: "griff",
             11: "mer",
           }[index];
-          if (!actors.some((a) => a.id === required))
+          if (required && !actors.some((a) => a.id === required))
             throw Error("Missing " + required + " at " + hour + "h");
           sample.push([hour, index, actors.length]);
         }
       }
+      // The sanctuary herd trusts a still visitor and runs from a rushing one.
       travel(4);
-      const mare = residents.find((a) => a.id === "unicorn");
-      for (let i = 0; i < 240; i++) observe();
-      const calm = mare.root.position.z;
-      p.z = -249;
-      for (let i = 0; i < 90; i++) observe(7);
-      const flight = mare.root.position.z;
+      p.hour = 10;
+      Object.assign(p, { x: 588, z: -140 });
+      debug.move(0.001);
+      for (let i = 0; i < 1800; i++) observe();
+      const { mood } = moments.wild.unicorns;
+      const calm = mood.trust;
+      if (!residents.some((a) => a.id === "unicorn" && a.rig?.visible)) throw Error("Missing unicorn");
+      for (let i = 0; i < 120; i++) observe(7);
+      const flight = mood.unease;
       return { sample, calm, flight, voices: [...new Set(issued)] };
     });
     console.log(study);
-    assert.ok(study.calm > 1 && study.flight < 0);
+    assert.ok(study.calm > 0.55 && study.flight > 0.55);
     for (const cue of ["hoof", "silk", "leaf", "breath", "fin"])
       assert.ok(study.voices.includes(cue), "Missing sound cue " + cue);
   }

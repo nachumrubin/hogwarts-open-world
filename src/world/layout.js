@@ -1,3 +1,4 @@
+import { pool } from "./SanctuaryLand";
 export const willow = { x: -96, z: -12 };
 export const island = { x: -405, z: 458 };
 export const stationPlatform = {
@@ -20,7 +21,7 @@ export const streamY = (z) => Math.max(0, 110 * ((110 - z) / 760));
 export const lakeBasin = { x: -250, y: 0, z: 305, width: 880, length: 760 };
 export const peatBasin = { x: 600, y: 22, z: 450, width: 486, length: 422 };
 export const streamChannel = { start: -650, end: 145, width: 9.6 };
-const basins = [peatBasin, lakeBasin];
+const basins = [peatBasin, lakeBasin, pool];
 export function waterLevelAt(x, z) {
   const { start, end, width } = streamChannel;
   if (z >= start && z <= end && Math.abs(x - streamX(z)) <= width / 2)

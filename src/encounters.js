@@ -16,6 +16,7 @@ export function encounters(p, audio) {
     listen: "Answer the forest",
     pluck: "Pluck a strand",
     bow: "Bow to the hippogriff",
+    offer: "Hold out your hand",
     match: "Watch the match",
     return: "Leave spectator view",
   };
@@ -40,7 +41,7 @@ export function encounters(p, audio) {
     previous = action;
     wild.trigger(action);
     audio.event(action);
-    until = clock.value + { bow: 15, listen: 18, pluck: 4 }[action];
+    until = clock.value + { bow: 15, listen: 24, pluck: 4, offer: 9 }[action];
   }
   addEventListener("keydown", (e) => {
     if (!e.repeat && e.code === "KeyE") perform();
