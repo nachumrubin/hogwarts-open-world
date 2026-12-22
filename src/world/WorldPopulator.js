@@ -117,7 +117,7 @@ export function populate(fir, oak, blade, heather, boulder) {
               specimen({...design,trunk:true},pine?fir:oak,x,y,z,scale,angle);
               continue;
             }
-            const layer = id === 4 ? bogLayer(x, z) : undefined;
+            const layer = id === 4 ? bogLayer(x, z, h) : undefined;
             register({ x, z, y, h, r, type, layer });
             const bark = id === 2 ? 0xc6c0aa : id >= 4 ? 0x403936 : 0x493928;
             rod(

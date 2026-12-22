@@ -1,16 +1,27 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { plain, scene, plane, flush } from "../kit";
+import { MeshoptSimplifier } from "meshoptimizer/simplifier";
+import { plain, scene, camera, plane, flush } from "../kit";
 import { height, path, range, seeded } from "../land";
 import { peatBasin } from "./layout";
 
-const trees = Object.values(
+const trees = Object.entries(
   import.meta.glob("../assets/trees/thestral/*.glb", {
     eager: true,
     query: "?url",
     import: "default",
   }),
 );
+
+// How each model is used in the wider bog. Anything unlisted takes the defaults.
+// share: how readily it is chosen. stature: height against the original trees.
+// tone: base tint. The Sentinel's bark is nearly white and needs muting.
+const character = {
+  "elderwood-hollow": { share: 0.62, stature: 0.78, tone: 0xe6dfd2 },
+  "twisted-ancient": { share: 1, stature: 0.95, tone: 0xe4dcd2 },
+  "twisted-ash": { share: 1.1, stature: 0.9, tone: 0xffffff },
+  "bleakwood-sentinel": { share: 0.85, stature: 1.12, tone: 0xc0b7a8 },
+};
 
 // Offsets from the grazing patch, height in metres, yaw, trunk rank (broad to thin).
 // Both arms of the trail enter from the west. Leave the southern arrival
@@ -75,14 +86,67 @@ export function dressBank(blade, boulder) {
   });
 }
 
+// Every original bog tree uses this material, so all of them can be hidden at
+// once. Each reports its position here and gives it up to a model later.
 const distant = plain.clone();
-export function bogLayer(x, z) {
+const sites = [];
+export function bogLayer(x, z, h) {
   if (!trees.length) return;
   const dx = x - peatBasin.x, dz = z - peatBasin.z;
-  // The northern inlet runs beyond the two drowned stands. Keep open water
-  // between them so the approaching herd reads against the mist.
-  if (Math.hypot(dx, dz) < 39 || Math.hypot(dx / 32, (dz + 34) / 49) < 1)
-    return distant;
+  // The composed stands fill the clearing. The northern inlet runs beyond them.
+  // Keep open water there so the approaching herd reads against the mist.
+  if (Math.hypot(dx, dz) >= 39 && Math.hypot(dx / 32, (dz + 34) / 49) >= 1)
+    sites.push([x, z, h]);
+  return distant;
+}
+
+// Detail levels: triangle target and the distance at which the next takes over.
+const levels = [
+  [Infinity, 26],
+  [3000, 48],
+  [1200, 85],
+  [500, Infinity],
+];
+
+// Each tree is reshaped in the vertex shader, from the roots up. The geometry is
+// one unit tall with the foot of the trunk at the origin.
+//   treeBend: twist in radians, lean x and z, sinuous sway
+//   treeCrown: lopsided x and z, overall spread
+const shape = `
+attribute vec4 treeBend;
+attribute vec3 treeCrown;
+void shapeTree(inout vec3 p, inout vec3 n) {
+  float t = clamp(p.y, 0., 1.), rise = smoothstep(.1, 1., t);
+  p.xz *= 1. + rise * (treeCrown.z + clamp(dot(p.xz, treeCrown.xy) * 2.5, -.45, .45));
+  float a = treeBend.x * rise, c = cos(a), s = sin(a);
+  mat2 turn = mat2(c, s, -s, c);
+  p.xz = turn * p.xz;
+  n.xz = turn * n.xz;
+  float phase = treeBend.x * 9.;
+  p.xz += treeBend.yz * t * t
+    + treeBend.w * rise * vec2(sin(t * 6. + phase), cos(t * 5. + phase));
+  n.y -= dot(n.xz, treeBend.yz) * 2. * t;
+}
+`;
+function reshape(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>" + shape)
+      .replace(
+        "#include <beginnormal_vertex>",
+        `#include <beginnormal_vertex>
+        vec3 shaped = position;
+        shapeTree(shaped, objectNormal);`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vec3 unused = vec3(0., 1., 0.);
+        shapeTree(transformed, unused);`,
+      );
+  };
+  material.customProgramCacheKey = () => "bog tree " + material.type;
+  return material;
 }
 
 // Centre on a cross-section just above the roots. Asymmetric crowns can
@@ -93,6 +157,7 @@ function measure(root) {
   let triangles = 0;
   const trunk = new T.Box3(),
     point = new T.Vector3();
+  const meshes = [];
   root.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const vertices = mesh.geometry.attributes.position;
@@ -104,68 +169,291 @@ function measure(root) {
       const level = (point.y - min.y) / h;
       if (level > 0.09 && level < 0.16) trunk.expandByPoint(point);
     }
+    meshes.push(mesh);
   });
   if (trunk.isEmpty()) throw Error("Cannot locate tree trunk");
   const base = trunk.getCenter(new T.Vector3());
-  base.y = min.y;
   const size = trunk.getSize(new T.Vector3());
-  return { root, base, h, radius: (size.x + size.z) / (4 * h) };
+  const unit = new T.Matrix4()
+    .makeScale(1 / h, 1 / h, 1 / h)
+    .multiply(new T.Matrix4().makeTranslation(-base.x, -min.y, -base.z));
+  return { meshes, unit, radius: (size.x + size.z) / (4 * h) };
 }
 
-async function loadStand(register) {
-  const loader = new GLTFLoader(new T.LoadingManager());
-  const models = await Promise.all(
-    trees.map(async (url) => measure((await loader.loadAsync(url)).scene)),
+const flat = (attribute, size) => {
+  const out = new Float32Array(attribute.count * size);
+  for (let i = 0; i < attribute.count; i++)
+    for (let k = 0; k < size; k++)
+      out[i * size + k] = attribute.getComponent(i, k);
+  return out;
+};
+
+// Index lists for each detail level. They all share the original vertices.
+function simplify(geometry) {
+  const { position, normal, uv } = geometry.attributes;
+  const points = flat(position, 3);
+  const source = geometry.index
+    ? Uint32Array.from(geometry.index.array)
+    : Uint32Array.from({ length: position.count }, (_, i) => i);
+  const surface = new Float32Array(position.count * 5);
+  for (let i = 0; i < position.count; i++) {
+    for (let k = 0; k < 3; k++) surface[i * 5 + k] = normal.getComponent(i, k);
+    for (let k = 0; k < 2; k++) surface[i * 5 + 3 + k] = uv.getComponent(i, k);
+  }
+  return levels.map(([target]) =>
+    target * 3 >= source.length
+      ? source
+      : MeshoptSimplifier.simplifyWithAttributes(
+          source, points, 3,
+          surface, 5, [0.02, 0.02, 0.02, 0.05, 0.05], null,
+          target * 3, 100, ["Permissive"],
+        )[0],
   );
-  // Reserve the broadest trunks for the bank and the thinnest for snags.
-  models.sort((a, b) => b.radius - a.radius);
-  const group = new T.Group();
-  group.name = "Thestral grove";
-  const trunks = [];
-  for (const [dx, dz, h, degrees, rank] of stands) {
-    const model = models[Math.floor((rank * models.length) / stands.length)];
-    const x = peatBasin.x + dx,
-      z = peatBasin.z + dz;
-    const y = height(x, z) - h * 0.055;
-    const tree = new T.Group();
-    tree.position.set(x, y, z);
-    tree.rotation.y = (degrees * Math.PI) / 180;
-    tree.scale.setScalar(h / model.h);
-    const root = model.root.clone();
-    root.position.sub(model.base);
-    root.traverse((o) => {
-      if (o.isMesh) o.castShadow = o.receiveShadow = true;
-    });
-    tree.add(root);
-    group.add(tree);
-    trunks.push({
-      x,
-      y,
-      z,
-      h,
-      r: h * model.radius,
-      type: "deadwood",
-      layer: group,
+}
+
+// Build the drawable sets for one model, plain and mirrored.
+function prepare(model) {
+  model.sets = [[], []];
+  for (const mesh of model.meshes) {
+    const plainShape = mesh.geometry.clone();
+    plainShape.deleteAttribute("tangent");
+    plainShape.applyMatrix4(
+      new T.Matrix4().multiplyMatrices(model.unit, mesh.matrixWorld),
+    );
+    const lists = simplify(plainShape);
+    const material = reshape(mesh.material.clone());
+    const depth = reshape(
+      new T.MeshDepthMaterial({
+        depthPacking: T.RGBADepthPacking,
+        side: T.DoubleSide,
+      }),
+    );
+    for (const flip of [0, 1]) {
+      const position = flat(plainShape.attributes.position, 3);
+      const normal = flat(plainShape.attributes.normal, 3);
+      if (flip)
+        for (let i = 0; i < position.length; i += 3) {
+          position[i] *= -1;
+          normal[i] *= -1;
+        }
+      const shared = {
+        position: new T.BufferAttribute(position, 3),
+        normal: new T.BufferAttribute(normal, 3),
+        uv: plainShape.attributes.uv,
+      };
+      model.sets[flip].push({ shared, lists, material, depth, flip });
+    }
+  }
+}
+
+function drawable({ shared, lists, material, depth, flip }, level, count) {
+  const geometry = new T.BufferGeometry();
+  for (const key in shared) geometry.setAttribute(key, shared[key]);
+  const index = lists[level].slice();
+  // Mirroring turns the faces inside out. Restore their winding.
+  if (flip)
+    for (let i = 0; i < index.length; i += 3)
+      [index[i], index[i + 1]] = [index[i + 1], index[i]];
+  geometry.setIndex(new T.BufferAttribute(index, 1));
+  const dynamic = (size) =>
+    new T.InstancedBufferAttribute(new Float32Array(count * size), size)
+      .setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute("treeBend", dynamic(4));
+  geometry.setAttribute("treeCrown", dynamic(3));
+  const mesh = new T.InstancedMesh(geometry, material, count);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.instanceColor = dynamic(3);
+  mesh.customDepthMaterial = depth;
+  // Beyond the nearer levels the mist hides them.
+  mesh.castShadow = level < levels.length - 1;
+  mesh.receiveShadow = true;
+  // The visible trees are chosen one by one in arrange().
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
+}
+
+// Choose a model for every site. Prefer the one whose nearest twin is furthest
+// away, then mirror and turn it against that twin.
+function plant(models) {
+  const planted = [];
+  const nearest = (x, z, model) => {
+    let best, d = Infinity;
+    for (const t of planted) {
+      if (t.model !== model) continue;
+      const q = (t.x - x) ** 2 + (t.z - z) ** 2;
+      if (q < d) [best, d] = [t, q];
+    }
+    return [best, Math.sqrt(d)];
+  };
+  function add(x, z, h, model, yaw, wild) {
+    const [twin] = nearest(x, z, model);
+    const width = range(0.84, 1.2);
+    const lean = range(0, Math.PI * 2), heavy = range(0, Math.PI * 2);
+    const tilt = range(0.02, 0.15) * wild, lop = range(0.15, 0.5) * wild;
+    // Weathering: brightness, then a slight drift toward moss or rust.
+    const tone = range(0.66, 1.06), drift = range(-0.07, 0.07);
+    planted.push({
+      model, x, z, h, width,
+      y: height(x, z) - h * 0.055,
+      r: h * width * model.radius,
+      flip: twin ? 1 - twin.flip : 0,
+      yaw: yaw ?? (twin ? twin.yaw + range(1.2, 5) : range(0, 6.28)),
+      bend: [
+        range(-1.15, 1.15) * wild,
+        Math.cos(lean) * tilt,
+        Math.sin(lean) * tilt,
+        range(0, 0.035) * wild,
+      ],
+      crown: [Math.cos(heavy) * lop, Math.sin(heavy) * lop, range(-0.16, 0.16)],
+      tint: new T.Color(model.tone).multiply(
+        new T.Color().setRGB(tone + drift, tone, tone - Math.abs(drift)),
+      ),
     });
   }
-  trunks.forEach(register);
+  seeded(7703, () => {
+    for (const [dx, dz, h, degrees, rank] of stands)
+      add(
+        peatBasin.x + dx, peatBasin.z + dz, h,
+        models[Math.floor((rank * models.length) / stands.length)],
+        (degrees * Math.PI) / 180, 0.6,
+      );
+    for (const [x, z, original] of sites) {
+      const size = original * range(0.5, 1.18);
+      // These crowns are far wider than the bare poles they replace.
+      if (planted.some((t) =>
+        (t.x - x) ** 2 + (t.z - z) ** 2 < ((t.h + size) * 0.31) ** 2))
+        continue;
+      let model, best = 0;
+      for (const m of models) {
+        // Keep broad trunks clear of the trails.
+        if (path(x, z) - size * m.stature * m.radius * 1.2 < 2.2) continue;
+        const score =
+          Math.min(nearest(x, z, m)[1], 60) * m.share * range(0.75, 1.25);
+        if (score > best) [model, best] = [m, score];
+      }
+      if (model) add(x, z, size * model.stature, model, undefined, 1);
+    }
+  });
+  return planted;
+}
+
+const frame = () => new Promise((done) => setTimeout(done));
+async function loadGrove(register) {
+  const loader = new GLTFLoader(new T.LoadingManager());
+  const [models] = await Promise.all([
+    Promise.all(
+      trees.map(async ([file, url]) => ({
+        share: 1, stature: 1, tone: 0xffffff,
+        ...character[file.match(/([^/]+)\.glb$/)[1]],
+        ...measure((await loader.loadAsync(url)).scene),
+      })),
+    ),
+    MeshoptSimplifier.ready,
+  ]);
+  // Reserve the broadest trunks for the bank and the thinnest for snags.
+  models.sort((a, b) => b.radius - a.radius);
+  for (const model of models) {
+    prepare(model);
+    await frame();
+  }
+  const planted = plant(models);
+  const group = new T.Group();
+  group.name = "Thestral grove";
+  group.visible = false;
+  const up = new T.Vector3(0, 1, 0);
+  for (const model of models)
+    for (const flip of [0, 1]) {
+      const own = planted.filter((t) => t.model === model && t.flip === flip);
+      if (!own.length) continue;
+      const meshes = levels.map((_, level) =>
+        model.sets[flip].map((part) => drawable(part, level, own.length)),
+      );
+      group.add(...meshes.flat());
+      for (const tree of own) tree.meshes = meshes;
+    }
+  for (const tree of planted) {
+    const { x, y, z, h, r, width } = tree;
+    tree.matrix = new T.Matrix4().compose(
+      new T.Vector3(x, y, z),
+      new T.Quaternion().setFromAxisAngle(up, tree.yaw),
+      new T.Vector3(h * width, h, h * width),
+    );
+    register({ x, y, z, h, r, type: "deadwood", layer: group });
+  }
+  group.userData.trees = planted;
   scene.add(group);
   return group;
+}
+
+const frustum = new T.Frustum(), bounds = new T.Sphere();
+const view = new T.Matrix4(), last = { at: new T.Vector3(1e9), turn: new T.Quaternion() };
+// Sort the trees into detail levels around the camera. Skip those out of view
+// or lost in the fog, but keep near ones whose shadows can fall into view.
+function arrange(group) {
+  const density = scene.fog.density;
+  if (
+    last.at.distanceToSquared(camera.position) < 1.5 &&
+    last.turn.angleTo(camera.quaternion) < 0.05 &&
+    last.fov === camera.fov && last.aspect === camera.aspect &&
+    Math.abs(density / last.density - 1) < 0.03
+  )
+    return;
+  last.at.copy(camera.position);
+  last.turn.copy(camera.quaternion);
+  Object.assign(last, { density, fov: camera.fov, aspect: camera.aspect });
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  );
+  // Fog leaves about half a percent of the colour at this range.
+  const reach = 2.3 / density;
+  for (const mesh of group.children) mesh.count = 0;
+  for (const tree of group.userData.trees) {
+    bounds.center.set(tree.x, tree.y + tree.h / 2, tree.z);
+    const d = bounds.center.distanceTo(camera.position);
+    if (d - tree.h > reach) continue;
+    // The margin covers small turns made before the next update.
+    bounds.radius = tree.h * 0.85 + d * 0.08;
+    if (d > 45 && !frustum.intersectsSphere(bounds)) continue;
+    const level = levels.findIndex(([, far]) => d < far);
+    for (const mesh of tree.meshes[level]) {
+      const i = mesh.count++;
+      mesh.setMatrixAt(i, tree.matrix);
+      mesh.setColorAt(i, tree.tint);
+      mesh.geometry.attributes.treeBend.set(tree.bend, i * 4);
+      mesh.geometry.attributes.treeCrown.set(tree.crown, i * 3);
+    }
+  }
+  for (const mesh of group.children) {
+    mesh.visible = mesh.count > 0;
+    if (!mesh.visible) continue;
+    const { treeBend, treeCrown } = mesh.geometry.attributes;
+    for (const a of [mesh.instanceMatrix, mesh.instanceColor, treeBend, treeCrown]) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, mesh.count * a.itemSize);
+      a.needsUpdate = true;
+    }
+  }
 }
 
 let grove, requested;
 export function updateGrove(distance, register) {
   if (!trees.length) return;
-  if (distance < 260 && !requested) {
-    requested = loadStand(register)
-      .then((group) => {
-        grove = group;
-        grove.visible = false;
-      })
-      .catch((error) => console.warn("Keeping the distant bog trees", error));
+  if (distance < 620 && !requested) {
+    requested = loadGrove(register)
+      .then((group) => { grove = group; })
+      .catch((error) => console.warn("Keeping the original bog trees", error));
   }
-  if (grove) {
-    grove.visible = distance < 185;
-    distant.visible = !grove.visible;
-  }
+  if (!grove) return;
+  // Never let a trunk appear around the player.
+  const { x, z } = camera.position;
+  if (
+    !grove.visible &&
+    grove.userData.trees.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)
+  )
+    return;
+  grove.visible = distance < 700;
+  distant.visible = !grove.visible;
+  if (grove.visible) arrange(grove);
 }

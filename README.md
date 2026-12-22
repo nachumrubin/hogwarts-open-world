@@ -67,7 +67,13 @@ npx @gltf-transform/cli@4 jpeg small.glb tree-ready.glb --formats "*" --quality 
 
 The original Bleakwood Sentinel has 490,110 triangles, so the importer skips it. The bundled copy was first reduced to 14,702 with `weld`, then `simplify --ratio 0.03 --error 0.01`. The bark detail comes from its normal map.
 
-At Thestral Bog, the game loads the imported dead trees on approach. The positions in `src/world/ThestralGrove.js` follow the banks and flooded ground around the herd. The original trees and their collisions remain active until the replacements load. Without any imports the clearing stays unchanged.
+The models replace every procedural tree in Thestral Bog. They load as the player approaches, and the originals and their collisions stay active until then. Without any imports the bog stays unchanged. `src/world/ThestralGrove.js` controls the result:
+
+- `stands` lists the composed trees around the herd. Elsewhere the models take over the original tree positions, thinned to suit their wider crowns.
+- `character` sets how often each model is used, its height and its base tint. New imports work without an entry.
+- Each site prefers the model whose nearest twin is furthest away. The tree is then mirrored and turned against that twin.
+- The vertex shader gives each tree its own twist, lean, sway and lopsided crown. Height, width and bark tint also vary.
+- `levels` sets the detail distances. Meshoptimizer builds the reduced meshes at load time, and trees hidden by fog or out of view are skipped.
 
 ## World Asset Lab
 
@@ -143,7 +149,7 @@ Photographic material is from [Poly Haven under CC0](https://polyhaven.com/licen
 
 The lake uses a Three.js WebGL adaptation of [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura. The animated wave and caustic texture, underwater surface, light integration, kelp motion, schooling paths, gliding rays and hull geometry draw on its WGSL shaders and procedural world. The game uses its own terrain, depth buffer and camera. See [the MIT notice](public/licenses/abyssal-garden.txt).
 
-Three.js and the Reflector and BufferGeometryUtils add-ons use the MIT license. Cinzel, Cormorant Garamond and Inter are distributed through Fontsource under the SIL Open Font License. See public/licenses.
+Three.js, its Reflector and BufferGeometryUtils add-ons and meshoptimizer use the MIT license. Cinzel, Cormorant Garamond and Inter are distributed through Fontsource under the SIL Open Font License. See public/licenses.
 
 ## Portable copy
 
