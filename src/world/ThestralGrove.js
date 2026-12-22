@@ -21,6 +21,13 @@ const character = {
   "twisted-ancient": { share: 1, stature: 0.95, tone: 0xe4dcd2 },
   "twisted-ash": { share: 1.1, stature: 0.9, tone: 0xffffff },
   "bleakwood-sentinel": { share: 0.85, stature: 1.12, tone: 0xc0b7a8 },
+  "majestic-tree": { share: 0.9, stature: 1, tone: 0xffffff },
+  "weathered-sentinel": { share: 1, stature: 1.05, tone: 0xc4bcb0 },
+  "slender-dead-tree": { share: 1, stature: 1.05, tone: 0xffffff },
+  // Broken snags from one set. They share bark, so each is used less.
+  "weathered-trunk-1": { share: 0.6, stature: 0.62, tone: 0xb5aca0 },
+  "weathered-trunk-2": { share: 0.6, stature: 0.7, tone: 0xb5aca0 },
+  "weathered-trunk-3": { share: 0.6, stature: 0.55, tone: 0xb5aca0 },
 };
 
 // Offsets from the grazing patch, height in metres, yaw, trunk rank (broad to thin).

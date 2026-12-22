@@ -58,7 +58,7 @@ The user-supplied Meshy willow is rigged separately. To regenerate `public/creat
 
 Run `node tools/import-trees.mjs thestral /path/to/dead-trees/*.glb` on self-contained static Meshy exports. The importer counts triangles across mesh primitives and repeated nodes. It skips models with 60,000 triangles or more. Use `unicorn` or `centaur` to store other trees separately for future habitat work.
 
-The four bog trees (Elderwood Hollow, Twisted Ancient, Twisted Ash and Bleakwood Sentinel) are private Meshy models supplied by the owner. Their textures were reduced before import to keep the download small, using the glTF Transform CLI:
+The bog trees are private Meshy models supplied by the owner: Elderwood Hollow, Twisted Ancient, Twisted Ash, Bleakwood Sentinel, Majestic Tree, Weathered Sentinel, a slender dead tree and the Triad of Weathered Trunks. Their textures were reduced before import to keep the download small, using the glTF Transform CLI:
 
 ```sh
 npx @gltf-transform/cli@4 resize tree.glb small.glb --width 2048 --height 2048
@@ -66,6 +66,8 @@ npx @gltf-transform/cli@4 jpeg small.glb tree-ready.glb --formats "*" --quality 
 ```
 
 The original Bleakwood Sentinel has 490,110 triangles, so the importer skips it. The bundled copy was first reduced to 14,702 with `weld`, then `simplify --ratio 0.03 --error 0.01`. The bark detail comes from its normal map.
+
+The Triad arrived as three untextured trunks in one file. `python3 tools/split_trunks.py triad.glb weathered-sentinel.glb output-folder weathered-trunk` separates them and covers them in bark unrolled from the original Weathered Sentinel. It needs NumPy and Pillow. The slender tree's metallic factor is set to 0 and its patchy white base color is muted to grey-brown.
 
 The models replace every procedural tree in Thestral Bog. They load as the player approaches, and the originals and their collisions stay active until then. Without any imports the bog stays unchanged. `src/world/ThestralGrove.js` controls the result:
 
