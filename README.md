@@ -80,12 +80,22 @@ The models replace every procedural tree in Thestral Bog. They load as the playe
 
 ### Bog ground cover
 
+### The Forbidden Forest
+
+The woods are one continuous forest. The glades, bog, highlands and hollow are openings and changes of character within it.
+
+- `src/world/WoodLand.js` holds the forest's shape. Planting, ground, light, mist, sound, place names and the map all read it.
+- `src/world/Wildwood.js` plants about 9,000 ancient trees and keeps them clear of paths, water and broken ground.
+- `src/world/AncientTrees.js` grows the broad, fir and dead trees. Trees near the camera are full models, and simple stand-ins take over beyond 46 to 88 m, depending on the quality setting.
+- `src/world/Thicket.js` grows ferns, litter, fungus, thorns, mist and watching eyes on the floor around the player only.
+- `src/blob.js` sculpts smooth shapes from formulas. The wrapped prey and the hands on the broom use it.
+
 ### Aragog's Hollow
 
 The hollow is a wooded pit about 160 m across. The path drops from the rim into permanent dusk under a closed roof of ancient trees.
 
 - `src/world/HollowLand.js` holds the shape of the place and `gloom()`, which says how dark a point is. Light, fog, sky and sound all follow it.
-- `src/world/Hollow.js` grows seven tree shapes from seeds and plants them at three levels of detail. It also makes the silk, wrapped prey, bones, thorns, watching eyes, spiderlings, mist and the dropped lantern. It loads when the player comes within 480 m.
+- `src/world/Hollow.js` plants the pit's own trees and makes the silk, wrapped prey, bones, thorns, watching eyes, spiderlings, mist and the dropped lantern. It loads when the player comes within 480 m.
 - `src/world/HollowHunters.js` runs two spiders that keep pace behind the player and freeze when seen, and one that lowers itself over the path. None of them attack.
 
 ### Unicorn sanctuary

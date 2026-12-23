@@ -1,4 +1,5 @@
 import { clearings } from "./refuges";
+import { wood, glades, bog } from "./world/WoodLand";
 import { openness } from "./world/SanctuaryLand";
 import * as T from "three";
 export const { sin, cos, PI, hypot, abs, min, max, pow, floor } = Math,
@@ -132,6 +133,13 @@ export function location(x, y, z) {
     return "The Great Hall";
   if (abs(x + 300) < 112 && abs(z + 180) < 75) return "Hogwarts Castle";
   if (hypot((x + 250) / 400, (z - 350) / 300) < 1.15) return "The Great Lake";
+  // The forest names its own places by their borders, wherever those wander.
+  const area = zone(x, z);
+  if (area !== 5 && y < height(x, z) + 60 && wood(x, z) > 0.4) {
+    if (glades(x, z) > 0.5) return "Unicorn Glades";
+    return bog(x, z) > 0.5 ? "Thestral Bog" : "Forbidden Forest";
+  }
+  if (area === 1 || area === 2 || area === 4) return "The Highlands";
   return [
     "The Highlands",
     "Forbidden Forest",
@@ -139,5 +147,5 @@ export function location(x, y, z) {
     "Centaur Highlands",
     "Thestral Bog",
     "Aragog’s Hollow",
-  ][zone(x, z)];
+  ][area];
 }

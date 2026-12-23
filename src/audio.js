@@ -1,6 +1,7 @@
-import { clamp, cos, sin, hypot, smooth } from "./land";
+import { height, clamp, cos, sin, hypot, smooth } from "./land";
 import { openness } from "./world/SanctuaryLand";
 import { gloom } from "./world/HollowLand";
+import { canopy, wood as woodland } from "./world/WoodLand";
 const panFor = (p, x, z) =>
   clamp(
     ((x - p.x) * cos(p.yaw) + (z - p.z) * sin(p.yaw)) /
@@ -173,7 +174,8 @@ export function ambience() {
     const t = ctx.currentTime,
       wet = p.weather === "Rain",
       night = p.hour < 6 || p.hour >= 18;
-    const wood = smooth(225,300,p.x)*smooth(160,75,p.y),
+    const wood = woodland(p.x, p.z) * smooth(height(p.x, p.z) + 70, height(p.x, p.z) + 25, p.y),
+      deep = !p.fly && canopy(p.x, p.z) > 0.42,
       pit = smooth(128, 54, hypot(p.x+580,p.z-50)),
       castle = hypot(p.x+300,p.z+180) < 127;
     const sub = p.y < 0,
@@ -259,12 +261,12 @@ export function ambience() {
           puff(201, 0.173, 0.7, panFor(p, -369, -74), j * 0.29, 1.3);
       nextRustle = t + 2.8 + Math.random() * 4;
     }
-    if (web && t > nextGroan) {
+    if ((web || deep) && t > nextGroan) {
       // Old wood shifting, far off and overhead.
       const pan = Math.random() * 1.8 - 0.9, f = 74 + Math.random() * 60;
       for (let j = 0; j < 7; j++) puff(f * (3 + j * 0.35), 0.09, 0.2 + 0.05 * j, pan, j * (0.11 - j * 0.006), 9, 0.01);
       note(f, 1.5, 0.05, 0.72, 0.05, pan, 0.4);
-      nextGroan = t + 7 + Math.random() * 12;
+      nextGroan = t + (web ? 7 : 11) + Math.random() * 14;
     }
     if (web && t > nextClick) {
       // Pincers. Nearer and quicker when something is keeping pace with you.
@@ -296,7 +298,7 @@ export function ambience() {
           j * 0.151,
           pan,
         );
-      nextChirp = t + (wood ? 1.04 : 3.45) + Math.random() * 2.7;
+      nextChirp = t + (deep ? 16 : wood > 0.4 ? 2.6 : 3.45) + Math.random() * (deep ? 20 : 2.7);
     }
     if (t > next) {
       next = t + 4 + Math.random() * 5;

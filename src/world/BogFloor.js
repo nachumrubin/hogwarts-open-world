@@ -2,6 +2,7 @@
 // geometry in one material. Cells are planted the first time the player nears
 // them, from a seed based on their position, so the bog is the same each visit.
 import * as T from "three";
+import { bog } from "./WoodLand";
 import { scene, camera, clock } from "../kit";
 import { height, path, range, rand, noise, seeded } from "../land";
 import { peatBasin, zone } from "./layout";
@@ -207,7 +208,7 @@ function plantCell(i, j, trees) {
   seeded((i * 7919 + j * 104729 + 17) >>> 0, () => {
     for (let n = 0; n < 1300; n++) {
       const x = left + rand() * SIZE, z = top + rand() * SIZE, roll = rand();
-      if (zone(x, z) !== 4) continue;
+      if (zone(x, z) !== 4 || bog(x, z) < 0.2 + 0.5 * rand()) continue;
       const wet = height(x, z) - water;
       if (wet < -0.55) continue;
       const trail = path(x, z);

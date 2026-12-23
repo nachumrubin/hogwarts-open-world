@@ -1,5 +1,7 @@
 import "./style.css";
-import {zone,streamX} from './world/layout' 
+import {streamX} from './world/layout'
+import { wood, glades, bog } from './world/WoodLand'
+import { den } from './world/HollowLand'
 import {
   height,
   roads,
@@ -62,8 +64,14 @@ function cartography() {
         1.5,
       );
       let c = water ? [35, 65, 78] : h < 2 ? [178, 161, 108] : [90, 101, 80];
-      const area=zone(x-1250,y-1250)
-      if(area)c=[[0],[51,77,59],[83,103,64],[104,102,91],[57,75,73],[51,49,54]][area]
+      // One forest, tinted where its character changes.
+      const trees=wood(x-1250,y-1250)
+      if(trees){
+        const pale=glades(x-1250,y-1250),fen=bog(x-1250,y-1250),pit=clamp((92-Math.hypot(x-1250-den.x,y-1250-den.z))/22)
+        const tone=[44,68,50].map((v,i)=>v+([98,104,56][i]-v)*pale).map((v,i)=>v+([62,72,72][i]-v)*fen).map((v,i)=>v+([40,38,44][i]-v)*pit)
+        c=c.map((v,i)=>v+(tone[i]-v)*trees)
+        v*=.93+.16*noise(x*.09,y*.09)
+      }
       if ((water ? -h % 5 : h % 5) < 0.45) v *= water ? 1.24 : 0.74;
       for (let k of [0, 1, 2500, 2501]) {
         let i = (y * 2500 + x + k) * 4;

@@ -9,6 +9,7 @@ import { herd } from "./world/SanctuaryHerd";
 import { wildlife } from "./world/SanctuaryLife";
 import { track } from "./world/SanctuaryLand";
 import { hollow } from "./world/Hollow";
+import { wildwood } from "./world/Wildwood";
 import { hunters } from "./world/HollowHunters";
 import { den } from "./world/HollowLand";
 import {
@@ -152,7 +153,7 @@ export function forest() {
   for (let i = 0; i < 630; i++) rand();
   embers = motes(web, 0x8f9c94);
   const refuge = sanctuary(), unicorns = herd();
-  const lair = hollow(), stalking = hunters();
+  const lair = hollow(), stalking = hunters(), woods = wildwood(lair.trees);
   const smallLives = wildlife(refuge.root, unicorns);
   // The gap in the canopy lets moonlight down to the meadow and the pool.
   const moonlight = new T.PointLight(0xa9c0ea, 0, 62, 1.2);
@@ -233,6 +234,7 @@ export function forest() {
     }
     refuge.update(p);
     lair.update(dt, p);
+    woods.update(p);
     hunted = stalking.update(dt, p, speed);
     // One lamp serves both places: moonlight here, a dropped lantern in the hollow.
     if (lair.lantern && hypot(p.x - den.x, p.z - den.z) < 130) {
@@ -283,5 +285,5 @@ export function forest() {
     }
     return active;
   }
-  return { trigger, update, forest, field, web, eagle, refuge, unicorns, lair, stalking, get stalker() { return hunted; } };
+  return { trigger, update, forest, field, web, eagle, refuge, unicorns, lair, woods, stalking, get stalker() { return hunted; } };
 }

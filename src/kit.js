@@ -91,7 +91,9 @@ export function add(
   batches.get(k).items.push([temp.matrix.clone(), color.set(c).clone()]);
 }
 const details = [];
+export const detail = { value: "Balanced" };
 export function visibility(quality) {
+  detail.value = quality;
   for (let [obj, x, z, r] of details) {
     const dx = camera.position.x - x,
       dz = camera.position.z - z;

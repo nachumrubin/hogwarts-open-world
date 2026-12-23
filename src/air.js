@@ -1,7 +1,8 @@
 import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
 import { cover as coverArea, paintCover } from "./world/SanctuaryLand";
-import { gloom, shroud } from "./world/HollowLand";
+import { paintWood, shadeAt } from "./world/WoodLand";
+import { shroud } from "./world/HollowLand";
 import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
 import {createWater} from './world/WaterManager'
@@ -126,7 +127,7 @@ export function sky(renderer) {
     ambient.color.set(0xaccbff).lerp(new T.Color(0xfff4ef), light * 0.52);
     ambient.groundColor.set(0x82726e);
     // Barely any daylight reaches the floor of Aragog's Hollow.
-    const dark = gloom(camera.position.x, camera.position.y, camera.position.z);
+    const dark = shadeAt(camera.position.x, camera.position.y, camera.position.z);
     shade.value = dark;
     ambient.intensity = (0.43 + light * 1.22) * (1 - dark * 0.52);
     sun.color
@@ -166,6 +167,9 @@ export function sky(renderer) {
 const cover = new T.DataTexture(paintCover(), coverArea.texels, coverArea.texels);
 cover.magFilter = cover.minFilter = T.LinearFilter;
 cover.needsUpdate = true;
+const woodMap = new T.DataTexture(paintWood(), 1024, 1024);
+woodMap.magFilter = woodMap.minFilter = T.LinearFilter;
+woodMap.needsUpdate = true;
 const bogTextures = ["forest_leaves_03", "brown_mud_03"];
 export function terrain() {
   for (const key of [
@@ -189,6 +193,7 @@ export function terrain() {
       mud: { value: texture(bogTextures[1]) },
       moss: { value: texture("forrest_ground_01") },
       cover: { value: cover },
+      woods: { value: woodMap },
     });
     s.vertexShader =
       "varying vec3 wp;\n" +
@@ -197,7 +202,7 @@ export function terrain() {
         "#include <begin_vertex>\n wp=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      shroud + "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover;varying vec3 wp;\n" +
+      shroud + "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover,woods;varying vec3 wp;\n" +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -217,8 +222,9 @@ export function terrain() {
  base=mix(base,b*vec3(.86,.73,.56),1.-smoothstep(6.,12.,scuff));
  base*=.52+.48*smoothstep(1.7,5.7,length(roots*vec2(.56,1.)));
  // Thestral Bog: leaf litter on the banks, mud on the trails and near the water.
- vec2 fen=abs(uv-vec2(600.,450.))-vec2(250.,225.);
- float bog=1.-smoothstep(-14.,6.,max(fen.x,fen.y)+(a.r-.14)*40.);
+ vec4 grove=texture2D(woods,uv/2500.+.5);
+ float ragged=(a.r-.14)*1.6;
+ float bog=smoothstep(.25,.6,grove.b+ragged);
  if(bog>0.){
  // A second, turned sample at another scale hides the repeat.
  float drift=smoothstep(.35,.65,texture2D(soil,uv*.013).r*1.9);
@@ -230,15 +236,17 @@ export function terrain() {
  floorColor*=1.-.42*wet;
  base=mix(base,floorColor,bog);
  }
- // Aragog's Hollow: black leaf mould under the trees, trodden earth down the path.
+ // The whole forest floor is black leaf mould, with trodden earth along the paths.
  vec2 lair=uv-vec2(880.,100.);
- float under=1.-smoothstep(58.,84.,length(lair)+(a.r-.14)*50.);
+ float pit=1.-smoothstep(58.,84.,length(lair)+(a.r-.14)*50.);
+ float under=max(pit,smoothstep(.2,.62,grove.r+ragged)*(1.-.72*smoothstep(.3,.8,grove.g+ragged))*(1.-bog));
  if(under>0.){
  float turnover=smoothstep(.35,.65,texture2D(soil,uv*.019).r*1.9);
  vec3 mould=mix(texture2D(litter,uv*.29).rgb,texture2D(litter,mat2(.8,.6,-.6,.8)*uv*.17).rgb,turnover)*vec3(.62,.57,.5);
  mould=mix(mould,texture2D(mud,uv*.23).rgb*vec3(.5,.47,.42),smoothstep(.45,.75,texture2D(soil,uv*.033).g*1.9));
  float way=1.-smoothstep(.7,2.1,abs(lair.y+.35*sin(uv.x*.5))+(b.r-.2)*3.)*1.;
- way*=1.-smoothstep(-14.,-6.,lair.x);
+ way*=(1.-smoothstep(-14.,-6.,lair.x))*step(-92.,lair.x);
+ way=max(way,1.-smoothstep(1.2,2.9,gd.x+(b.r-.2)*3.));
  mould=mix(mould,texture2D(mud,uv*.3).rgb*vec3(.72,.66,.58),way*.8);
  base=mix(base,mould*mix(1.25,1.05,den(wp)),under);
  }
@@ -262,7 +270,7 @@ export function terrain() {
  base=mix(base,earth*vec3(.52,.55,.5),kind.b);
  }
  float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
- base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79)*mix(1.,.38,under*den(wp)),base,smoothstep(.64,.86,slope+under*.12));
+ base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79)*mix(1.,.5,under),base,smoothstep(.64,.86,slope+under*.12));
  base=mix(base,vec3(.89,.9,1.),smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope));
  if(wp.y<0.){
  vec2 p=wp.xz*2.3;

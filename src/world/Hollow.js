@@ -6,243 +6,16 @@ import { scene, camera, clock, day, paint } from "../kit";
 import { height, noise, rand, range, seeded, pick } from "../land";
 import { sweep } from "../sculpt";
 import { nearTree, register } from "./WorldPopulator";
-import { sketch, blade } from "./BogFloor";
-import { den, fromDescent, gloom, shroud } from "./HollowLand";
+import { TALL, tube, finish, blank, shaded } from "./AncientTrees";
+import { stare } from "./Thicket";
+import { limb, oval, blend, solid } from "../blob";
+import { den, fromDescent, gloom } from "./HollowLand";
 
 const { PI, sin, cos, hypot, abs, max, min, exp, floor } = Math;
 const smooth = T.MathUtils.smoothstep; // (x, low, high)
 const V = (x, y, z) => new T.Vector3(x, y, z);
-const TALL = 30; // Authored height of a tree in metres.
-
-// ---- Shapes -------------------------------------------------------------
-// A bark-covered tube along a list of [point, radius].
-function tube(line, sides, out, grain = 0.32) {
-  const base = out.pos.length / 3, tangent = V(), side = V(1, 0, 0), cross = V(), p = V();
-  let along = 0;
-  line.forEach(([at, r], i) => {
-    tangent.subVectors(line[min(i + 1, line.length - 1)][0], line[max(i - 1, 0)][0]).normalize();
-    if (abs(side.dot(tangent)) > 0.95) side.set(tangent.y, tangent.z, tangent.x);
-    side.addScaledVector(tangent, -side.dot(tangent)).normalize();
-    cross.crossVectors(tangent, side);
-    if (i) along += at.distanceTo(line[i - 1][0]);
-    const wraps = max(1, Math.round(line[0][1] * 2 * PI * grain));
-    for (let k = 0; k <= sides; k++) {
-      const a = (k / sides) * 2 * PI;
-      p.copy(at).addScaledVector(side, cos(a) * r).addScaledVector(cross, sin(a) * r);
-      out.pos.push(p.x, p.y, p.z);
-      out.uv.push((k / sides) * wraps, along * grain);
-      if (i && k) {
-        const n = base + i * (sides + 1) + k;
-        out.index.push(n - sides - 2, n - sides - 1, n, n - sides - 2, n, n - 1);
-      }
-    }
-  });
-}
-function finish(out) {
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(out.pos, 3));
-  g.setAttribute("uv", new T.Float32BufferAttribute(out.uv, 2));
-  g.setIndex(out.index);
-  g.computeVertexNormals();
-  return g;
-}
-const blank = () => ({ pos: [], uv: [], index: [] });
-// The skeleton is grown once and skinned at three levels of detail.
-function skeleton(seed, dead) {
-  return seeded(seed, () => {
-    const lean = range(-1.6, 1.6), lean2 = range(-1.6, 1.6), phase = range(0, 6), R = range(1.25, 1.6);
-    const twist = range(-0.09, 0.09), lobes = [], n = Math.round(range(5, 7.4));
-    const spine = (h) => V(
-      lean * max(0, h / TALL) ** 1.6 + 0.42 * sin(h * 0.23 + phase) * smooth(h, 0, 7),
-      h,
-      lean2 * max(0, h / TALL) ** 1.6 + 0.42 * cos(h * 0.19 + phase * 2) * smooth(h, 0, 7));
-    for (let i = 0; i < n; i++)
-      lobes.push({ a: (i / n) * 2 * PI + range(-0.3, 0.3), reach: range(0.8, 2), high: range(1, 2.6), sharp: range(5, 11) });
-    const girth = (h) => R * (1 - 0.66 * max(0, h / TALL) ** 0.85);
-    const radius = (h, a) => {
-      let r = girth(h);
-      const q = a - twist * h;
-      for (const l of lobes) r += l.reach * exp(-max(0, h + 0.3) / l.high) * max(0, cos((q - l.a))) ** l.sharp;
-      // Old folds run up the trunk, and burrs swell from it.
-      r += 0.09 * R * sin(q * 7 + h * 0.13) + 0.06 * R * sin(q * 13 - h * 0.21 + phase);
-      r += 0.28 * R * max(0, noise(cos(q) * 1.4 + seed, h * 0.24 + sin(q) * 1.4) - 0.22);
-      return r;
-    };
-    // Roots snake away from the buttresses and fork.
-    const roots = [];
-    const creep = (x, z, a, r, len, depth, y0) => {
-      const line = [], steps = depth ? 5 : 8;
-      let u = x, v = z, turn = 0;
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps;
-        line.push([V(u, y0 * (1 - t) ** 3 + 0.14 * sin(k * 1.9 + a * 3) * t + 0.12 - 0.5 * t * t, v), max(0.02, r * (1 - t) ** 0.75)]);
-        turn += range(-0.42, 0.42);
-        a += turn * 0.45;
-        u += cos(a) * (len / steps);
-        v += sin(a) * (len / steps);
-        if (!depth && k > 1 && k < 6 && rand() < 0.45)
-          creep(u, v, a + pick([-1, 1]) * range(0.4, 0.9), r * (1 - t) * 0.6, len * range(0.3, 0.55), 1, line[k][0].y);
-      }
-      roots.push({ line, depth });
-    };
-    for (const l of lobes) {
-      const r = R + l.reach * 0.55;
-      creep(cos(l.a) * r, sin(l.a) * r, l.a, range(0.3, 0.52), range(3.2, 7), 0, 0.5);
-    }
-    // Boughs wander like arthritic fingers. Low ones died long ago.
-    const boughs = [], tips = [], hooks = [];
-    const wander = (at, dir, len, r, depth, live) => {
-      const steps = [7, 5, 3][depth], line = [], p = at.clone(), d = dir.clone();
-      for (let k = 0; k <= steps; k++) {
-        const t = k / steps;
-        line.push([p.clone(), max(0.012, r * (1 - t) ** 0.7 * (1 + 0.16 * sin(k * 2.6 + r * 40)))]);
-        if (k === steps) break;
-        d.x += range(-0.42, 0.42);
-        d.z += range(-0.42, 0.42);
-        d.y += range(-0.36, 0.34) + (live ? 0.05 : depth ? -0.13 : 0.02);
-        d.normalize();
-        p.addScaledVector(d, len / steps);
-        if (depth < 2 && k > 0) {
-          const kids = depth ? 1 : k % 2 ? 1 : 2;
-          for (let j = 0; j < kids; j++) {
-            const e = d.clone().add(V(range(-1, 1), range(live ? -0.35 : -0.8, live ? 0.75 : 0.35), range(-1, 1)).multiplyScalar(0.9)).normalize();
-            wander(p, e, len * range(0.3, 0.52), line[k][1] * range(0.42, 0.62), depth + 1, live);
-          }
-        }
-      }
-      boughs.push({ line, depth });
-      if (live && depth === 1) tips.push(p.clone());
-      if (depth < 2 && p.y < 21) hooks.push(line[min(steps, 3)][0].clone());
-    };
-    const count = dead ? 9 : 11;
-    for (let i = 0; i < count; i++) {
-      const u = i / (count - 1), h = 5.2 + 21.5 * u + range(-0.8, 0.8), a = i * 2.4 + range(-0.4, 0.4);
-      const live = !dead && h > 13.5;
-      wander(spine(h), V(cos(a), range(0.02, 0.5) + u * 0.35, sin(a)).normalize(),
-        (live ? range(7.5, 11) : range(3.6, 7.8)) * (1 - 0.25 * u), girth(h) * range(0.32, 0.48), 0, live);
-    }
-    return { spine, radius, roots, boughs, tips, hooks, seed };
-  });
-}
-function skin(tree, level) {
-  const out = blank(), rows = [34, 15, 8][level], around = [40, 16, 7][level];
-  const base = 0;
-  for (let i = 0; i <= rows; i++) {
-    const h = -1.6 + (TALL + 0.6) * (i / rows) ** 1.75, c = tree.spine(h);
-    for (let k = 0; k <= around; k++) {
-      const a = (k / around) * 2 * PI, r = i === rows ? 0.02 : tree.radius(h, a);
-      out.pos.push(c.x + cos(a) * r, h, c.z + sin(a) * r);
-      out.uv.push((k / around) * 4, h * 0.3);
-      if (i && k) {
-        const n = base + i * (around + 1) + k;
-        out.index.push(n - around - 2, n - 1, n, n - around - 2, n, n - around - 1);
-      }
-    }
-  }
-  const thin = (line, step) => line.filter((_, i) => i % step === 0 || i === line.length - 1);
-  for (const { line, depth } of tree.roots)
-    if (level === 0) tube(line, depth ? 5 : 8, out);
-    else if (level === 1 && !depth) tube(thin(line, 2), 4, out);
-  for (const { line, depth } of tree.boughs) {
-    if (level === 0) tube(line, [9, 5, 3][depth], out);
-    else if (level === 1 && depth < 2) tube(thin(line, 2), depth ? 3 : 5, out);
-    else if (level === 2 && !depth) tube(thin(line, 3), 3, out);
-  }
-  return finish(out);
-}
-// Quads that face up and down through the crown, closing the roof.
-function crown(tree, level, count) {
-  return seeded(tree.seed + 77, () => {
-    const pos = [], uv = [], normal = [], index = [], x = V(), y = V(), turn = new T.Quaternion(), e = new T.Euler();
-    const card = (c, size, tilt) => {
-      turn.setFromEuler(e.set(-PI / 2 + range(-tilt, tilt), range(-tilt, tilt), range(0, 6.28), "YXZ"));
-      x.set(size, 0, 0).applyQuaternion(turn);
-      y.set(0, size, 0).applyQuaternion(turn);
-      const n = pos.length / 3;
-      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-        pos.push(c.x + (x.x * u + y.x * v) / 2, c.y + (x.y * u + y.y * v) / 2, c.z + (x.z * u + y.z * v) / 2);
-        uv.push((u + 1) / 2, (v + 1) / 2);
-        const m = V(c.x + (x.x * u + y.x * v) * 0.4, 9 + (y.y * v + x.y * u) * 0.6, c.z + (x.z * u + y.z * v) * 0.4).normalize();
-        normal.push(m.x, m.y, m.z);
-      }
-      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-    };
-    for (let i = 0; i < count; i++) {
-      const t = tree.tips[floor((i / count) * tree.tips.length)] ?? V(0, 22, 0);
-      const c = t.clone().add(V(range(-1.8, 1.8), range(-0.5, 1.9), range(-1.8, 1.8)));
-      card(c, range(4.2, 6.6) * (level === 2 ? 1.75 : 1), i % 3 ? 0.55 : 1.25);
-    }
-    // A cap over the middle, so the trunk never opens a hole in the roof.
-    for (let i = 0; i < (level === 2 ? 4 : 13); i++) {
-      const a = i * 2.4, r = Math.sqrt(i) * 1.7;
-      card(V(cos(a) * r, 28.4 - r * 0.32 + range(-0.8, 0.8), sin(a) * r), (level === 2 ? 11 : 6.4), 0.4);
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    g.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
-    g.setIndex(index);
-    return g;
-  });
-}
-// Lichen and torn silk trailing from the boughs.
-function beard(tree) {
-  return seeded(tree.seed + 31, () => {
-    const pos = [], uv = [], index = [];
-    for (let i = 0; i < 26 && tree.hooks.length; i++) {
-      const c = pick(tree.hooks), a = range(0, 3.14), w = range(0.5, 1.3), l = range(1.2, 4.2);
-      const n = pos.length / 3, dx = cos(a) * w, dz = sin(a) * w, u = rand() < 0.5 ? 0 : 0.5;
-      pos.push(c.x - dx, c.y + 0.1, c.z - dz, c.x + dx, c.y + 0.1, c.z + dz, c.x + dx * 0.9, c.y - l, c.z + dz * 0.9, c.x - dx * 0.9, c.y - l, c.z - dz * 0.9);
-      uv.push(u, 1, u + 0.5, 1, u + 0.5, 0, u, 0);
-      index.push(n, n + 2, n + 1, n, n + 3, n + 2);
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    g.setIndex(index);
-    g.computeVertexNormals();
-    return g;
-  });
-}
 
 // ---- Painted textures ---------------------------------------------------
-const leafCard = () => seeded(4711, () => paint(1024, 1024, (g) => {
-  g.lineCap = "round";
-  const spray = (x, y, a, len, w, depth) => {
-    g.strokeStyle = "#1c1711";
-    for (let k = 0; k < 7; k++) {
-      const X = x + cos(a) * (len / 7), Y = y + sin(a) * (len / 7);
-      g.lineWidth = max(1.2, w * (1 - k / 8));
-      g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke();
-      x = X; y = Y;
-      a += range(-0.25, 0.25);
-      if (depth) spray(x, y, a + pick([-1, 1]) * range(0.5, 1.1), len * range(0.35, 0.6), w * 0.55, depth - 1);
-      if (depth < 2) for (let j = 0; j < 5; j++) {
-        const b = a + range(-1.9, 1.9), l = range(15, 34), v = range(0.6, 1.15), dry = rand() < 0.14;
-        const X2 = x + cos(b) * 9, Y2 = y + sin(b) * 9;
-        g.fillStyle = `rgb(${(dry ? 104 : 47) * v},${(dry ? 78 : 66) * v},${(dry ? 40 : 34) * v})`;
-        g.beginPath();
-        g.moveTo(X2, Y2);
-        g.quadraticCurveTo(X2 + cos(b + 0.55) * l * 0.62, Y2 + sin(b + 0.55) * l * 0.62, X2 + cos(b) * l, Y2 + sin(b) * l);
-        g.quadraticCurveTo(X2 + cos(b - 0.55) * l * 0.62, Y2 + sin(b - 0.55) * l * 0.62, X2, Y2);
-        g.fill();
-      }
-    }
-  };
-  for (let i = 0; i < 9; i++) spray(512, 512, (i / 9) * 6.28 + range(-0.2, 0.2), range(330, 430), 11, 2);
-}));
-const beardCard = () => seeded(88, () => paint(512, 512, (g) => {
-  for (const u of [0, 256])
-    for (let i = 0; i < 95; i++) {
-      let x = u + 128 + range(-1, 1) * range(20, 112), y = 0;
-      const l = range(120, 500) * (1 - abs(x - u - 128) / 210), c = u ? [176, 180, 172] : [92, 96, 74], v = range(0.5, 1.1);
-      g.strokeStyle = `rgba(${c.map((q) => floor(q * v)).join()},${range(0.5, 1)})`;
-      g.lineWidth = range(1, 3.6);
-      g.beginPath(); g.moveTo(x, y);
-      while (y < l) { x += range(-5, 5); y += 16; g.lineTo(x, y); }
-      g.stroke();
-    }
-}));
 // One old orb web, torn in places.
 const orbCard = () => seeded(606, () => paint(1024, 1024, (g) => {
   const spokes = 27, bend = Array.from({ length: spokes }, () => range(-0.07, 0.07)), long = bend.map(() => range(410, 508));
@@ -286,36 +59,6 @@ const sheetCard = () => seeded(909, () => {
 });
 
 // ---- Materials ----------------------------------------------------------
-// Everything below the roof takes the hollow's own shade.
-function shaded(material, key, { vertex = "", fragment = "", head = "", dark = 0.42 } = {}) {
-  material.onBeforeCompile = (s) => {
-    s.uniforms.time = clock;
-    s.uniforms.daylight = day;
-    s.vertexShader = "uniform float time;varying vec3 hp;\n" + head + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-      ${vertex}
-      #ifdef USE_INSTANCING
-      hp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
-      #else
-      hp=(modelMatrix*vec4(transformed,1.)).xyz;
-      #endif`);
-    s.fragmentShader = "uniform float daylight;varying vec3 hp;\n" + shroud + s.fragmentShader
-      .replace("#include <map_fragment>", `#include <map_fragment>
-      ${fragment}
-      diffuseColor.rgb*=mix(1.,${dark.toFixed(2)},den(hp));`);
-  };
-  material.customProgramCacheKey = () => "hollow " + key;
-  return material;
-}
-// Follow the slope under the roots, leaving the trunk upright.
-const settle = `float reach=length(position.xz);
-      transformed.y+=dot(slope,position.xz)*smoothstep(1.1,2.6,reach)*(1.-smoothstep(.6,3.4,position.y));`;
-const creak = `float high=smoothstep(4.,28.,position.y);
-      #ifdef USE_INSTANCING
-      float beat=time*.34+instanceMatrix[3].x*.4+instanceMatrix[3].z*.27;
-      transformed.xz+=high*high*.34*vec2(sin(beat),cos(beat*.83));
-      #endif
-`;
-
 // ---- The wood -----------------------------------------------------------
 function plant() {
   return seeded(3131, () => {
@@ -326,6 +69,7 @@ function plant() {
       const r = 1.75 * s * wide;
       const t = { x, z, y: height(x, z) - 0.25 - steep * 0.5, s, wide, slope, r, turn: range(0, 6.28), dead, shape: 0, shade: range(0.72, 1.12) };
       t.shape = dead ? pick([5, 6]) : floor(rand() * 5);
+      t.tint = [t.shade * range(0.92, 1.1), t.shade, t.shade * range(0.88, 1.04)];
       trees.push(t);
       register({ x, z, r, y: t.y, h: TALL * s, type: "ancient" });
     };
@@ -350,99 +94,6 @@ function plant() {
     return trees;
   });
 }
-async function grow(trees, group, maps, pause) {
-  const shapes = [];
-  for (let i = 0; i < 7; i++) {
-    const tree = skeleton(501 + i * 37, i > 4);
-    shapes.push({
-      tree,
-      bark: [0, 1, 2].map((l) => skin(tree, l)),
-      leaves: i > 4 ? null : [crown(tree, 0, 92), null, crown(tree, 2, 20)],
-      beard: beard(tree),
-    });
-    await pause();
-  }
-  const bark = shaded(new T.MeshStandardMaterial({ map: maps.bark, normalMap: maps.normal, roughness: 0.94, color: new T.Color(1.85, 1.75, 1.66) }), "bark", {
-    head: "attribute vec2 slope;\n", vertex: creak + "\n" + settle, dark: 1,
-    // Damp moss low down and on upward faces.
-    fragment: `float damp=smoothstep(.05,.8,normalize(vNormal).y)*.55+.3*(1.-smoothstep(0.,5.,hp.y-20.));
-      damp*=smoothstep(-.35,.5,sin(hp.x*1.1+sin(hp.z*1.7))*sin(hp.z*1.3+hp.y*.9));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.105,.035),damp*.75);`,
-  });
-  const foliage = { map: maps.leaf, alphaTest: 0.34, side: T.DoubleSide };
-  const leaves = shaded(new T.MeshLambertMaterial(foliage), "leaf", { vertex: creak, dark: 0.3 });
-  const bearded = shaded(new T.MeshLambertMaterial({ map: maps.beard, alphaTest: 0.3, side: T.DoubleSide }), "beard", {
-    vertex: `${creak}
-      #ifdef USE_INSTANCING
-      transformed.xz+=(1.-uv.y)*.16*vec2(sin(beat*2.3+position.x),cos(beat*1.9+position.z));
-      #endif`, dark: 0.5 });
-  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: maps.leaf, alphaTest: 0.34, side: T.DoubleSide });
-  const sets = shapes.map((shape, i) => {
-    const mine = trees.filter((t) => t.shape === i);
-    const make = (geometry, material, shadow) => {
-      const g = geometry.clone();
-      const slope = new T.InstancedBufferAttribute(new Float32Array(mine.length * 2), 2).setUsage(T.DynamicDrawUsage);
-      g.setAttribute("slope", slope);
-      const mesh = new T.InstancedMesh(g, material, max(1, mine.length));
-      mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max(1, mine.length) * 3), 3);
-      mesh.frustumCulled = false;
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
-      if (material === leaves) mesh.customDepthMaterial = depth;
-      mesh.count = 0;
-      group.add(mesh);
-      return mesh;
-    };
-    return {
-      mine,
-      bark: shape.bark.map((g, l) => make(g, bark, l === 1)),
-      leaves: shape.leaves && [make(shape.leaves[0], leaves, true), null, make(shape.leaves[2], leaves, false)],
-      beard: make(shape.beard, bearded, false),
-    };
-  });
-  const pose = new T.Object3D(), tone = new T.Color();
-  for (const t of trees) {
-    pose.position.set(t.x, t.y, t.z);
-    pose.rotation.set(0, t.turn, 0);
-    pose.scale.set(t.s * t.wide, t.s, t.s * t.wide);
-    pose.updateMatrix();
-    t.matrix = pose.matrix.clone();
-    // Rotate the ground slope into the tree's own frame.
-    const c = cos(t.turn), s = sin(t.turn);
-    t.local = [(t.slope[0] * c - t.slope[1] * s) * t.wide, (t.slope[0] * s + t.slope[1] * c) * t.wide];
-    t.hooks = shapes[t.shape].tree.hooks;
-  }
-  const frustum = new T.Frustum(), ball = new T.Sphere(), view = new T.Matrix4();
-  return () => {
-    frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const c = camera.position;
-    for (const set of sets) {
-      const all = [...set.bark, ...(set.leaves ?? []), set.beard].filter(Boolean);
-      for (const m of all) m.count = 0;
-      const put = (m, t, v) => {
-        m.setMatrixAt(m.count, t.matrix);
-        m.geometry.attributes.slope.setXY(m.count, ...t.local);
-        m.setColorAt(m.count++, tone.setScalar(v));
-      };
-      for (const t of set.mine) {
-        const d = hypot(t.x - c.x, t.z - c.z);
-        ball.center.set(t.x, t.y + 15 * t.s, t.z);
-        ball.radius = 21 * t.s;
-        // The roof overhead keeps casting shadow when you look away from it.
-        if (d > 40 && !frustum.intersectsSphere(ball)) continue;
-        const level = d < 24 ? 0 : d < 95 ? 1 : 2;
-        put(set.bark[level], t, t.shade);
-        if (set.leaves) put(set.leaves[level === 2 ? 2 : 0], t, t.shade);
-        if (d < 62) put(set.beard, t, 1);
-      }
-      for (const m of all) {
-        m.visible = m.count > 0;
-        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.slope.needsUpdate = true;
-      }
-    }
-  };
-}
-
 // ---- Silk ---------------------------------------------------------------
 // A sagging patch between four corners.
 function patch(out, a, b, c, d, sag, [u0, v0, u1, v1] = [0, 0, 1, 1], n = 9) {
@@ -541,53 +192,138 @@ function spin(trees, group, maps) {
 }
 
 // ---- What the spiders left ---------------------------------------------
-// Prey hangs in silk. Some bundles still have a recognisable outline.
-function larder(trees, group, maps) {
-  const wrap = (profile, wide) => {
-    const out = blank(), rows = 18, around = 14;
-    for (let j = 0; j <= rows; j++)
-      for (let i = 0; i <= around; i++) {
-        const t = j / rows, a = (i / around) * 2 * PI;
-        const r = profile(t) * (1 + 0.1 * noise(cos(a) * 1.5 + wide * 9, t * 6 + sin(a)) + 0.035 * sin(t * 42 + a * 2));
-        out.pos.push(cos(a) * r * wide, -t, sin(a) * r);
-        out.uv.push((i / around) * 1.2, t * 1.1);
-        if (i && j) {
-          const k = j * (around + 1) + i;
-          out.index.push(k - around - 2, k - 1, k, k - around - 2, k, k - around - 1);
+// Prey hangs in silk. The binding is stretched tight, so what is inside still shows.
+// Bodies hang head down from the origin along -y and are one unit long.
+const prey = {
+  fox: (p) => {
+    let d = oval(p, [0, -0.44, 0], [0.13, 0.25, 0.15]);
+    d = blend(d, oval(p, [0.015, -0.24, 0.02], [0.115, 0.15, 0.12]), 0.09);
+    d = blend(d, limb(p, [0.05, -0.28, 0.07], [0.085, -0.46, 0.125], 0.035, 0.024), 0.05);
+    d = blend(d, limb(p, [-0.05, -0.28, 0.07], [-0.03, -0.5, 0.14], 0.035, 0.024), 0.05);
+    d = blend(d, oval(p, [0.01, -0.76, 0.045], [0.07, 0.085, 0.078]), 0.08);
+    d = blend(d, limb(p, [0.01, -0.8, 0.08], [0.015, -0.9, 0.14], 0.04, 0.018), 0.05);
+    d = blend(d, limb(p, [0.045, -0.76, 0], [0.085, -0.72, -0.075], 0.026, 0.006), 0.025);
+    d = blend(d, limb(p, [-0.03, -0.76, 0], [-0.075, -0.72, -0.075], 0.026, 0.006), 0.025);
+    return blend(d, limb(p, [0, -0.13, 0], [0, 0.03, 0], 0.045, 0.012), 0.07);
+  },
+  // Bound at the ankles, arms strapped down, head fallen back.
+  person: (p) => {
+    const s = p[0] < 0 ? -1 : 1, q = [Math.abs(p[0]), p[1], p[2]];
+    let d = limb(q, [0.036, -0.065, 0.012], [0.04, -0.285, 0.012], 0.031, 0.037);
+    d = blend(d, limb(q, [0.036, -0.06, 0.012], [0.03, -0.022, 0.075], 0.024, 0.017), 0.02);
+    d = blend(d, limb(q, [0.04, -0.285, 0.018], [0.048, -0.5, 0], 0.04, 0.056), 0.028);
+    d = blend(d, oval(p, [0, -0.52, -0.004], [0.098, 0.075, 0.068]), 0.04);
+    d = blend(d, oval(p, [0, -0.7, 0.004], [0.104, 0.13, 0.07]), 0.055);
+    d = blend(d, oval(q, [0.088, -0.795, -0.004], [0.044, 0.042, 0.045]), 0.032);
+    d = blend(d, limb(q, [0.122, -0.79, -0.002], [0.128, -0.64, 0.016], 0.029, 0.024), 0.02);
+    d = blend(d, limb(q, [0.128, -0.64, 0.016], [0.085 + 0.012 * s, -0.505, 0.056], 0.024, 0.019), 0.022);
+    d = blend(d, limb(p, [0, -0.8, 0], [0.008, -0.875, -0.01], 0.034, 0.031), 0.028);
+    d = blend(d, oval(p, [0.013, -0.932, -0.012], [0.046, 0.064, 0.056]), 0.018);
+    d = blend(d, limb(p, [0.014, -0.93, 0.03], [0.014, -0.915, 0.052], 0.012, 0.008), 0.012);
+    return blend(d, limb(p, [0, -0.05, 0.01], [0, 0.03, 0], 0.04, 0.01), 0.05);
+  },
+  // A young stag, legs drawn up and tied above it.
+  stag: (p) => {
+    const q = [Math.abs(p[0]), p[1], p[2]];
+    let d = oval(p, [0, -0.42, 0], [0.125, 0.225, 0.15]);
+    d = blend(d, oval(p, [0, -0.27, -0.02], [0.115, 0.12, 0.135]), 0.07);
+    d = blend(d, limb(q, [0.075, -0.27, 0.03], [0.06, -0.15, 0.12], 0.058, 0.034), 0.05);
+    d = blend(d, limb(q, [0.06, -0.15, 0.12], [0.02, 0.0, 0.03], 0.027, 0.018), 0.02);
+    d = blend(d, limb(q, [0.075, -0.52, 0.1], [0.06, -0.31, 0.185], 0.045, 0.027), 0.04);
+    d = blend(d, limb(q, [0.06, -0.31, 0.185], [0.02, -0.02, 0.05], 0.022, 0.015), 0.02);
+    d = blend(d, limb(p, [0, -0.6, 0.01], [0.015, -0.78, 0.055], 0.08, 0.05), 0.06);
+    d = blend(d, oval(p, [0.018, -0.83, 0.075], [0.048, 0.062, 0.055]), 0.035);
+    d = blend(d, limb(p, [0.018, -0.85, 0.1], [0.022, -0.92, 0.165], 0.036, 0.022), 0.03);
+    return blend(d, limb([Math.abs(p[0] - 0.018), p[1], p[2]], [0.04, -0.82, 0.05], [0.115, -0.83, 0.01], 0.018, 0.007), 0.016);
+  },
+};
+function larder(trees, group) {
+  const bind = (f, seed, step) => {
+    // Lashings bite in at intervals and the silk bulges a little between them.
+    const wound = (p) => {
+      const a = Math.atan2(p[2], p[0]), turn = p[1] * 26 + 0.55 * sin(a + seed) + noise(p[1] * 5, seed) * 1.3;
+      return f(p) - 0.004 - 0.0016 * sin(turn * 1.7) * (0.5 + 0.5 * noise(p[1] * 9 + 4, a)) - 0.004 * noise(p[0] * 16 + seed, p[1] * 13 + p[2] * 11);
+    };
+    const body = solid(wound, [-0.21, -1.04, -0.2], [0.21, 0.06, 0.24], step);
+    const out = blank();
+    seeded(seed * 91, () => {
+      // Loose ends stand off the surface, and the main line runs up into the dark.
+      for (let i = 0; i < 9; i++) {
+        const y0 = range(-0.85, -0.05), a0 = range(0, 6.28), line = [];
+        for (let k = 0; k <= 16; k++) {
+          const a = a0 + k * 0.42, y = y0 + 0.16 * (k / 16) * (i % 2 ? 1 : -1) + 0.012 * sin(k);
+          let r = 0.3;
+          for (let n = 0; n < 9; n++) r -= max(0, wound([cos(a) * r, y, sin(a) * r])) * 0.9;
+          line.push([V(cos(a) * (r + 0.004), y, sin(a) * (r + 0.004)), 0.0028]);
         }
+        tube(line, 3, out);
       }
-    // The thread it hangs by, up into the dark.
-    tube([[V(0, 9, 0), 0.006], [V(0, 4, 0), 0.007], [V(0, -0.02, 0), 0.012]], 3, out);
-    return finish(out);
+      for (let i = 0; i < 5; i++) {
+        const a = range(0, 6.28), y = range(-0.9, -0.2), l = range(0.1, 0.32);
+        let r = 0.3;
+        for (let n = 0; n < 9; n++) r -= max(0, wound([cos(a) * r, y, sin(a) * r])) * 0.9;
+        tube([[V(cos(a) * r, y, sin(a) * r), 0.003], [V(cos(a) * (r + 0.025), y - l * 0.6, sin(a) * (r + 0.025)), 0.0022], [V(cos(a) * r, y - l, sin(a) * r), 0.0008]], 3, out);
+      }
+      for (const [x, z] of [[0, 0], [0.05, 0.03], [-0.045, 0.04]])
+        tube([[V(x, -0.05, z), 0.007], [V(x * 0.3, 0.16, z * 0.3), 0.005], [V(0, 0.5, 0), 0.0045], [V(0, 9, 0), 0.004]], 3, out);
+    });
+    const threads = finish(out);
+    threads.deleteAttribute("uv");
+    return mergeGeometries([body, threads]);
   };
-  const bump = (t, c, w) => exp(-(((t - c) / w) ** 2));
-  const shapes = [
-    wrap((t) => 0.27 * sin(PI * t) ** 0.6 * (1 - 0.3 * t) + 0.004, 1),
-    // Feet up, shoulders and head below.
-    wrap((t) => (0.075 + 0.05 * smooth(t, 0.05, 0.4) + 0.085 * bump(t, 0.68, 0.15) + 0.035 * bump(t, 0.93, 0.05)) * smooth(t, 0, 0.05) * smooth(1 - t, 0, 0.045) - 0.05 * bump(t, 0.855, 0.03) + 0.004, 1.45),
-    wrap((t) => 0.36 * sin(PI * t ** 0.7) ** 0.8 + 0.004, 1.25),
-  ];
-  const material = shaded(new T.MeshLambertMaterial({ color: new T.Color(1.5, 1.52, 1.42), map: maps.wrap }), "larder", {
+  // Finely made beside the path, plainer where they are only seen from afar.
+  const shapes = [0.0135, 0.03].flatMap((step) => [bind(prey.fox, 1, step), bind(prey.person, 2, step), bind(prey.stag, 3, step)]);
+  // Antlers push out through the silk.
+  const rack = blank();
+  for (const s of [-1, 1]) {
+    tube([[V(0.018 + s * 0.028, -0.86, 0.05), 0.0095], [V(0.018 + s * 0.09, -0.94, 0), 0.0085], [V(0.018 + s * 0.13, -1.05, 0.02), 0.006], [V(0.018 + s * 0.115, -1.14, 0.07), 0.0015]], 6, rack);
+    for (const [x, y, z, u, v, w] of [[0.06, -0.9, 0.025, 0.075, -0.95, 0.1], [0.11, -0.99, 0.006, 0.17, -1.07, -0.03]])
+      tube([[V(0.018 + s * x, y, z), 0.0065], [V(0.018 + s * u, v, w), 0.001]], 5, rack);
+  }
+  const antlers = finish(rack);
+  antlers.deleteAttribute("uv");
+  const material = shaded(new T.MeshLambertMaterial({ side: T.DoubleSide }), "larder", {
+    head: "varying vec3 body;\n", fragmentHead: "varying vec3 body;\n",
+    vertex: `body=position;
+      float swing=time*.6+instanceMatrix[3].x*1.7;
+      float drop=1.-position.y;
+      transformed.x+=.05*sin(swing)*drop;transformed.z+=.04*cos(swing*.8)*drop;`, dark: 0.62,
+    // Crossed layers of thread, grey with dust, with stained cloth and fur showing between.
+    fragment: `float ang=atan(body.z,body.x);
+      float strands=0.;
+      // Five windings, each at its own pitch, thickness and wander.
+      for(int i=0;i<5;i++){
+        float k=float(i),pitch=mix(-9.,11.,fract(k*.618+.13)),rate=mix(34.,71.,fract(k*.37));
+        float q=body.y*rate+floor(pitch)*ang+1.9*sin(body.y*(7.+k*3.)+k*2.+sin(ang+k))+k*1.7;
+        float w=fwidth(q),l=1.-smoothstep(.16,.16+max(w,.12),abs(sin(q*.5)));
+        strands+=l*(1.-smoothstep(1.2,3.,w))*(.35+.65*fract(k*.77));
+      }
+      float felt=.5+.25*sin(body.y*23.+3.*sin(ang*2.+body.y*11.))+.25*sin(ang*3.+body.y*14.+2.*sin(body.y*31.));
+      vec3 shroudTone=mix(vec3(.2,.185,.16),vec3(.41,.405,.375),felt);
+      diffuseColor.rgb=mix(shroudTone,vec3(.66,.66,.62),clamp(strands,0.,1.)*.62);
+      // Dust settles on whatever faces up. Hollows between the limbs stay dark.
+      diffuseColor.rgb*=.78+.3*normalize(vNormal).y;` });
+  const horn = shaded(new T.MeshLambertMaterial({ color: 0x6f6350 }), "horn", { dark: 0.62,
     vertex: `float swing=time*.6+instanceMatrix[3].x*1.7;
       float drop=1.-position.y;
-      transformed.x+=.05*sin(swing)*drop;transformed.z+=.04*cos(swing*.8)*drop;`, dark: 0.62 });
+      transformed.x+=.05*sin(swing)*drop;transformed.z+=.04*cos(swing*.8)*drop;` });
   const list = seeded(1313, () => {
     const items = [];
     const hang = (x, z, y, size, kind) => items.push([x, y, z, size, kind, range(0, 6.28)]);
     // Along the descent, a little off the path, thicker as you near the lair.
-    for (const [x, side, y, size, kind] of [[813, 2.9, 5.1, 0.8, 0], [830, -3.1, 4.6, 1.1, 2], [838, 3.3, 4.5, 1.9, 1], [848, -2.9, 4.1, 0.9, 0], [852, 3, 4.8, 1.3, 2], [860, -3.2, 4.2, 1.85, 1], [863, 3.4, 4.6, 0.8, 0]])
+    for (const [x, side, y, size, kind] of [[813, 2.9, 5.1, 0.8, 0], [830, -3.1, 4.6, 1.6, 2], [838, 3.3, 4.5, 1.78, 1], [848, -2.9, 4.1, 0.9, 0], [852, 3, 4.8, 1.5, 2], [860, -3.2, 4.1, 1.7, 1], [863, 3.4, 4.6, 0.8, 0]])
       hang(x, 100 + side, height(x, 100 + side) + y, size, kind);
     for (let i = 0; i < 400 && items.length < 52; i++) {
       const a = range(0, 6.28), d = range(9.5, 44), x = den.x + cos(a) * d, z = den.z + sin(a) * d;
       if (fromDescent(x, z) < 3 || d < 16 && sin(a) > 0.4 || nearTree(x, z, (t, q) => q < (t.r + 0.7) ** 2)) continue;
-      const size = pick([0.6, 0.8, 1, 1.3, 1.9]);
-      hang(x, z, height(x, z) + size + range(1.2, 5), size, size > 1.6 ? 1 : pick([0, 2]));
+      const size = pick([0.75, 0.85, 1.45, 1.6, 1.8]);
+      hang(x, z, height(x, z) + size + range(1.2, 5), size, size > 1.7 ? 1 : size > 1 ? 2 : 0);
     }
     return items;
   });
   const pose = new T.Object3D();
-  shapes.forEach((g, kind) => {
-    const mine = list.filter((i) => i[4] === kind), mesh = new T.InstancedMesh(g, material, mine.length);
+  shapes.forEach((g, n) => {
+    const kind = n % 3, mine = list.filter((i, k) => i[4] === kind && k < 7 === n < 3), mesh = new T.InstancedMesh(g, material, mine.length);
     mine.forEach(([x, y, z, size, , turn], i) => {
       pose.position.set(x, y, z);
       pose.rotation.set(0, turn, 0);
@@ -596,7 +332,14 @@ function larder(trees, group, maps) {
       mesh.setMatrixAt(i, pose.matrix);
     });
     mesh.computeBoundingSphere();
+    mesh.castShadow = true;
     group.add(mesh);
+    if (kind === 2) {
+      const heads = new T.InstancedMesh(antlers, horn, mine.length);
+      heads.instanceMatrix.copy(mesh.instanceMatrix);
+      heads.computeBoundingSphere();
+      group.add(heads);
+    }
   });
 }
 // Ribs, skulls and long bones, grey with age, and two things people dropped.
@@ -668,95 +411,6 @@ function remains(group) {
   group.add(lantern);
   return lantern;
 }
-// Dead growth on the floor: bracken, leaf mould, pale fungus and thorns.
-function undergrowth(group) {
-  const make = {
-    fern: () => sketch((tri) => {
-      for (let i = 0; i < 9; i++) {
-        const a = i * 2.4, c = pick([0x3f3a24, 0x4c3b25, 0x353720]);
-        const l = range(0.35, 0.75), h = range(0.2, 0.5), x = cos(a), z = sin(a);
-        for (let k = 1; k < 9; k++) {
-          const t = k / 9, y = h * sin(t * 2.5), r = l * t, w = 0.16 * sin(t * 3) + 0.02;
-          for (const s of [-1, 1]) tri([[x * r, y, z * r], [x * (r + 0.05), y - 0.005, z * (r + 0.05)], [x * (r + 0.05) - z * w * s, y - 0.06 - rand() * 0.04, z * (r + 0.05) + x * w * s]], c, [0.7, 0.9, 1.1], [t, t, t]);
-        }
-      }
-    }),
-    litter: () => sketch((tri) => {
-      for (let i = 0; i < 30; i++) {
-        const a = range(0, 6.28), r = Math.sqrt(rand()) * 0.75, x = cos(a) * r, z = sin(a) * r, b = range(0, 6.28), s = range(0.04, 0.09), y = range(0.012, 0.04);
-        const p = (q, k) => [x + cos(b + q) * s * k, y + range(0, 0.025), z + sin(b + q) * s * k];
-        const c = pick([0x3c2c1d, 0x4b3823, 0x2d251b, 0x54452c]);
-        tri([p(0, 1.2), p(1.7, 0.5), p(3.14, 1)], c);
-        tri([p(0, 1.2), p(3.14, 1), p(-1.7, 0.5)], c, [0.85, 0.85, 0.85]);
-      }
-    }),
-    fungus: () => sketch((tri) => {
-      for (let i = 0; i < 8; i++) {
-        const a = i * 2.4, r = range(0.03, 0.2), x = cos(a) * r, z = sin(a) * r, h = range(0.05, 0.16), w = h * range(0.3, 0.5);
-        for (let k = 0; k < 6; k++) {
-          const p = k * 1.047, q = p + 1.047, u = (b, s, y) => [x + cos(b) * s, y, z + sin(b) * s];
-          tri([u(p, 0.008, 0), u(q, 0.008, h), u(q, 0.008, 0)], 0x9a9484, [0.5, 1, 0.5]);
-          tri([[x, h * 1.22, z], u(q, w, h * 0.92), u(p, w, h * 0.92)], 0x9d9786, [1.1, 0.75, 0.75]);
-        }
-      }
-    }),
-    // Bramble canes arch over and root again.
-    thorn: () => sketch((tri) => {
-      for (let i = 0; i < 7; i++) {
-        const a = range(0, 6.28), l = range(1.2, 2.8), h = range(0.7, 1.7), c = pick([0x2c211c, 0x37271f, 0x2b2a1d]), x0 = range(-0.5, 0.5), z0 = range(-0.5, 0.5);
-        let last;
-        for (let k = 0; k <= 9; k++) {
-          const t = k / 9, x = x0 + cos(a + 0.4 * t) * l * t, z = z0 + sin(a + 0.4 * t) * l * t, y = h * sin(t * PI) - 0.04, w = 0.022 * (1 - t * 0.6);
-          const ring = [[x - sin(a) * w, y, z + cos(a) * w], [x + sin(a) * w, y, z - cos(a) * w], [x, y + w * 1.7, z]];
-          if (last) {
-            for (let j = 0; j < 3; j++) { const m = (j + 1) % 3; tri([last[j], ring[j], ring[m]], c); tri([last[j], ring[m], last[m]], c); }
-            const s = k % 2 ? 1 : -1;
-            tri([[x, y, z], [x + cos(a) * 0.03, y + 0.01, z + sin(a) * 0.03], [x - sin(a) * 0.07 * s, y + 0.05, z + cos(a) * 0.07 * s]], 0x4a3528);
-          }
-          last = ring;
-        }
-      }
-    }),
-  };
-  const material = shaded(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), "floor", { dark: 0.62 });
-  const cells = new Map(), pose = new T.Object3D(), CELL = 18;
-  const put = (name, x, z, s, tall = 1) => {
-    const i = floor(x / CELL), j = floor(z / CELL), key = i + ":" + j;
-    if (!cells.has(key)) cells.set(key, { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, kinds: {} });
-    const e = 0.4;
-    pose.position.set(x, height(x, z) - 0.01, z);
-    pose.rotation.set(-Math.atan((height(x, z + e) - height(x, z - e)) / (2 * e)), 0, Math.atan((height(x + e, z) - height(x - e, z)) / (2 * e)));
-    pose.rotateY(range(0, 6.28));
-    pose.scale.set(s, s * tall, s);
-    pose.updateMatrix();
-    (cells.get(key).kinds[name] ??= []).push(pose.matrix.clone());
-  };
-  seeded(6161, () => {
-    for (let i = 0; i < 15000; i++) {
-      const a = range(0, 6.28), d = 83 * Math.sqrt(rand()), x = den.x + cos(a) * d, z = den.z + sin(a) * d, q = rand();
-      const way = fromDescent(x, z), clump = noise(x * 0.13, z * 0.13) * 0.5 + 0.5;
-      if (nearTree(x, z, (t, w) => w < (t.r * 0.95) ** 2)) continue;
-      if (q < 0.46) put("litter", x, z, range(0.9, 1.7));
-      else if (way < 1.7) continue;
-      else if (q < 0.66) { if (clump > 0.42 && d > 11) put("fern", x, z, range(0.9, 1.9)); }
-      else if (q < 0.72) { if (nearTree(x, z, (t, w) => w < (t.r + 1.4) ** 2)) put("fungus", x, z, range(0.8, 2)); }
-      else if (q < 0.93) { if (way > 3.3 && d > 24 && (clump > 0.62 || d > 66 && clump > 0.25)) put("thorn", x, z, range(0.8, d > 66 ? 1.9 : 1.35)); }
-    }
-  });
-  const shapes = Object.fromEntries(Object.entries(make).map(([k, f]) => [k, seeded(k.length * 77, f)])), list = [];
-  const reach = { fern: 44, litter: 27, fungus: 24, thorn: 78 };
-  for (const cell of cells.values())
-    for (const [name, items] of Object.entries(cell.kinds)) {
-      const mesh = new T.InstancedMesh(shapes[name], material, items.length);
-      items.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.computeBoundingSphere();
-      mesh.receiveShadow = true;
-      group.add(mesh);
-      list.push([mesh, cell.x, cell.z, reach[name] + CELL * 0.6]);
-    }
-  return () => { for (const [m, x, z, r] of list) m.visible = hypot(x - camera.position.x, z - camera.position.z) < r; };
-}
-
 // ---- Things that watch --------------------------------------------------
 function watchers(trees, group) {
   // Eight eyes catch the light between the trunks. Look straight at them and they go.
@@ -774,25 +428,7 @@ function watchers(trees, group) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(spots.flatMap((s) => s.slice(0, 3)), 3));
   g.setAttribute("phase", new T.Float32BufferAttribute(spots.map((s) => s[3]), 1));
-  const uniforms = { clock, power: { value: 0 }, scale: { value: 1 } };
-  const eyes = new T.Points(g, new T.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: `attribute float phase;uniform float clock,scale;varying float on;varying float tilt;
-      void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
-      float d=-v.z,slow=sin(clock*(.11+phase*.13)+phase*61.);
-      float blink=1.-smoothstep(.985,.995,sin(clock*(1.1+phase)+phase*40.));
-      float stare=smoothstep(.1,.3,length(gl_Position.xy/gl_Position.w));
-      on=smoothstep(.1,.35,slow)*blink*stare*smoothstep(8.,14.,d)*exp(-d*d*.0006);
-      tilt=(phase-.5)*.7;gl_PointSize=scale*(400.+260.*fract(phase*7.))/d;}`,
-    fragmentShader: `uniform float power;varying float on;varying float tilt;
-      float eye(vec2 p,vec2 c,float r){float d=length(p-c);return 1.-smoothstep(r*.45,r,d)+.22*(1.-smoothstep(0.,r*3.2,d));}
-      void main(){vec2 p=(gl_PointCoord-.5)*2.;p=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p;p.x=abs(p.x);
-      float e=eye(p,vec2(.16,.1),.13)+eye(p,vec2(.42,.02),.085)+eye(p,vec2(.3,-.26),.07)+eye(p,vec2(.6,-.16),.055);
-      gl_FragColor=vec4(vec3(.95,.62,.2),e*on*power);
-      #include <colorspace_fragment>
-      }`,
-  }));
-  eyes.frustumCulled = false;
+  const eyes = stare(g), { uniforms } = eyes.material;
   group.add(eyes);
 
   // Spiderlings pour along the path, always away from the lair.
@@ -908,29 +544,19 @@ export function hollow() {
   root.add(inner);
   // The trunks block the way from the start. The rest grows as you near.
   const trees = plant();
-  let state, arrange, floorCells, silk, watch, breath, lantern;
+  let state, silk, watch, breath, lantern;
   async function load() {
-    const loader = new T.TextureLoader(new T.LoadingManager()), url = import.meta.env.BASE_URL + "art/";
-    const [bark, normal] = await Promise.all(["bark_willow.jpg", "bark_willow_normal.jpg"].map((f) => loader.loadAsync(url + f)));
-    for (const m of [bark, normal]) { m.wrapS = m.wrapT = T.RepeatWrapping; m.anisotropy = 4; }
-    bark.colorSpace = T.SRGBColorSpace;
     const pause = () => new Promise((done) => setTimeout(done));
-    const maps = { bark, normal, leaf: leafCard(), beard: beardCard(), orb: orbCard(), sheet: sheetCard() };
-    maps.wrap = paint(512, 512, (g) => { g.fillStyle = "#6f6d64"; g.fillRect(0, 0, 512, 512); g.drawImage(maps.sheet.image, 0, 0, 512, 512); g.drawImage(maps.sheet.image, 0, 0, 1024, 1024, 0, 0, 512, 512); });
-    maps.wrap.wrapS = maps.wrap.wrapT = T.RepeatWrapping;
+    const maps = { orb: orbCard(), sheet: sheetCard() };
     await pause();
-    const place = await grow(trees, root, maps, pause);
     silk = spin(trees, inner, maps);
-    larder(trees, inner, maps);
-    lantern = remains(inner);
     await pause();
-    floorCells = undergrowth(inner);
+    larder(trees, inner);
+    lantern = remains(inner);
     watch = watchers(trees, inner);
     breath = air(inner);
-    arrange = place;
     root.userData.ready = true;
   }
-  const last = { at: V(1e9, 0, 0), turn: new T.Quaternion() };
   return {
     root, trees,
     get lantern() { return lantern?.position; },
@@ -939,19 +565,13 @@ export function hollow() {
       if (!state && d < 480) state = load().catch((e) => console.warn("Hollow", e));
       root.visible = d < 760;
       inner.visible = d < 150;
-      if (!arrange || !root.visible) return;
+      if (!breath || !root.visible) return;
       const power = gloom(p.x, p.y, p.z);
       if (inner.visible) {
         silk();
         watch(dt, p, power);
         breath(p.hour, p.weather, power);
       }
-      if (last.at.distanceToSquared(camera.position) < 1 && last.turn.angleTo(camera.quaternion) < 0.05) return;
-      last.at.copy(camera.position);
-      last.turn.copy(camera.quaternion);
-      camera.updateMatrixWorld();
-      arrange();
-      if (inner.visible) floorCells();
     },
   };
 }

@@ -1,12 +1,14 @@
 import { bogLayer, dressBank, updateGrove } from "./ThestralGrove";
 import {approved} from "./approved";
 import {treeCards,specimen} from "./specimens";
+import { Color } from "three";
 import { plain, plane, rod, flush } from "../kit";
 import { height, rand, range, pick, noise, PI, seeded } from "../land";
 import { clearing } from "../refuges";
 import { zone, streamX, island, willow } from "./layout";
 import { channel } from "./TerrainManager";
 import { cleared, meadow } from "./SanctuaryLand";
+import { wood, glades, bog } from "./WoodLand";
 const grid = new Map(),
   cell = (x) => Math.floor(x / 25);
 export function register(tree) {
@@ -27,7 +29,7 @@ export function nearTree(x, z, test) {
     }
   return false;
 }
-function reserved(x, z) {
+export function reserved(x, z) {
   const rect = (a, b, w, d) => Math.abs(x - a) < w && Math.abs(z - b) < d;
   return (
     rect(-300, -180, 126, 88) ||
@@ -116,17 +118,24 @@ export function populate(fir, oak, blade, heather, boulder) {
               if (!design) rand();
               continue;
             }
-            // The hollow's ancient trees are planted in Hollow.js.
+            // The Forbidden Forest itself is planted in Wildwood.js. Birches stay in
+            // the glades, and the bog's own stand-ins stay near the herd.
             if (id === 5) continue;
+            if (id !== 4 && wood(x, z) > 0.25 && !(id === 2 && glades(x, z) > 0.5)) {
+              if (!design) rand();
+              continue;
+            }
             if(design){
               const scale = h/30;
               register({x,z,y,h:design.height*scale,r:design.radius*scale,type});
               specimen({...design,trunk:true},pine?fir:oak,x,y,z,scale,angle);
               continue;
             }
+            // Dead timber thins out raggedly where the bog meets the living forest.
+            if (id === 4 && bog(x, z) < 0.3 + 0.3 * noise(x * 0.31, z * 0.31)) continue;
             const layer = id === 4 ? bogLayer(x, z, h) : undefined;
             register({ x, z, y, h, r, type, layer });
-            const bark = id === 2 ? 0xc6c0aa : id >= 4 ? 0x403936 : 0x493928;
+            const bark = id === 2 ? 0x9d9988 : id >= 4 ? 0x403936 : 0x493928;
             rod(
               layer || plain,
               bark,
@@ -164,7 +173,10 @@ export function populate(fir, oak, blade, heather, boulder) {
               const c = pine
                 ? pick([0x537364, 0x627660, 0x485d51, 0x797f5f])
                 : pick([0xe29531, 0xc3682f, 0xb89938, 0xa2a248]);
-              treeCards(pine ? fir : oak, c, x, y, z, h, h * (pine ? .58 : .79), angle);
+              // The birches in the glades glow softly against the dark wood.
+              const leaf = id === 2 && wood(x, z) > 0.25
+                ? new Color(c).lerp(new Color(0x6d6a3c), 0.42).multiplyScalar(0.8) : c;
+              treeCards(pine ? fir : oak, leaf, x, y, z, h, h * (pine ? .58 : .79), angle);
             }
           }
       }
@@ -183,7 +195,7 @@ export function populate(fir, oak, blade, heather, boulder) {
         const h = range(0.3, 0.96);
         const material=rand()<.09?heather:blade;
         const design=approved(material===heather?"heather":"meadow",k);
-        if (cleared(x, z) && meadow(x, z) < 1.12) {
+        if ((cleared(x, z) && meadow(x, z) < 1.12) || (wood(x, z) > 0.4 && glades(x, z) < 0.4)) {
           if (!design) rand();
           rand();
           continue;

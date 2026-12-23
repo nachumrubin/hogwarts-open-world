@@ -5,44 +5,12 @@ import { scene, camera, clock, hit } from "./kit";
 import { sin, clamp, height, onStationPlatform } from "./land";
 import { waterLevelAt } from "./world/layout";
 import { floorAt } from "./player/PlayerController";
+import { broomHands } from "./player/BroomHands";
 import { broomSpray } from "./player/BroomSpray";
 import { loadSchool } from "./students";
 import { loadRider } from "./skyLife";
 import { mountRider, splitBroom } from "./quidditch";
 
-// Bake the steering glove in handle space once, so first person can
-// bank the whole assembly without drawing a second skinned character.
-function steeringGlove(rider, wood) {
-  const glove = rider.getObjectByName("Gauntlets");
-  const source = glove.geometry;
-  rider.updateMatrixWorld(true);
-  const toHandle = wood.matrixWorld
-    .clone()
-    .invert()
-    .multiply(glove.matrixWorld);
-  const g = new T.BufferGeometry();
-  const position = source.attributes.position.clone(),
-    point = new T.Vector3();
-  for (let i = 0; i < position.count; i++) {
-    glove.getVertexPosition(i, point).applyMatrix4(toHandle);
-    position.setXYZ(i, point.x, point.y, point.z);
-  }
-  g.setAttribute("position", position);
-  g.setAttribute("uv", source.attributes.uv);
-  const right = glove.skeleton.bones.map((b) => {
-    for (; b; b = b.parent) if (b.name === "RightArm") return true;
-    return false;
-  });
-  const keep = [];
-  for (let i = 0; i < source.index.count; i += 3) {
-    const id = source.index.getX(i);
-    if (right[source.attributes.skinIndex.getX(id)])
-      keep.push(id, source.index.getX(i + 1), source.index.getX(i + 2));
-  }
-  g.setIndex(keep);
-  g.computeVertexNormals();
-  return new T.Mesh(g, glove.material);
-}
 function removeFootrests(geometry) {
   const position = geometry.getAttribute("position");
   const index = geometry.getIndex();
@@ -122,7 +90,7 @@ async function loadFlight() {
   const rig = mountRider(rider, "Seeker", wood);
   const grip = wood.clone();
   rig.pose(0);
-  grip.add(steeringGlove(rider, wood));
+  grip.add(broomHands());
   grip.position.set(0, -0.37, -0.79);
   grip.visible = root.visible = false;
   camera.add(grip);

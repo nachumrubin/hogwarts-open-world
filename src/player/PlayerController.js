@@ -26,8 +26,8 @@ export function canStep(p, x, z) {
     hit(x, p.y, z) ||
     nearTree(x, z, (t, d) =>
       d < (t.r + 0.29) ** 2 && blocks(t, p) &&
-      // Dropping through the canopy can end inside a wide trunk. Let the player out.
-      !(t.type === "ancient" && d > (p.x - t.x) ** 2 + (p.z - t.z) ** 2) &&
+      // Coming down through the canopy can end inside a trunk. Let the player out.
+      !(d > (p.x - t.x) ** 2 + (p.z - t.z) ** 2) &&
       !(t.type === "deadfall" && inDeadfall(p)))
   )
     return false;

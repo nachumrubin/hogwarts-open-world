@@ -1,8 +1,8 @@
-import { gloom } from "./world/HollowLand";
+import { shadeAt, wood, bog, moor } from "./world/WoodLand";
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
 import { createWillow } from "./world/Willow";
-import {zone, waterLevelAt, willow} from './world/layout'
+import {waterLevelAt, willow} from './world/layout'
 import { openness } from "./world/SanctuaryLand";
 import { animateCreatures, residents, settled } from "./creatures";
 import { encounters } from "./encounters";
@@ -377,7 +377,7 @@ function draw(t = performance.now()) {
   visibility(q);
   air(p.hour, p.weather);
   // The canopy opens over the sanctuary, so the forest gloom lifts there.
-  const density=[0,.45,.24,.12,.85,1][zone(p.x,p.z)]*(1-.86*openness(p.x,p.z))
+  const density=(wood(p.x,p.z)*(.3+.45*bog(p.x,p.z))+.12*moor(p.x,p.z))*(1-.86*openness(p.x,p.z))
   mist+=(density-mist)*(1-Math.exp(-dt*2))
   if (mist>.001 && p.y > 0) {
     const f = mist*clamp((height(p.x,p.z)+45-p.y)/25);
@@ -385,7 +385,7 @@ function draw(t = performance.now()) {
     scene.fog.color.lerp(new T.Color(0x425964), f * 0.88);
   }
   // In the hollow the mist is dim but paler than the trunks, so they loom out of it.
-  const dread = gloom(camera.position.x, camera.position.y, camera.position.z);
+  const dread = shadeAt(camera.position.x, camera.position.y, camera.position.z);
   if (dread > 0) {
     scene.fog.density += dread * (0.012 + 0.01 * (1 - day.value));
     scene.fog.color.lerp(murk.setRGB(0.012 + 0.052 * day.value, 0.018 + 0.066 * day.value, 0.021 + 0.06 * day.value), dread * 0.95);
