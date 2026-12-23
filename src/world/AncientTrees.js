@@ -6,7 +6,7 @@ import { camera, clock, day, detail, paint, scene } from "../kit";
 import { noise, rand, range, seeded, pick } from "../land";
 import { shroud } from "./HollowLand";
 
-const { PI, sin, cos, hypot, abs, max, min, exp, floor } = Math;
+const { PI, sin, cos, hypot, abs, max, min, exp, floor, atan2 } = Math;
 const smooth = T.MathUtils.smoothstep; // (x, low, high)
 const V = (x, y, z) => new T.Vector3(x, y, z);
 export const TALL = 30; // Authored height of a tree in metres.
@@ -515,6 +515,22 @@ export function ancients(trees) {
     root.add(mesh);
   }
 
+  // The way a perch looks out from the trunk, if no bough or lichen hides it.
+  const outlook = (tree, at) => {
+    const mid = tree.spine(at.y), way = atan2(at.x - mid.x, at.z - mid.z), eye = V(), points = tree.boughs.flatMap(({ line }) => line.map(([p]) => p));
+    for (const turn of [0, 0.4, -0.4, 0.8, -0.8]) {
+      const a = way + turn;
+      let shut = false;
+      for (let l = 0.7; l < 9 && !shut; l += 0.6) {
+        eye.set(at.x + sin(a) * l, at.y + 0.35 - l * 0.3, at.z + cos(a) * l);
+        const trunk = tree.spine(eye.y);
+        shut = hypot(trunk.x - eye.x, trunk.z - eye.z) < 1.7 || points.some((p) => p.distanceToSquared(eye) < 0.36) ||
+          tree.hooks.some((h) => hypot(h.x - eye.x, h.z - eye.z) < 0.85 && eye.y < h.y + 0.2 && eye.y > h.y - 3.2);
+      }
+      if (!shut) return a;
+    }
+    return null;
+  };
   let loading, sets;
   async function load() {
     const loader = new T.TextureLoader(new T.LoadingManager()), url = import.meta.env.BASE_URL + "art/";
@@ -554,8 +570,14 @@ export function ancients(trees) {
         return mesh;
       };
       const leaves = fir ? attributes(firCrown(tree.seed, 15, 6, 9)) : i > 4 ? null : crown(tree, 0, 92);
+      // Fairly level stretches of the bare lower boughs, where a bird could stand.
+      const perches = [];
+      for (const { line, depth } of tree.boughs ?? []) if (!depth) for (let k = 1; k < 6 && k + 1 < line.length; k++) {
+        const [a, r] = line[k], [b] = line[k + 1];
+        if (a.y > 3 && a.y < 15 && r > 0.03 && abs(b.y - a.y) < 0.55 * a.distanceTo(b)) perches.push([V(a.x, a.y + r * 0.86, a.z), r, atan2(b.x - a.x, b.z - a.z), outlook(tree, a)]);
+      }
       made.push({
-        room,
+        room, perches,
         bark: [pool(skin(tree, 0), bark), pool(skin(tree, 1), bark)],
         leaves: leaves && pool(leaves, green[+fir]),
         beard: pool(beard(tree), bearded),
@@ -569,6 +591,9 @@ export function ancients(trees) {
   const close = [];
   return {
     root, around,
+    // Points with .thick, the bough's radius, and .along, the way it runs.
+    perches: (t) => (sets?.[t.shape].perches ?? []).map(([at, r, along, out]) =>
+      Object.assign(at.clone().applyMatrix4(t.matrix), { thick: r * t.s, along: along + t.turn, out: out === null ? null : out + t.turn })),
     get ready() { return !!sets; },
     update() {
       const c = camera.position;

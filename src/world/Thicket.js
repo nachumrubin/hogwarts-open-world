@@ -89,7 +89,7 @@ export function stare(g) {
 const SIZE = 14, REACH = 46;
 const ROOM = { litter: 2600, fern: 1100, fungus: 420, thorn: 620 };
 const SIGHT = { litter: 27, fern: 44, fungus: 24, thorn: 60 };
-export function thicket() {
+export function thicket(patches = []) {
   const material = shaded(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), "floor", { dark: 0.8 });
   const root = new T.Group(), cells = new Map(), pose = new T.Object3D(), tone = new T.Color();
   root.name = "Thicket";
@@ -104,6 +104,8 @@ export function thicket() {
     return [kind, mesh];
   }));
   function plant(i, j) {
+    // Leave the magic plants room to be seen.
+    const kept = patches.filter((q) => hypot(q.x - (i + 0.5) * SIZE, q.z - (j + 0.5) * SIZE) < SIZE + 5);
     const lists = { litter: [], fern: [], fungus: [], thorn: [], eyes: [] };
     const put = (kind, x, z, s, v = range(0.75, 1.15), tall = 1) => {
       const e = 0.4;
@@ -126,9 +128,9 @@ export function thicket() {
         if (way < 1.8 || clearing(x, z)) continue;
         if (q < 0.7) { if (clump > 0.36 && (d > 11)) put("fern", x, z, range(0.9, 1.6) * (0.8 + 0.3 * clump)); }
         else if (q < 0.78) { if (nearTree(x, z, (t, k) => k < (t.r + 1.5) ** 2)) put("fungus", x, z, range(0.8, 2.1)); }
-        else if (way > 3.4 && d > 24 && (clump > 0.66 || q > 0.985)) put("thorn", x, z, range(0.8, 1.7));
+        else if (!kept.some((c) => hypot(c.x - x, c.z - z) < 5.5) && way > 3.4 && d > 24 && (clump > 0.66 || q > 0.985)) put("thorn", x, z, range(0.8, 1.7));
         // Something looks out from beside a trunk, low down or up in the boughs.
-        if (n < 34 && lists.eyes.length < 1 && canopy(x, z) > 0.5 && d > 84 && way > 5 && nearTree(x, z, (t, k) => k < (t.r + 0.9) ** 2))
+        if (n < 34 && lists.eyes.length < 1 && canopy(x, z) > 0.5 && d > 84 && way > 5 && nearTree(x, z, (t, k) => t.type !== "charm" && k < (t.r + 0.9) ** 2))
           lists.eyes.push([x, height(x, z) + (rand() < 0.65 ? range(0.4, 1.7) : range(3, 9)), z, rand()]);
       }
     });

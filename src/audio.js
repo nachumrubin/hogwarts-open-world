@@ -307,7 +307,7 @@ export function ambience() {
           note(250 + j * 62, 0.23, 0.041, 1.71, j * 0.146, sin(j));
         return;
       }
-      if (!web && (wood > 0.5 || castle) && !pit) event("owl", sin(t));
+      if (!web && !deep && (wood > 0.5 || castle) && !pit) event("owl", sin(t));
       if (castle && !wood) {
         const f = [196, 293.66, 369.99, 392, 440][
           Math.floor(Math.random() * 5)
@@ -342,6 +342,51 @@ export function ambience() {
         puff(3700 * vary, 0.18, 0.17 * v, pan, j * 0.083, 0.6);
     else puff(552 * vary, 0.93, 0.141 * v, pan, 0, 1, 0.18);
   }
+  // A harsh throat: a buzzing tone, roughened, through a narrow mouth.
+  function rasp(freq, d, gain, pan, delay) {
+    const s = ctx.currentTime + delay, src = ctx.createOscillator(), rough = ctx.createOscillator(), depth = ctx.createGain(), body = ctx.createGain(), mouth = ctx.createBiquadFilter();
+    src.type = "sawtooth";
+    src.frequency.setValueAtTime(freq * 0.9, s);
+    src.frequency.linearRampToValueAtTime(freq * 1.08, s + d * 0.25);
+    src.frequency.linearRampToValueAtTime(freq * 0.74, s + d);
+    rough.type = "square";
+    rough.frequency.value = 62 + Math.random() * 26;
+    depth.gain.value = 0.45;
+    body.gain.value = 0.55;
+    mouth.type = "bandpass";
+    mouth.frequency.value = 1350 + Math.random() * 250;
+    mouth.Q.value = 1.6;
+    rough.connect(depth).connect(body.gain);
+    src.connect(body).connect(mouth).connect(envelope(s, d, gain, pan, 0.03));
+    for (const o of [src, rough]) { o.start(s); o.stop(s + d); }
+    puff(1900, d, gain * 0.4, pan, delay, 1.4, 0.03);
+  }
+  // Animals of the forest, heard from much farther than the footfalls above.
+  function voice(p, pos, kind) {
+    if (!enabled) return;
+    const d = hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z), pan = panFor(p, pos.x, pos.z) * smooth(0, 6, d);
+    const v = smooth(kind === "squeak" ? 30 : 68, 4, d);
+    if (v < 0.01) return;
+    if (kind === "caw") {
+      const f = 430 + Math.random() * 120, n = 1 + Math.floor(Math.random() * 3);
+      for (let j = 0; j < n; j++) rasp(f, 0.26 + Math.random() * 0.1, 0.8 * v, pan, j * 0.42);
+    } else if (kind === "hoot") {
+      const f = 330 + Math.random() * 70;
+      for (const [time, k, d] of [[0, 1, 0.42], [0.72, 0.94, 0.2], [1, 0.96, 0.2], [1.32, 0.92, 0.95]]) {
+        note(f * k, d, 0.13 * v, 0.93, time, pan, 0.09);
+        note(2 * f * k, d, 0.014 * v, 0.9, time, pan, 0.1);
+        puff(f * 1.5, d, 0.05 * v, pan, time, 2, 0.1);
+      }
+    } else if (kind === "flock" || kind === "bats") {
+      const small = kind === "bats";
+      for (let j = 0; j < 16; j++)
+        puff((small ? 900 : 420) + Math.random() * 400, small ? 0.06 : 0.12, (small ? 0.3 : 0.5) * v, clamp(pan + Math.random() - 0.5, -1, 1), j * (small ? 0.085 : 0.07) + Math.random() * 0.06, 0.8, 0.02);
+      if (small) for (let j = 0; j < 14; j++) note(5200 + Math.random() * 2600, 0.045, 0.02 * v, 0.72, Math.random() * 1.6, Math.random() * 2 - 1, 0.006);
+    } else if (kind === "squeak") {
+      for (let j = 0; j < 3; j++) note(5600 + Math.random() * 1800, 0.05, 0.012 * v, 0.75, j * 0.09, pan, 0.006);
+    } else if (kind === "chime")
+      [293.66, 440, 587.33, 880].forEach((f, j) => { note(f, 3.4, 0.05 * v, 1, j * 0.16, pan, 0.2); note(f * 2.01, 2, 0.012 * v, 1, j * 0.16, -pan, 0.2); });
+  }
   function level() {
     if (!meter) return 0;
     const v = new Float32Array(meter.fftSize);
@@ -353,6 +398,7 @@ export function ambience() {
     update,
     event,
     creature,
+    voice,
     level,
     get area() {
       return area;

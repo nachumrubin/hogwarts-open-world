@@ -5,6 +5,7 @@ import { clearing } from "../refuges";
 import { register, nearTree, reserved } from "./WorldPopulator";
 import { ancients, TALL } from "./AncientTrees";
 import { thicket } from "./Thicket";
+import { witchflora } from "./Witchflora";
 import { cleared } from "./SanctuaryLand";
 import { den } from "./HollowLand";
 import { streamX, waterLevelAt } from "./layout";
@@ -57,18 +58,26 @@ function plant() {
         const t = { x, z, y: h - 0.25 - min(1, steep) * 0.5, s, wide, slope, r, turn, tint,
           shape: fir ? 7 + floor(shape * 2) : dead ? 5 + floor(shape * 2) : floor(shape * 5) };
         trees.push(t);
-        register({ x, z, r, y: t.y, h: TALL * s, type: "ancient" });
+        register((t.site = { x, z, r, y: t.y, h: TALL * s, type: "ancient" }));
       }
     return trees;
   });
 }
 export function wildwood(others) {
-  const trees = plant(), stand = ancients([...others, ...trees]), floorGrowth = thicket();
+  const all = plant(), flora = witchflora();
+  // Trees make way for the rune gates.
+  const trees = all.filter((t) => {
+    if (!flora.gate.some((g) => hypot(g.x - t.x, g.z - t.z) < 5.4 + t.r)) return true;
+    t.site.layer = { visible: false };
+    return false;
+  });
+  const stand = ancients([...others, ...trees]), floorGrowth = thicket(flora.patches);
   return {
-    trees, stand, floor: floorGrowth,
+    trees, stand, flora, floor: floorGrowth,
     get ready() { return stand.ready; },
-    update(p) {
+    update(dt, p) {
       stand.update();
+      flora.update(dt, p);
       floorGrowth.update(p);
     },
   };

@@ -90,6 +90,12 @@ The woods are one continuous forest. The glades, bog, highlands and hollow are o
 - `src/world/Thicket.js` grows ferns, litter, fungus, thorns, mist and watching eyes on the floor around the player only.
 - `src/blob.js` sculpts smooth shapes from formulas. The wrapped prey and the hands on the broom use it.
 
+#### Wildlife and magic plants
+
+- `src/world/Nightlife.js` runs the crows, owls and bats. Crows sit in bare trees or peck on the trails, and take off together when you come close. Owls use the rigged owl, turn their heads to follow you and glide to another bough if you get too near. Bats come out in deep shade and after dusk. Animals settle only behind the player or far off in the mist.
+- `src/world/Witchflora.js` places moonflowers, crystals and giant mushrooms from a seed, mostly off the path. They glow more at night and as you come closer. It also puts a rune gate where a trail enters the forest, Unicorn Glades, Thestral Bog or the highlands. The runes flare as you walk through.
+- The plants and gate in `src/assets/charms` are private Meshy models supplied by the owner: Moonlit Frostbloom, Crystal Mushroom Caverns and Runebound Archway. Their textures were reduced to 1024 px. Meshoptimizer builds lighter copies when they load.
+
 ### Aragog's Hollow
 
 The hollow is a wooded pit about 160 m across. The path drops from the rim into permanent dusk under a closed roof of ancient trees.
