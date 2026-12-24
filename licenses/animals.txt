@@ -28,5 +28,5 @@ https://sketchfab.com/3d-models/black-dragon-with-idle-animation-fb0053a2e59b438
 Changes made for this game: meshes simplified into two or three levels of detail,
 textures resized and packed into one sheet each, scale and facing normalised,
 movement in place, and the animations stored as bone textures. The ground under
-the dragon was removed, its colours were darkened, and its head and jaw move by
-code. Colours of the fish and butterflies were brightened.
+the dragon was removed, its colours were darkened, its head and jaw move by code,
+and a walk and a folding of the wings were added. Colours of the fish and butterflies were brightened.
