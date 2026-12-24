@@ -26,8 +26,9 @@ const frame = (down, side) => {
   const y = down.clone().normalize().negate(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize();
   return new T.Matrix4().makeBasis(x, y, x.clone().cross(y));
 };
-const turned = new T.Matrix4(), rest_ = new T.Matrix4();
-const carry = (q, rest, down, side) => q.setFromRotationMatrix(turned.copy(frame(down, side)).multiply(rest_.copy(rest).transpose()));
+const carry = (q, down, side) => q.setFromRotationMatrix(frame(down, side));
+// The scan's thighs and shins are foreshortened by the crouch.
+const LONGER = 1.09, FLAT = 0.56;
 
 function atlas(map) {
   const c = document.createElement("canvas"), n = 512;
@@ -57,24 +58,31 @@ export function student(body) {
   pelvis.attach(bone("Saddle"));
   const legs = LEGS.map((l) => ({ ...l, bones: ["Thigh", "Shin", "Foot"].map((n, i) => joint((l.s > 0 ? "Left" : "Right") + n, [l.hip, l.knee, l.ankle][i])) }));
   const back = (up, out) => HIPS.clone().addScaledVector(spineUp, up).addScaledVector(spineOut, out);
-  const cape = joint("Cape", back(0.08, -0.17), pelvis), hem = joint("Hem", back(-0.2, -0.27), cape), hood = joint("Hood", back(0.6, -0.08), pelvis);
-  bone("Chest").attach(hood);
+  const cape = joint("Cape", back(0.08, -0.17), pelvis), hem = joint("Hem", back(-0.2, -0.27), cape), drape = joint("Drape", back(0.42, 0.03), pelvis), hood = joint("Hood", back(0.6, -0.08), pelvis);
+  // The robe bunches up behind his back as he crouches. This joint lies along
+  // the spine and presses it flat again.
+  drape.quaternion.setFromAxisAngle(X, LEAN).premultiply(pelvis.quaternion.clone().invert());
+  bone("Chest").attach(drape);
+  drape.updateMatrixWorld(true);
+  drape.attach(hood);
+  for (const l of legs) {
+    l.d1 = l.knee.clone().sub(l.hip); l.d2 = l.ankle.clone().sub(l.knee); l.d3 = l.toe.clone().sub(l.ankle);
+    l.L1 = l.d1.length() * LONGER; l.L2 = l.d2.length() * LONGER;
+    l.hinge = l.d2.clone().cross(l.d1).normalize();
+    if (l.hinge.x < 0) l.hinge.negate();
+    [l.d1, l.d2, l.d3].forEach((d, i) => carry(l.bones[i].quaternion, d, l.hinge));
+  }
   body.updateMatrixWorld(true);
 
-  const bones = [...old.bones, ...legs.flatMap((l) => l.bones), cape, hem, hood];
+  const bones = [...old.bones, ...legs.flatMap((l) => l.bones), cape, hem, hood, drape];
   const id = new Map(bones.map((b, i) => [b, i])), saddle = id.get(bone("Saddle"));
   const pos = g.attributes.position.clone(), uv = g.attributes.uv, n = pos.count;
   const skin = new Uint16Array(n * 4), weight = new Float32Array(n * 4), was = g.attributes.skinIndex, had = g.attributes.skinWeight;
   const colour = atlas(mesh.material.map), v = V(), d = V(), c = cos(TURN), s = sin(TURN);
   const unit = (a, b) => b.clone().sub(a).normalize();
   for (const l of legs) {
-    l.d1 = l.knee.clone().sub(l.hip); l.d2 = l.ankle.clone().sub(l.knee); l.d3 = l.toe.clone().sub(l.ankle);
-    l.L1 = l.d1.length(); l.L2 = l.d2.length();
-    l.hinge = l.d2.clone().cross(l.d1).normalize();
-    if (l.hinge.x < 0) l.hinge.negate();
     // A joint divides its two bones along the plane that halves the bend.
     l.cuts = [spineUp.clone().negate().add(unit(l.hip, l.knee)).normalize(), unit(l.hip, l.knee).add(unit(l.knee, l.ankle)).normalize(), unit(l.knee, l.ankle).add(unit(l.ankle, l.toe)).normalize()];
-    l.rests = [frame(l.d1, l.hinge), frame(l.d2, l.hinge), frame(l.d3, l.hinge)];
     l.sole = 0;
   }
   const nearest = (l) => {
@@ -133,6 +141,11 @@ export function student(body) {
         const cowl = ramp(0.36, 0.47, up) * ramp(-0.05, -0.12, out) * ramp(0.25, 0.17, abs(v.x + 0.115));
         for (let j = 0; j < B; j++) w[j] *= (1 - free) * (1 - cowl);
         w[slot(cape)] = free - tip; w[slot(hem)] = tip; w[slot(hood)] = cowl * (1 - free);
+        const flat = ramp(0.03, -0.06, out) * ramp(0.02, 0.26, up);
+        for (const b of ["Spine", "Chest", "Neck", "Mantle", "LeftArm", "RightArm"]) {
+          const j = slot(bone(b)), q = w[j] * flat * (b.endsWith("Arm") ? 0.6 : 1);
+          w[j] -= q; w[slot(drape)] += q;
+        }
       } else if (v.y > 0.34 && v.z > 0.02) {
         // The whole face moves with the head, down to the jaw.
         const k = ramp(-0.022, 0.018, (v.y - 0.385) * 0.88 + (v.z - 0.3) * 0.47);
@@ -174,19 +187,26 @@ export function student(body) {
   mesh.bind(new T.Skeleton(bones), mesh.bindMatrix);
   for (const l of legs) {
     // How far the sole lies under the ankle once the foot is flat.
-    const q = carry(Q(), l.rests[2], V(0, 0, 1), X);
-    const low = l.boot.map((p) => p.clone().applyQuaternion(q).y).sort((a, b) => a - b);
-    l.sole = -low[floor(low.length * 0.04)];
+    const q = carry(Q(), V(0, 0, 1), X).multiply(carry(Q(), l.d3, l.hinge).invert());
+    const sole = l.boot.map((p) => p.clone().applyQuaternion(q));
+    // The ankle's height over the ground for each tilt of the boot, and how far
+    // it travels as the boot rolls there without slipping.
+    const high = (tip) => { const y = sole.map((p) => p.z * sin(tip) - p.y * cos(tip)).sort((a, b) => b - a); return y[floor(y.length * 0.02)]; };
+    l.roll = Array.from({ length: 33 }, (_, i) => ({ y: high((i - 10) * 0.05), z: 0 }));
+    for (let i = 11; i < 33; i++) l.roll[i].z = l.roll[i - 1].z + 0.025 * (l.roll[i].y + l.roll[i - 1].y);
+    for (let i = 9; i >= 0; i--) l.roll[i].z = l.roll[i + 1].z - 0.025 * (l.roll[i].y + l.roll[i + 1].y);
+    l.sole = l.roll[10].y;
     delete l.boot;
   }
   body.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } });
-  const HEIGHT = min(...legs.map((l) => l.L1 + l.L2 + l.sole)) - 0.022;
+  const HEIGHT = min(...legs.map((l) => l.L1 + l.L2 + l.sole)) - 0.012;
 
   // Bones whose turns the two poses share. The legs also move their joints.
   const names = ["Spine", "Chest", "Neck", "Head", "Mantle", "LeftArm", "LeftElbow", "Glove", "RightArm", "RightElbow", "Grip"];
   for (const p of ["L", "R"]) { for (let i = 0; i < 4; i++) names.push(p + "Finger" + i, p + "Tip" + i); names.push(p + "Thumb"); }
   const parts = [...names.map(bone), pelvis, cape, hem, hood, ...legs.flatMap((l) => l.bones)];
   const rest = parts.map((b) => [b.position.clone(), b.quaternion.clone()]);
+  const limbs = legs.flatMap((l) => l.bones.slice(0, 2));
   const snap = () => parts.map((b) => [b.position.clone(), b.quaternion.clone()]);
   const held = parts.map(() => [V(), Q()]);
   const [spine, chest, neck, head, mantle] = names.map(bone);
@@ -198,6 +218,9 @@ export function student(body) {
   const e = new T.Euler(), q1 = Q(), q2 = Q(), q3 = Q();
   // Turns given facing +z, for bones that live in the scan's own axes.
   const own = (q, x, y = 0, z = 0) => q.setFromEuler(e.set(x, y, z, "YXZ")).premultiply(inTurn).multiply(outTurn);
+  // The same, measured from the spine: upright once the crouch is undone.
+  const tip = Q().setFromAxisAngle(X, LEAN), untip = tip.clone().invert();
+  const along = (q, x, y = 0, z = 0) => q.setFromEuler(e.set(x, y, z, "YXZ")).premultiply(tip).multiply(untip).premultiply(inTurn).multiply(outTurn);
   const memory = { phase: 0, pace: 0, swim: 0, stroke: 0, air: 0 };
 
   function leg(l, hipAt, foot, tip, out = 0.12) {
@@ -207,10 +230,10 @@ export function student(body) {
     if (fore.z < 0) fore.negate();
     const along = (l.L1 ** 2 + D * D - l.L2 ** 2) / (2 * D), bend = sqrt(max(0, l.L1 ** 2 - along ** 2));
     const u1 = reach.clone().multiplyScalar(along).addScaledVector(fore, bend), knee = hipAt.clone().add(u1), u2 = reach.multiplyScalar(D).sub(u1);
-    thigh.position.copy(hipAt); carry(thigh.quaternion, l.rests[0], u1, side);
-    shin.position.copy(knee); carry(shin.quaternion, l.rests[1], u2, side);
+    thigh.position.copy(hipAt); carry(thigh.quaternion, u1, side);
+    shin.position.copy(knee); carry(shin.quaternion, u2, side);
     ankle.position.copy(knee).add(u2);
-    carry(ankle.quaternion, l.rests[2], V(sin(out * l.s) * cos(tip), -sin(tip), cos(out * l.s) * cos(tip)), side);
+    carry(ankle.quaternion, V(sin(out * l.s) * cos(tip), -sin(tip), cos(out * l.s) * cos(tip)), side);
   }
   // An arm from two turns: swing (forward is positive) and the elbow's bend.
   function arm(a, parent, swing, bend, wide, flex, inward = 0.25) {
@@ -226,59 +249,92 @@ export function student(body) {
     a.fingers.forEach(([digit, tip], i) => { digit.rotation.set((i - 1.5) * 0.04, -a.s * (flex + 0.07), 0); tip.rotation.y = -a.s * flex * 1.5; });
     a.thumb.rotation.set(0.22, -a.s * (0.3 + 0.4 * flex), 0);
   }
-  // Torso: lean, twist and sway about the hips, with the head kept level.
+  // Torso: lean, twist and sway about the hips, with the head kept level. The
+  // scan reaches for a broom with one shoulder up and forward. Square them.
+  const SQUARE = { twist: -0.36, roll: 0.24, open: -0.19 };
   function torso(lean, twist, sway, breath, gaze = 0, nod = 0) {
     pelvis.position.copy(HIPS);
-    pelvis.quaternion.setFromEuler(e.set(-LEAN + lean, twist * -0.5, sway, "YXZ"));
-    own(spine.quaternion, breath * 0.012 - 0.02, twist * 0.8, -sway * 0.6);
-    own(chest.quaternion, -breath * 0.02, twist * 0.7, -sway * 0.5);
-    const level = LEAN - lean + nod;
-    own(neck.quaternion, level * 0.5, -twist * 0.5, 0);
-    own(head.quaternion, level * 0.5, -twist * 0.5 + gaze, 0);
+    const upright = Q().setFromEuler(e.set(-LEAN + lean, 0, 0)), hips = Q().setFromEuler(e.set(0, -twist * 0.6, sway, "YXZ"));
+    pelvis.quaternion.copy(hips).multiply(upright);
+    along(spine.quaternion, SQUARE.open * 0.35 + breath * 0.008, twist * 0.7 + SQUARE.twist * 0.4, SQUARE.roll * 0.4 - sway * 0.8);
+    along(chest.quaternion, SQUARE.open * 0.65 - breath * 0.014, twist * 0.9 + SQUARE.twist * 0.6, SQUARE.roll * 0.6 - sway * 0.6);
+    // The head looks ahead whatever the body does.
+    const trunk = pelvis.quaternion.clone().premultiply(inTurn).multiply(outTurn);
+    trunk.multiply(spine.quaternion).multiply(chest.quaternion);
+    const want = own(Q(), nod, gaze, 0), whole = trunk.clone().invert().multiply(want);
+    neck.quaternion.identity().slerp(whole, 0.5);
+    head.quaternion.copy(neck.quaternion).invert().multiply(whole);
     mantle.quaternion.identity();
-    own(hood.quaternion, 0.42);
+    own(hood.quaternion, 0.3);
     // The chest's whole turn in the scan's axes, which the arms must undo.
-    return own(Q(), -LEAN + lean, twist * -0.5, sway).multiply(spine.quaternion).multiply(chest.quaternion);
+    return trunk;
   }
+  // Where one ankle is at a point of its cycle, measured from under the hip.
+  // The heel lands, the sole lies still on the ground, then he rolls off his toes.
+  function step(f, l, g, out) {
+    const { reach, duty, back, run, fast } = g;
+    const planted = (k) => {
+      const tip = mix(-0.32, -0.06, run) * (1 - ramp(0, 0.2, k)) + mix(0.62, 0.72, run) * ramp(mix(0.5, 0.45, run), 1.04, k);
+      const at = tip / 0.05 + 10, i = min(31, max(0, floor(at))), a = l.roll[i], b = l.roll[i + 1];
+      out.tip = tip;
+      out.z = reach * (0.5 - k) - back + mix(a.z, b.z, at - i);
+      out.y = mix(a.y, b.y, at - i);
+      return out;
+    };
+    if (f < duty) return planted(f / duty);
+    const k = (f - duty) / (1 - duty);
+    planted(1); const z0 = out.z, y0 = out.y, t0 = out.tip;
+    planted(0); const z1 = out.z, y1 = out.y, t1 = out.tip;
+    const v0 = -reach * 0.12, v1 = -reach * 0.3 * (1 - duty), k2 = k * k, k3 = k2 * k;
+    out.z = z0 * (2 * k3 - 3 * k2 + 1) + v0 * (k3 - 2 * k2 + k) + z1 * (3 * k2 - 2 * k3) + v1 * (k3 - k2);
+    out.y = mix(y0, y1, ramp(0, 0.75, k)) + mix(0.06, mix(0.27, 0.42, fast), run) * sin(PI * k ** mix(0.9, 0.78, run)) ** mix(1, 1.25, run);
+    out.tip = mix(t0, 0, ramp(0, mix(0.6, 0.85, run), k)) + t1 * ramp(0.6, 1, k);
+    return out;
+  }
+  const at = { z: 0, y: 0, tip: 0 };
   function afoot(t, m) {
-    const v = m.pace, go = ramp(0.05, 1.1, v), run = ramp(1.9, 4.2, v), fast = ramp(4.6, 8, v);
-    const stride = mix(mix(1.1, 1.75, ramp(0.5, 2.4, v)), mix(2.55, 4.1, fast), run), duty = mix(0.62, mix(0.36, 0.27, fast), run);
+    const v = m.pace, go = ramp(0.05, 1, v), run = ramp(2.5, 3.7, v), fast = ramp(4.6, 8, v);
+    const stride = mix(mix(1, 1.6, ramp(0.4, 2.1, v)), mix(2.75, 4.2, fast), run), duty = mix(0.61, mix(0.34, 0.25, fast), run);
     m.stride = stride;
-    const half = min(0.52, (stride * duty) / 2), w = 2 * PI * m.phase;
-    const bounce = go * mix(0.018 * cos(2 * w + 0.4), 0.05 * cos(2 * w - 1.1), run), drop = go * mix(0.02, 0.06, run) + 0.004;
-    const breath = sin(t * 1.7), idle = 1 - go, shift = idle * 0.02 * sin(t * 0.42);
-    const twist = go * mix(0.09, 0.2, run) * cos(w), lean = 0.045 + go * mix(0.02, mix(0.13, 0.24, fast), run);
-    const parent = torso(lean, twist, go * 0.03 * sin(w) + shift * 0.6, breath, idle * 0.22 * sin(t * 0.31) * ramp(0.2, 0.9, sin(t * 0.13)), -0.04);
-    const base = V(shift, bounce - drop, 0);
+    const g = { reach: stride * duty, duty, run, fast, back: mix(-0.01, 0.1, run) }, w = 2 * PI * m.phase;
+    const wide = mix(1, 1.6, ramp(0.4, 2.1, v)) * 0.61, stroll = { reach: wide, duty: 0.61, run: 0, fast: 0, back: -0.01 };
+    // Walking, the hips ride over a nearly straight leg: highest as it passes
+    // under him, lowest with both feet down. Running they dip onto the foot
+    // and rise in the air.
+    let mean = 0, a2 = 0, b2 = 0;
+    const N = 20, L = min(...legs.map((l) => l.L1 + l.L2)), sole = (legs[0].sole + legs[1].sole) / 2;
+    if (run < 1) for (let i = 0; i < N; i++) {
+      let top = 9;
+      for (const l of legs) {
+        const f = (i / N + (l.s > 0 ? 0 : 0.5)) % 1;
+        if (f < 0.56) { step(f, l, stroll, at); top = min(top, at.y + sqrt((0.993 * L) ** 2 - at.z ** 2)); }
+      }
+      const h = top - L - sole;
+      mean += h / N; a2 += (2 / N) * h * cos((4 * PI * i) / N); b2 += (2 / N) * h * sin((4 * PI * i) / N);
+    }
+    const walk = mean - 0.006 + (a2 * cos(2 * w) + b2 * sin(2 * w)) * 0.85;
+    const jog = -0.05 - 0.02 * fast - mix(0.036, 0.045, fast) * cos(2 * w - 2 * PI * duty);
+    const breath = sin(t * 1.7), idle = 1 - go, shift = idle * 0.012 * sin(t * 0.42);
+    const twist = go * mix(0.1, 0.16, run) * cos(w), lean = go * mix(0, mix(0.07, 0.17, fast), run), sway = go * 0.025 * sin(w - 0.3);
+    const parent = torso(lean, twist, sway, breath, idle * 0.22 * sin(t * 0.31) * ramp(0.2, 0.9, sin(t * 0.13)), -0.08);
+    const base = V(shift + go * mix(0.018, 0.008, run) * sin(w), go * mix(walk, jog, run) - idle * 0.004, 0);
     pelvis.position.add(base);
     for (const l of legs) {
       const f = (((m.phase + (l.s > 0 ? 0 : 0.5)) % 1) + 1) % 1, hipAt = HIPS.clone().add(base);
-      hipAt.x += l.s * 0.085; hipAt.z += go * l.s * 0.03 * cos(w); hipAt.y -= 0.01;
-      let z, y = 0, tip;
-      if (f < duty) {
-        const k = f / duty;
-        z = half * (1 - 2 * k);
-        tip = mix(-0.28, -0.05, run) * (1 - ramp(0, 0.18, k)) + mix(0.62, 0.8, run) * ramp(0.62, 1, k);
-        y = 0.13 * sin(max(0, tip));
-      } else {
-        const k = (f - duty) / (1 - duty), e = ramp(0, 1, k);
-        z = -half + 2 * half * mix(k, e, 0.75);
-        const kick = mix(0.075, mix(0.3, 0.42, fast), run);
-        y = kick * sin(PI * k ** mix(0.8, 0.72, run)) + 0.075 * (1 - ramp(0, 0.4, k));
-        tip = mix(0.62, mix(0.95, 1.15, fast), run) * (1 - ramp(0.1, 0.75, k)) - mix(0.28, 0.05, run) * ramp(0.65, 1, k);
-      }
+      hipAt.x += l.s * 0.085; hipAt.z += go * l.s * 0.035 * cos(w); hipAt.y -= 0.004;
+      step(f, l, g, at);
       // Standing still, one foot rests a little ahead of the other.
-      const foot = V(HIPS.x + l.s * mix(0.115, mix(0.075, 0.045, run), go), HIPS.y - HEIGHT + l.sole + y * go, HIPS.z + mix(l.s * 0.05, z - run * 0.03, go));
-      leg(l, hipAt, foot, tip * go, mix(0.24, 0.08, go));
+      const foot = V(HIPS.x + l.s * mix(0.105, mix(0.07, 0.045, run), go), HIPS.y - HEIGHT + mix(l.sole, at.y, go), HIPS.z + mix(l.s * 0.04, at.z, go));
+      leg(l, hipAt, foot, at.tip * go, mix(0.22, 0.1, go));
     }
     for (const a of arms) {
-      const swing = -a.s * cos(w - 0.15);
-      arm(a, parent, 0.02 + go * (mix(0.42, mix(0.62, 0.85, fast), run) * swing - 0.12 * run) + idle * 0.02 * breath, mix(0.24, mix(0.34, 1.5, run) + 0.18 * swing * run, go), mix(0.15, 0.17, run) + 0.01 * breath, mix(0.32, 0.75, run), mix(0.2, 0.42, run));
+      const swing = -a.s * cos(w - 0.25);
+      arm(a, parent, 0.03 * idle + go * (mix(0.05, -0.2, run) + mix(0.36, mix(0.5, 0.72, fast), run) * swing) + idle * 0.015 * breath, mix(0.16, mix(0.26 + 0.12 * swing, 1.4 + 0.22 * swing, run), go), mix(0.13, 0.16, run) + 0.008 * breath, mix(0.32, 0.75, run), mix(0.2, 0.36, run));
     }
     // The cloak trails with speed and is pushed by the legs.
-    const trail = mix(0, mix(0.1, mix(0.42, 0.62, fast), run), go), flap = go * mix(0.02, 0.07, run);
-    cape.quaternion.setFromEuler(e.set(-0.5 + trail * 0.75 - lean * 0.6 + flap * sin(2 * w) + 0.012 * breath, 0, go * 0.05 * sin(w)));
-    hem.quaternion.setFromEuler(e.set(-0.2 + trail * 0.5 + flap * 1.6 * sin(2 * w - 1.1), 0, go * 0.07 * sin(w - 0.8)));
+    const trail = mix(0, mix(0.1, mix(0.42, 0.62, fast), run), go), flap = go * mix(0.02, 0.06, run);
+    cape.quaternion.setFromEuler(e.set(-0.5 + trail * 0.75 - lean * 0.6 + flap * sin(2 * w) + 0.012 * breath, 0, go * 0.04 * sin(w)));
+    hem.quaternion.setFromEuler(e.set(-0.2 + trail * 0.5 + flap * 1.6 * sin(2 * w - 1.1), 0, go * 0.06 * sin(w - 0.8)));
     return HEIGHT;
   }
   function afloat(t, m) {
@@ -300,7 +356,7 @@ export function student(body) {
     body, parts, HEIGHT, memory,
     // Where the body stands inside its holder, with the hips at the holder's origin.
     offset: HIPS.clone().negate(), turn: TURN,
-    reset() { parts.forEach((b, i) => { b.position.copy(rest[i][0]); b.quaternion.copy(rest[i][1]); }); },
+    reset() { drape.scale.z = 1; limbs.forEach((b) => (b.scale.y = 1)); parts.forEach((b, i) => { b.position.copy(rest[i][0]); b.quaternion.copy(rest[i][1]); }); },
     // `seat` is 1 on the broom and 0 on foot. `ride` poses the rider's arms.
     pose(dt, t, { pace = 0, swimming = false, seat = 0, ride }) {
       const m = memory, next = swimming ? "swim" : "foot";
@@ -311,9 +367,12 @@ export function student(body) {
       since += dt;
       if (seat < 1) (swimming ? afloat : afoot)(t, m);
       if (since < 0.45) { const k = ramp(0, 0.45, since); parts.forEach((b, i) => { b.position.lerpVectors(held[i][0], b.position, k); b.quaternion.slerpQuaternions(held[i][1], b.quaternion, k); }); }
+      if (seat < 1) { drape.scale.z = FLAT; for (const b of limbs) b.scale.y = LONGER; }
       if (seat > 0) {
         const stand = seat < 1 && snap();
         this.reset();
+        for (const b of limbs) b.scale.y = mix(LONGER, 1, seat);
+        drape.scale.z = mix(FLAT, 1, seat);
         ride?.();
         if (stand) parts.forEach((b, i) => { b.position.lerpVectors(stand[i][0], b.position, seat); b.quaternion.slerpQuaternions(stand[i][1], b.quaternion, seat); });
       }

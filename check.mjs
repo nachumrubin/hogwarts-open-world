@@ -388,7 +388,8 @@ async function check() {
 
   await p.keyboard.down("w");
   await p.evaluate(() => {
-    for (let i = 0; i < 20; i++) debug.move(0.05);
+    // Two seconds, as he sets off at a walk.
+    for (let i = 0; i < 40; i++) debug.move(0.05);
   });
   await p.keyboard.up("w");
   assert.ok((await p.evaluate(() => debug.p.x)) < -131);
@@ -422,7 +423,7 @@ async function check() {
     const deep = debug.p.y;
     debug.travel(1);
     Object.assign(debug.p, { x: -256, z: -143, yaw: 0 });
-    walk("KeyW", 72);
+    walk("KeyW", 112);
     const portal = debug.p.x;
     debug.travel(6);
     walk("KeyW", 550);

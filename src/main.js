@@ -20,6 +20,7 @@ import {
   ground,
   places,
   clamp,
+  smooth,
   sin,
   cos,
   hypot,
@@ -216,6 +217,8 @@ for (let id of ["stick", "rise", "sink"]) {
   };
 }
 const held = (k) => +keys.has(k);
+// How long he has been on his feet and moving. He walks at first, then jogs.
+let stroll = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -235,10 +238,11 @@ function move(dt) {
         ? (boost ? 9 : 4.6)
         : boost
           ? 8.2
-          : 4.3;
+          : 2 + 2.3 * smooth(1.6, 3, stroll);
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
     v = held("Space") - held("KeyC");
+  stroll = clamp(stroll + ((a || b) && !p.fly && !sub ? dt * (boost ? 2 : 1) : -dt * 4), 0, 3.2);
   let auto = null;
   if (p.landing) {
     // Keys held since before the landing began do not count as taking over.

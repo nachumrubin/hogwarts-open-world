@@ -15,7 +15,7 @@ Open http://localhost:3000. The first load constructs the terrain, meshes and fo
 
 | Input                              | Action                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------- |
-| WASD, Shift                        | Move, hold to sprint or boost                                             |
+| WASD, Shift                        | Walk, then jog if you keep going. Hold Shift to sprint or boost           |
 | Drag, or click then move the mouse | Look around. Escape releases the pointer                                  |
 | Arrows                             | Look using the keyboard                                                   |
 | F                                  | Take off, or let the broom land itself. Steer or press again to take over |
