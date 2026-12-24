@@ -395,6 +395,11 @@ export function ambience() {
       for (let j = 0; j < 7; j++) puff(74 + Math.random() * 26, 0.6, 0.9 * v, pan, j * 0.3, 3, 0.2);
       for (let j = 0; j < 26; j++) puff(150 + Math.random() * 60, 0.07, 0.6 * v * sin((j / 26) * 3.14), pan, j * 0.082, 4, 0.01);
       note(41, 2.3, 0.2 * v, 0.86, 0, pan, 0.4);
+    } else if (kind === "tread") {
+      puff(62 + Math.random() * 14, 0.42, 0.95 * v, pan, 0, 2, 0.01);
+      puff(420, 0.22, 0.14 * v, pan, 0.03, 0.8, 0.02);
+    } else if (kind === "wings") {
+      for (let j = 0; j < 4; j++) puff(210 + j * 60, 0.5, 0.5 * v, pan, j * 0.26, 0.7, 0.18);
     } else if (kind === "inhale") {
       puff(900, 1.2, 0.5 * v, pan, 0, 0.6, 0.95);
       puff(260, 1.2, 0.5 * v, pan, 0, 1, 0.9);
