@@ -1,6 +1,5 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { scene, camera, clock, hit } from "./kit";
 import { sin, cos, clamp, smooth, height, onStationPlatform } from "./land";
 import { waterLevelAt } from "./world/layout";
@@ -8,8 +7,6 @@ import { floorAt } from "./player/PlayerController";
 import { student } from "./player/Student";
 import { nearTree } from "./world/WorldPopulator";
 import { broomSpray } from "./player/BroomSpray";
-import { loadRider } from "./skyLife";
-import { mountRider } from "./quidditch";
 
 function removeFootrests(geometry) {
   const position = geometry.getAttribute("position");
@@ -41,15 +38,13 @@ function removeFootrests(geometry) {
 
 async function loadFlight() {
   const loader = new GLTFLoader(new T.LoadingManager());
-  const [template, model] = await Promise.all([
-    loadRider(),
+  const [figure, model] = await Promise.all([
+    student(),
     loader.loadAsync(
       globalThis.highlandSport?.["nimbus.glb"] ||
         import.meta.env.BASE_URL + "quidditch/nimbus.glb",
     ),
   ]);
-  const rider = clone(template);
-  const figure = student(rider);
   // Map the source's diagonal shaft to +Z before removing the stirrups.
   const wood = model.scene.getObjectByProperty("isMesh", true);
   wood.geometry
@@ -77,22 +72,30 @@ async function loadFlight() {
     .translate(0, -0.126, -1.19);
   const probes = removeFootrests(wood.geometry);
   wood.name = "Nimbus";
-  // The original racing pose is side-on. Centre the boots and head on the
-  // flight axis, then express the straight shaft and grip in rider space.
-  rider.rotation.y = 0.2;
-  rider.position.x = 0.125;
-  wood.position.copy(rider.worldToLocal(new T.Vector3(0, -0.012, 0.61)));
-  wood.rotation.set(-0.107, -rider.rotation.y, 0, "YXZ");
-  rider.add(wood);
+  wood.position.set(0, -0.012, 0.61);
+  wood.rotation.x = -0.107;
+  wood.updateMatrix();
+  // The height of the wood along its length, for his hands, seat and robe.
+  const cells = Array.from({ length: 64 }, () => [9, -9]), points = wood.geometry.getAttribute("position"), v = new T.Vector3();
+  for (const i of new Set(wood.geometry.getIndex().array)) {
+    v.fromBufferAttribute(points, i).applyMatrix4(wood.matrix);
+    const c = cells[Math.floor((v.z + 1.6) * 20)];
+    if (c) { c[0] = Math.min(c[0], v.y); c[1] = Math.max(c[1], v.y); }
+  }
+  for (let i = 1; i < 64; i++) if (cells[i][0] > cells[i][1]) cells[i] = cells[i - 1];
+  for (let i = 62; i >= 0; i--) if (cells[i][0] > cells[i][1]) cells[i] = cells[i + 1];
+  const shaft = (z, out, top) => {
+    const at = clamp((z + 1.6) * 20 - 0.5, 0, 62.99), i = Math.floor(at), k = at - i, y = (c) => (top ? c[1] : (c[0] + c[1]) / 2);
+    return out.set(0, y(cells[i]) * (1 - k) + y(cells[i + 1]) * k, z);
+  };
   const root = new T.Group();
   root.name = "Player";
-  root.add(rider);
-  const rig = mountRider(rider, "Seeker", wood);
+  root.add(figure.body, wood);
   scene.add(root);
-  return { root, rig, rider, figure, wood, probes };
+  return { root, figure, wood, probes, shaft };
 }
 
-const EYE = 1.72, SEAT = new T.Vector3(0.125, 0, 0);
+const EYE = 1.72;
 export function broom() {
   scene.add(camera);
   let player = null, loading = false, retry = 0;
@@ -205,7 +208,7 @@ export function broom() {
     let skim = null;
     const near = active ? follow(p, dt) : 9;
     if (player) {
-      const { root, rider, rig, figure, wood, probes } = player;
+      const { root, figure, wood, probes, shaft } = player;
       root.visible = active && near > 0.62;
       const sit = smooth(0, 1, seat), pace = Math.hypot(speed, side);
       // On foot he turns to face the way he walks.
@@ -220,24 +223,21 @@ export function broom() {
       here.set(p.x, foot + figure.HEIGHT, p.z);
       onFoot.setFromEuler(spin.set(0, heading, 0, "YXZ"));
       if (swim > 0.01) {
-        // Swimming, he stretches out behind his own head.
-        const flat = swim * smooth(0.2, 1.8, pace), dive = p.y < -0.05 ? p.pitch : 0;
-        const tilt = flat * clamp((p.y > -0.05 ? 1.02 : 1.2) - dive, 0.15, 2.7) + swim * 0.1;
-        onFoot.setFromEuler(spin.set(tilt, heading, 0, "YXZ"));
-        const level = p.y - (p.y > -0.05 ? 0.34 + 0.06 * sin(t * 1.9) : 0.1);
-        probe.set(0, -0.74, 0).applyQuaternion(onFoot);
-        here.lerp(contact.set(p.x, level, p.z).add(probe), swim);
+        // He treads water upright and stretches out flat to swim.
+        const flat = smooth(0.3, 1.8, pace), under = p.y < -0.05;
+        onFoot.setFromEuler(spin.set(under ? -clamp(p.pitch, -1.2, 1.2) * flat * swim : 0, heading, 0, "YXZ"));
+        const level = p.y - (under ? 0.6 - 0.35 * flat : 1.05 - 0.45 * flat + 0.04 * sin(t * 1.9));
+        here.lerp(contact.set(p.x - sin(heading) * 0.35 * flat, level, p.z - cos(heading) * 0.35 * flat), swim);
       }
       onBroom.setFromEuler(spin.set(-p.flightPitch, Math.PI - p.yaw, p.flightBank, "YXZ"));
       saddle.set(p.x, p.y - 0.54 + 0.06 * sin(t * 2) * (p.landing ? 0.3 : 1), p.z);
       root.position.lerpVectors(here, saddle, sit);
       root.quaternion.slerpQuaternions(onFoot, onBroom, sit);
-      rider.position.lerpVectors(figure.offset, SEAT, sit);
-      rider.rotation.y = figure.turn + (0.2 - figure.turn) * sit;
+      figure.body.position.copy(figure.offset).multiplyScalar(1 - sit);
       // The broom shrinks away under him as he steps off.
       wood.visible = seat > 0.02;
       wood.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, seat)));
-      if (root.visible) figure.pose(dt, t, { pace: p.fly ? 0 : pace, swimming: p.swimming, seat: sit, ride: () => rig.pose(t, {}, -p.flightBank) });
+      if (root.visible) figure.pose(dt, t, { pace: p.fly ? 0 : pace, swimming: swim, seat: sit, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
       if (active && p.fly) {
         const surface = waterLevelAt(p.x, p.z);
         if (p.y < surface + 2.4) {

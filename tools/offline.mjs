@@ -17,6 +17,7 @@ const sport = Object.fromEntries(
     .filter((f) => f.endsWith(".glb") && f !== "bat.glb")
     .map((f) => [f, uri("quidditch/" + f, "model/gltf-binary")]),
 );
+sport["student.glb"] = uri("player/student.glb", "model/gltf-binary");
 let page = read("index.html");
 const js = page.match(/src="\/(assets\/index-.*?js)"/)[1];
 let code = read(js)

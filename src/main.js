@@ -228,6 +228,8 @@ function move(dt) {
     sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
   p.swimming=sub;
+  // Stepping sideways is a dodge, so it starts at a jog.
+  const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
   const scale = p.ride
     ? 0
     : p.fly
@@ -238,7 +240,7 @@ function move(dt) {
         ? (boost ? 9 : 4.6)
         : boost
           ? 8.2
-          : 2 + 2.3 * smooth(1.6, 3, stroll);
+          : 1.5 + 2.8 * (dodge ? 1 : smooth(1.2, 2.4, stroll));
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
     v = held("Space") - held("KeyC");
