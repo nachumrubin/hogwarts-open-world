@@ -409,14 +409,19 @@ export function nightlife(woods) {
   }
 
   // ---- Bats ---------------------------------------------------------------
-  const skin = flock("bat", { room: 44, near: [9], far: 60, dark: 0.8, material: { roughness: 0.75 },
-    fragment: "diffuseColor.rgb+=vec3(.012,.013,.018)*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);" });
-  const bats = Array.from({ length: 44 }, () => ({ at: V(), v: V(), yaw: 0, roll: 0, pitch: 0, k: random() * 99, size: between(0.62, 0.95), act: acting("Fly", random() * 2), out: false, jink: 0, jx: 0, jy: 0, jz: 0 }));
+  const skin = flock("bat", { room: 44, near: [9], far: 60, dark: 1, material: { roughness: 0.75 },
+    vertex: "varying float part_;\n", bend: "part_=part;", fragmentHead: "varying float part_;\n",
+    fragment: "diffuseColor.rgb*=1.7;",
+    // Moonlight catches the edges of their wings, and their eyes burn red.
+    glow: `float edge_=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.);
+      totalEmissiveRadiance+=diffuseColor.rgb*.4+vec3(.014,.017,.023)+vec3(.2,.235,.31)*edge_;
+      if(part_<1.5)totalEmissiveRadiance+=vec3(3.,.22,.06);` });
+  const bats = Array.from({ length: 44 }, () => ({ at: V(), v: V(), yaw: 0, roll: 0, pitch: 0, k: random() * 99, size: between(1.05, 1.5), act: acting("Fly", random() * 2), out: false, jink: 0, jx: 0, jy: 0, jz: 0 }));
   const burst = { wait: 24, age: 99, x: 0, z: 0 };
   function colony(dt, p, speed, t) {
     const cover = shadeAt(p.x, p.y, p.z), night = 1 - day.value, ground = height(p.x, p.z), over = p.y - ground;
     // Over the treetops they come out at dusk. Below, the gloom is enough.
-    const some = max(cover * (0.22 + 0.78 * night), wood(p.x, p.z) > 0.5 && over < 75 ? 0.8 * clamp(night * 1.6 - 0.3) : 0);
+    const some = max(cover * (0.42 + 0.58 * night), wood(p.x, p.z) > 0.5 && over < 75 ? 0.8 * clamp(night * 1.6 - 0.3) : 0);
     const want = floor(some * (detail.value === "Performance" ? 14 : 30));
     burst.age += dt;
     if (cover > 0.6 && !p.fly && speed > 0.6 && (burst.wait -= dt) < 0) {

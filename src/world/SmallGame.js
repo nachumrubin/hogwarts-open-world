@@ -8,6 +8,7 @@ import { nearTree, reserved } from "./WorldPopulator";
 import { cleared } from "./SanctuaryLand";
 import { den } from "./HollowLand";
 import { trails, waterLevelAt } from "./layout";
+import { lawns } from "./Thicket";
 import { scorched } from "./Lair";
 import { bog, canopy, glades, wood } from "./WoodLand";
 import { flock, acting, play } from "./Flock";
@@ -19,23 +20,27 @@ const steep = (x, z) => hypot(height(x + 1.5, z) - height(x - 1.5, z), height(x,
 const dry = (x, z) => height(x, z) > max(0.8, waterLevelAt(x, z) + 0.4);
 
 export function smallGame() {
-  const rabbits = flock("rabbit", { room: 26, near: [7, 20], far: 78, shadow: true, dark: 0.85 });
+  const rabbits = flock("rabbit", { room: 26, near: [7, 20], far: 78, shadow: true, dark: 1,
+    // Paler than life, with a soft edge of light, so they stand out on the forest floor.
+    fragment: "diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.8))*vec3(1.6,1.45,1.25);",
+    glow: "totalEmissiveRadiance+=diffuseColor.rgb*(.05+.22*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.));" });
   const monarchs = flock("butterfly", { room: 64, near: [4.5], far: 48, dark: 0.9, material: { roughness: 0.7 },
     // Sunlight comes through the wings.
     glow: "totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.72,.4)*.4*daylight;", fragment: "diffuseColor.rgb*=1.35;" });
   // Warrens lie a stone's throw from the trails, where the trees thin out.
   const warrens = seeded(31313, () => {
     const list = [];
-    for (let n = 0; n < 2600 && list.length < 34; n++) {
-      const trail = trails[floor(rand() * trails.length)], i = 1 + floor(rand() * (trail.length - 1)), k = rand(), a = range(0, 2 * PI), r = range(5, 19);
-      const x = trail[i - 1][0] + (trail[i][0] - trail[i - 1][0]) * k + cos(a) * r, z = trail[i - 1][1] + (trail[i][1] - trail[i - 1][1]) * k + sin(a) * r, members = 2 + floor(rand() * 4);
-      if (canopy(x, z) > 0.62 || bog(x, z) > 0.3 || path(x, z) < 4 || steep(x, z) > 0.3 || !dry(x, z)) continue;
+    for (let n = 0; n < 9000 && list.length < 48; n++) {
+      const trail = trails[floor(rand() * trails.length)], i = 1 + floor(rand() * (trail.length - 1)), k = rand(), a = range(0, 2 * PI), r = range(4.5, 11);
+      const x = trail[i - 1][0] + (trail[i][0] - trail[i - 1][0]) * k + cos(a) * r, z = trail[i - 1][1] + (trail[i][1] - trail[i - 1][1]) * k + sin(a) * r, members = 3 + floor(rand() * 4);
+      if (bog(x, z) > 0.3 || path(x, z) < 3.6 || steep(x, z) > 0.3 || !dry(x, z)) continue;
       if (reserved(x, z) || clearing(x, z) || cleared(x, z) || scorched(x, z, 30) || hypot(x - den.x, z - den.z) < 130) continue;
-      if (nearTree(x, z, (t, q) => q < (t.r + 2) ** 2) || list.some((w) => hypot(w.x - x, w.z - z) < 55)) continue;
+      if (nearTree(x, z, (t, q) => q < (t.r + 1.2) ** 2) || list.some((w) => hypot(w.x - x, w.z - z) < 48)) continue;
       list.push({ x, z, members, until: 0 });
     }
     return list;
   });
+  lawns.push(...warrens);
   const colony = [];
   function wake(w) {
     w.up = true;
@@ -43,7 +48,7 @@ export function smallGame() {
       const a = random() * 2 * PI, r = between(0.6, 3.6);
       const x = w.x + cos(a) * r, z = w.z + sin(a) * r;
       if (blocked(x, z)) continue;
-      colony.push({ w, x, z, yaw: random() * 6.28, speed: 0, act: acting("Idle", random() * 9), size: random() < 0.22 ? between(0.6, 0.72) : between(0.92, 1.12), mood: "graze", until: between(1, 8), at: new T.Vector3(), pitch: 0, lag: random() * 0.5 });
+      colony.push({ w, x, z, yaw: random() * 6.28, speed: 0, act: acting("Idle", random() * 9), size: random() < 0.22 ? between(0.95, 1.1) : between(1.4, 1.65), mood: "graze", until: between(1, 8), at: new T.Vector3(), pitch: 0, lag: random() * 0.5 });
     }
   }
   const blocked = (x, z) => !dry(x, z) || steep(x, z) > 0.75 || nearTree(x, z, (t, q) => q < (t.r + 0.3) ** 2);
