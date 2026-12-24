@@ -4,7 +4,7 @@ const read = (f) => readFileSync("dist/" + f, "utf8");
 const uri = (f, m) =>
   "data:" + m + ";base64," + readFileSync("dist/" + f).toString("base64");
 const art = Object.fromEntries(
-  readdirSync("dist/art").map((f) => [f, uri("art/" + f, "image/jpeg")]),
+  readdirSync("dist/art", { recursive: true }).filter((f) => f.endsWith(".jpg")).map((f) => [f, uri("art/" + f, "image/jpeg")]),
 );
 const wildlife = Object.fromEntries(
   readdirSync("dist/creatures").map((f) => [

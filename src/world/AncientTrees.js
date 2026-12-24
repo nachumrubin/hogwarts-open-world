@@ -2,7 +2,7 @@
 // thousand. Close trees are full meshes at two levels of detail. Everything
 // farther off is a light stand-in, so the canopy runs unbroken to the horizon.
 import * as T from "three";
-import { camera, clock, day, detail, paint, scene } from "../kit";
+import { artPath, camera, clock, day, detail, paint, scene } from "../kit";
 import { noise, rand, range, seeded, pick } from "../land";
 import { shroud } from "./HollowLand";
 
@@ -533,8 +533,8 @@ export function ancients(trees) {
   };
   let loading, sets;
   async function load() {
-    const loader = new T.TextureLoader(new T.LoadingManager()), url = import.meta.env.BASE_URL + "art/";
-    const [barkMap, normalMap] = await Promise.all(["bark_willow.jpg", "bark_willow_normal.jpg"].map((f) => loader.loadAsync(url + f)));
+    const loader = new T.TextureLoader(new T.LoadingManager());
+    const [barkMap, normalMap] = await Promise.all(["bark_willow", "bark_willow_normal"].map((f) => loader.loadAsync(artPath(f))));
     for (const m of [barkMap, normalMap]) { m.wrapS = m.wrapT = T.RepeatWrapping; m.anisotropy = 4; }
     barkMap.colorSpace = T.SRGBColorSpace;
     const pause = () => new Promise((done) => setTimeout(done));

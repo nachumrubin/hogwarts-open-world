@@ -6,9 +6,10 @@ export const clock = { value: 0 },
   day = { value: 1 };
 const loader = new T.TextureLoader(),
   maps = {};
+export const artPath = (key) => globalThis.labArt?.[key] || import.meta.env.BASE_URL + "art/" + key + ".jpg";
 export function texture(key) {
   if (!maps[key]) {
-    const path = globalThis.labArt?.[key] || import.meta.env.BASE_URL + "art/" + key + ".jpg";
+    const path = artPath(key);
     const t = globalThis.hostedLab && globalThis.queueLabArt
       ? globalThis.queueLabArt(path, loader)
       : loader.load(path);

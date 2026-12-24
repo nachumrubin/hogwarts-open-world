@@ -3,6 +3,7 @@ import {chunks,biome} from './world/TerrainManager'
 import { cover as coverArea, paintCover } from "./world/SanctuaryLand";
 import { paintWood, shadeAt } from "./world/WoodLand";
 import { shroud } from "./world/HollowLand";
+import * as G from "./world/GroundCover";
 import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
 import {createWater} from './world/WaterManager'
@@ -181,9 +182,10 @@ export function terrain() {
     "forrest_ground_01",
   ])
     texture(key);
+  G.layGround();
   const m = new T.MeshStandardMaterial({roughness:1})
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, {
+    Object.assign(s.uniforms, G.groundUniforms, {
       clock,
       zones:{value:biome},grass: { value: texture("sparse_grass") },
       soil: { value: texture("forest_ground_04") },
@@ -202,7 +204,7 @@ export function terrain() {
         "#include <begin_vertex>\n wp=(modelMatrix*vec4(position,1.)).xyz;",
       );
     s.fragmentShader =
-      shroud + "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover,woods;varying vec3 wp;\n" +
+      shroud + "uniform float clock;uniform sampler2D grass,soil,cliff,paving,zones,litter,mud,moss,cover,woods;varying vec3 wp;\n" + G.groundHead +
       s.fragmentShader.replace(
         "#include <map_fragment>",
         `
@@ -211,10 +213,12 @@ export function terrain() {
  vec3 st=texture2D(cliff,(uv+wp.y*vec2(.37,1.))*.067).rgb;
  vec3 rd=mix(texture2D(paving,uv*.24).rgb,b,.64)*vec3(1.8,1.47,1.17);
  vec3 base=mix(a*vec3(1.36,1.68,1.15),b*.61,gd.z)*gd.y*gd.y*1.5;
+ ${G.groundStart}${G.openCountry}
  float paved=1.-smoothstep(1.45,3.12,gd.x+(a.r-.12)*4.);
  vec2 field=(uv-vec2(-580.,50.)).yx;
  float turf=1.-smoothstep(.99,1.1,length(field/vec2(34.,55.)));
  base=mix(base,mix(rd,b*vec3(1.1,.96,.81),gd.z),paved*(1.-turf));
+ ${G.trodden}
  base=mix(base,a*vec3(1.12,2.4,1.59)*(.88+.18*smoothstep(-.3,.3,cos(field.y*.52))),turf);
  // Scuffed earth and contact shade follow the terrain under the roots.
  vec2 roots=uv-vec2(${willow.x.toFixed(1)},${willow.z.toFixed(1)});
@@ -233,6 +237,7 @@ export function terrain() {
  float wet=1.-smoothstep(22.1,23.3,wp.y+(leaf.r-.2)*1.6);
  float trod=paved*.85;
  vec3 floorColor=mix(leaf*vec3(.95,.9,.8),mire*vec3(1.,.93,.84),max(wet,trod));
+ ${G.bogBanks}
  floorColor*=1.-.42*wet;
  base=mix(base,floorColor,bog);
  }
@@ -248,8 +253,10 @@ export function terrain() {
  way*=(1.-smoothstep(-14.,-6.,lair.x))*step(-92.,lair.x);
  way=max(way,1.-smoothstep(1.2,2.9,gd.x+(b.r-.2)*3.));
  mould=mix(mould,texture2D(mud,uv*.3).rgb*vec3(.72,.66,.58),way*.8);
+ ${G.forestFloor}
  base=mix(base,mould*mix(1.25,1.05,den(wp)),under);
  }
+ ${G.clearingsCover}
  // The unicorn sanctuary: deep turf and moss, a worn track and a damp shore.
  vec2 glen=(uv-vec2(${coverArea.x.toFixed(1)},${coverArea.z.toFixed(1)}))/${coverArea.size.toFixed(1)};
  if(max(abs(glen.x),abs(glen.y))<.49){
@@ -269,19 +276,19 @@ export function terrain() {
  base=mix(base,earth,smoothstep(.25,.75,kind.r+(b.r-.2)*.8));
  base=mix(base,earth*vec3(.52,.55,.5),kind.b);
  }
- float slope=abs(inverseTransformDirection(vNormal,viewMatrix).y);
- base=mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y));base=mix(st*vec3(.65,.73,.79)*mix(1.,.5,under),base,smoothstep(.64,.86,slope+under*.12));
- base=mix(base,vec3(.89,.9,1.),smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope));
+ base=mix(base,mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y)),1.-laid);
+ ${G.waterside}${G.cliffs}${G.snowfield}
  if(wp.y<0.){
  vec2 p=wp.xz*2.3;
  vec2 n=p+sin(p.yx*1.4+clock*.83)+.33*cos(p*3.1-clock);
  float f=pow(1.-abs(sin(n.x+.58*sin(n.y))+cos(n.y+clock*.4))*.5,12.);
  vec3 sand=vec3(.37,.34,.23)*(.65+st.r+.08*sin(p.x*2.+sin(p.y)));
+ ${G.shallows}
  base=mix(base*vec3(.55,1.73,1.66),sand,smoothstep(.76,.96,slope)*smoothstep(-18.,-1.,wp.y));
  base+=vec3(.19,.29,.23)*f;
  }
  diffuseColor.rgb*=base;`,
-      );
+      ).replace("#include <normal_fragment_maps>", G.relief);
   };
   chunks(scene,m);
 }

@@ -150,7 +150,7 @@ function ash(root) {
       float cracks(vec2 p){float a=abs(f2(p*.55)-.47),b=abs(f2(p*1.4+31.)-.48);return max(1.-smoothstep(.0,.016,a),.35*(1.-smoothstep(0.,.012,b))*step(.5,n2(p*.4)));}\n`,
     fragment: `float away_=length(hp.xz-vec2(${lair.x}.,${lair.z}.)),rough_=f2(hp.xz*.8),fine_=f2(hp.xz*5.);
       diffuseColor.rgb=mix(vec3(.012,.010,.009),vec3(.085,.08,.076),smoothstep(.42,.72,rough_)*(.4+.6*fine_));
-      diffuseColor.a=smoothstep(${(lair.r + 3.6).toFixed(1)},${(lair.r - 4.5).toFixed(1)},away_+7.*(rough_-.45));`,
+      diffuseColor.a=smoothstep(${(lair.r + 3.6).toFixed(1)},${(lair.r - 4.5).toFixed(1)},away_+7.*(rough_-.45))*(.42+.4*rough_);`,
   });
   const inner = material.onBeforeCompile;
   material.onBeforeCompile = (s) => {

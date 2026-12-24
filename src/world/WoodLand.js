@@ -49,13 +49,15 @@ export function shadeAt(x, y, z) {
   const h = getHeightAt(x, z);
   return max(pit, c * smooth(31, 17, y - h));
 }
-// One texel is about 2.4 m. Red is forest floor, green the glades, blue the bog.
+// One texel is about 2.4 m. Red is forest floor, green the glades, blue the bog,
+// alpha the moor.
 export function paintWood(n = 1024) {
   const data = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n - 0.5) * 2500, z = ((j + 0.5) / n - 0.5) * 2500, w = wood(x, z);
-    if (!w) continue;
     const k = (j * n + i) * 4;
+    if (x > bounds.left && x < bounds.right && z > bounds.top && z < bounds.bottom) data[k + 3] = 255 * moor(x, z);
+    if (!w) continue;
     data[k] = 255 * w;
     data[k + 1] = 255 * glades(x, z);
     data[k + 2] = 255 * bog(x, z);
