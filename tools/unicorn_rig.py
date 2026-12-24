@@ -55,9 +55,9 @@ def coat():
     grain = np.asarray(Image.open(work / 'fur.png').convert('L').resize((n, n), Image.LANCZOS), 'f4') / 255
     grain -= blur(grain, 5)
     patches, mottle, fine = noise(170, n, 1), noise(46, n, 2), noise(9, n, 3)
-    # A grey horse gone white: ivory hair over darker skin, never paper white.
-    c = np.tile(rgb('d8d4c4'), (n, n, 1))
-    c = mix(c, rgb('cbbfac'), smooth(patches, .35, .75) * .55)
+    # A white horse: clean hair over darker skin, with only a breath of grey.
+    c = np.tile(rgb('f3f1ea'), (n, n, 1))
+    c = mix(c, rgb('e6dfd2'), smooth(patches, .35, .75) * .5)
     # Faint dapples over the quarters, barrel and shoulder.
     cells = np.random.default_rng(8).random((520, 2)) * n
     yy, xx = np.mgrid[0:n:4, 0:n:4]
@@ -65,12 +65,12 @@ def coat():
     d.sort(-1)
     ring = np.asarray(Image.fromarray((smooth(d[..., 1] - d[..., 0], 2, 30) * 255).astype('u1')).resize((n, n), Image.BICUBIC), 'f4') / 255
     flank = smooth(z, 6.5, 9) * (1 - smooth(z, 12.2, 13.4)) * smooth(np.abs(x), .9, 1.8) * (y > -4.5)
-    c = mix(c, rgb('888a89'), (1 - ring) * flank * (.1 + .2 * smooth(mottle, .3, .7)))
+    c = mix(c, rgb('888a89'), (1 - ring) * flank * (.05 + .1 * smooth(mottle, .3, .7)))
     # Points: smoky knees, hocks and pasterns, then the stain of wet grass.
     leg = 1 - smooth(z, 2.2, 7.2)
-    c = mix(c, rgb('7f7a78'), leg * (.26 + .22 * mottle))
-    c = mix(c, rgb('6c5a43'), (1 - smooth(z, .6, 3.6)) * smooth(mottle * .6 + fine * .4, .3, .75) * .5)
-    c = mix(c, rgb('8a765a'), (1 - smooth(z, 6.5, 8.4)) * smooth(z, 5, 7) * smooth(patches, .3, .8) * .28)
+    c = mix(c, rgb('7f7a78'), leg * (.1 + .14 * mottle))
+    c = mix(c, rgb('6c5a43'), (1 - smooth(z, .6, 3.6)) * smooth(mottle * .6 + fine * .4, .3, .75) * .3)
+    c = mix(c, rgb('8a765a'), (1 - smooth(z, 6.5, 8.4)) * smooth(z, 5, 7) * smooth(patches, .3, .8) * .12)
     # Bare skin round the lips, nostrils, eyes and inside the ears. Paler below.
     skin = skin * np.where(y < -6, 1, .45)
     c = mix(c, rgb('6d5f60'), smooth(skin, .08, .75) * (.74 + .2 * mottle))
@@ -83,7 +83,7 @@ def coat():
     c = mix(c, rgb('75675a'), hoof * rings * .35)
     c = mix(c, rgb('5b4a35'), hoof * (1 - smooth(z, 0, .3)) * .6)
     c *= (1 + grain * (1.5 - hoof) * .55)[..., None]
-    c *= (.94 + .1 * fine)[..., None]
+    c *= (.955 + .07 * fine)[..., None]
     c *= mix(np.ones(3, 'f4'), rgb('7a6456'), (1 - ao) * .85)
     rough = .9 - .16 * smooth(skin, .4, 1) - .26 * hoof + .05 * (mottle - .5)
     # Mouth lining and cavities baked from the wrong side stay flat.
@@ -132,9 +132,9 @@ def atlas():
         a, b = int(u * n), int((u + w) * n)
         al, sh, le = strands(b - a, n, 20 + i, (.3, .45, .6, .4)[i])
         t = np.linspace(0, 1, n)[:, None]
-        tone = mix(np.tile(rgb('91877b'), (n, b - a, 1)), rgb('e0d9cb'), sh)
+        tone = mix(np.tile(rgb('b3aca1'), (n, b - a, 1)), rgb('f6f3eb'), sh)
         tone = mix(tone, rgb('8c8072'), np.broadcast_to((1 - smooth(t, 0, .1)) * .45, sh.shape))
-        tone = mix(tone, rgb('b7a88e'), np.broadcast_to(smooth(t, .6, 1) * .45, sh.shape))
+        tone = mix(tone, rgb('d3c8b4'), np.broadcast_to(smooth(t, .6, 1) * .4, sh.shape))
         colour[:, a:b], alpha[:, a:b], orm[:, a:b, 1] = tone, al, .82
         nor[:, a:b, 0] = le
         nor[:, a:b] = unit(nor[:, a:b])
@@ -381,6 +381,7 @@ wrap = lambda a: np.arctan2(np.sin(a), np.cos(a))
 toe = [game(E[k]) for k in ('DEF-kopytoprzod.L', 'DEF-kopytoprzod.R', 'DEF-t-palec.002.L', 'DEF-t-palec.002.R')]
 for t in toe: t[1] = 0
 
+LEGS = [[f'{n}{i}' for n in (['Shoulder', 'Arm', 'Knee', 'Cannon', 'Pastern', 'Hoof'] if i < 2 else ['Thigh', 'Shin', 'Cannon', 'Pastern', 'Hoof'])] for i in range(4)]
 def two(a, c, l1, l2, bend):
     """Where the middle joint goes between a and c. bend is +1 for a joint that points forward."""
     v = c - a
@@ -395,7 +396,7 @@ def two(a, c, l1, l2, bend):
 def leg(i, hip, tip, hoof, pastern, swing=0):
     """Turn a toe position into the pitch of every bone, hip to hoof."""
     front = i < 2
-    names = [f'{n}{i}' for n in (['Shoulder', 'Arm', 'Knee', 'Cannon', 'Pastern', 'Hoof'] if front else ['Thigh', 'Shin', 'Cannon', 'Pastern', 'Hoof'])]
+    names = LEGS[i]
     p = [flat(at[n]) for n in names] + [flat(toe[i])]
     link = [b - a for a, b in zip(p, p[1:])]
     size = [np.linalg.norm(v) for v in link]
@@ -456,8 +457,12 @@ def step(u, duty, travel, lift, front):
     hoof = (1.25 if front else .95) * fold + .5 * start - .1 * smooth(s, .75, .95) * (1 - smooth(s, .95, 1))
     return fwd, up, hoof, .7 * fold + .32 * start, np.sin(pi * s)
 
-CLIPS = dict(Idle=6, Walk=1.36, Trot=.74, Graze=7, Listen=4.5)
-STRIDE = dict(Walk=1.32, Trot=2.25)
+CLIPS = dict(Idle=6, Walk=1.36, Trot=.74, Graze=7, Listen=4.5, Gallop=.56, Lie=8, Down=2.7, Up=2.2)
+STRIDE = dict(Walk=1.32, Trot=2.25, Gallop=2.95)
+ONCE = ('Down', 'Up')
+# How far the trunk sinks to rest, and the pitch of each folded leg from hip to hoof.
+SINK = .81
+FOLD = [[.1, .15, -1.62, 1.5, 1.95, 2.0], [-1.12, .82, -1.42, -1.05, -.8]]
 reported = {}
 def sample(a, t):
     ph = t * 2 * pi
@@ -467,13 +472,16 @@ def sample(a, t):
     move = np.zeros(3)
     gait = a in STRIDE
     trot = a == 'Trot'
+    run = a == 'Gallop'
+    # Horses kneel first, and get up front end first.
+    lie = dict(Lie=(1, 1), Down=(smooth(t, .05, .55), smooth(t, .42, .97)), Up=(1 - smooth(t, .03, .5), 1 - smooth(t, .36, .92))).get(a, (0, 0))
     # Feet first: toe offset, height, hoof and pastern pitch.
     feet = [(0, 0, 0, 0, 0)] * 4
     if gait:
-        duty = .4 if trot else .64
+        duty = .33 if run else .4 if trot else .64
         travel = STRIDE[a] * duty
-        late = [0, .5, .5, 0] if trot else [.25, .75, 0, .5]
-        feet = [step((t + 1 - late[i]) % 1, duty, travel, (.16 if trot else .1) if i < 2 else (.14 if trot else .075), i < 2) for i in range(4)]
+        late = [.36, .49, 0, .11] if run else [0, .5, .5, 0] if trot else [.25, .75, 0, .5]
+        feet = [step((t + 1 - late[i]) % 1, duty, travel, (.27 if run else .16 if trot else .1) if i < 2 else (.22 if run else .14 if trot else .075), i < 2) for i in range(4)]
     beat = 2 * ph
     if a == 'Walk':
         move = np.array([.012 * np.sin(ph - .4), -.03 + .011 * np.cos(beat + 2.2), 0])
@@ -489,6 +497,28 @@ def sample(a, t):
         r['Pelvis'] = [.03 + .014 * np.sin(beat), .018 * v, .02 * u]
         nod = .018 * np.sin(beat + .6)
         neck, head = .02 + nod, -.02 - nod
+    elif run:
+        # The back rounds and the trunk rocks as the hind legs and forelegs take over.
+        rock = np.sin(ph - .25)
+        move = np.array([0, -.06 + .05 * np.cos(ph + 1.05), 0])
+        r['Chest'] = [.075 * rock, 0, .015 * v]
+        r['Loin'] = [-.1 * np.cos(ph - .5), 0, 0]
+        r['Pelvis'] = [-.1 * np.cos(ph - .7), 0, 0]
+        neck, head = .34 - .1 * np.sin(ph - .1), -.3 + .06 * np.sin(ph - .1)
+    elif a in ('Lie', 'Down', 'Up'):
+        front, back = lie
+        breath = wave(2) if a == 'Lie' else 0
+        # The trunk hangs between the shoulders and the hips.
+        ahead, behind = .33, .69
+        move = np.array([0, -SINK * (front * behind + back * ahead) / (ahead + behind) - .006 * (1 - front) + .006 * breath, .05 * front])
+        tip = np.arctan2(SINK * (front - back), ahead + behind)
+        r['Chest'] = [tip + .006 * breath, 0, .1 * back + .004 * breath]
+        r['Pelvis'] = [-.05 * back, .06 * back, .06 * back]
+        doze = (.5 - .5 * np.cos(ph)) if a == 'Lie' else 0
+        effort = np.sin(pi * t) if a != 'Lie' else 0
+        neck = .3 + .1 * back + .16 * doze - tip * .8 - (.22 * effort if a == 'Up' else 0)
+        head = .06 + .1 * doze - tip * .2
+        feet = [(0, 0, 0, 0, 0), (.02 * (1 - back), 0, 0, 0, 0), (0, 0, 0, 0, 0), (.1 if a == 'Down' and back < 1 else 0, 0, 0, 0, 0)]
     elif a == 'Graze':
         # One foreleg forward and the chest a little lower to reach the grass.
         move = np.array([0, STOOP[1], .02 + .008 * v])
@@ -512,15 +542,17 @@ def sample(a, t):
         chew = wave(5)
         neck, head = GRAZE[0] + .012 * v, GRAZE[1] + .018 * chew
         shares, sway = BOW, .05 * v
-    else: shares, sway = (.42, .28, .2, .1), dict(Idle=.05, Listen=.1).get(a, .014) * v
+    else: shares, sway = (.42, .28, .2, .1), dict(Idle=.05, Listen=.1, Lie=.07).get(a, .014) * v
     r['Chest'][0] += 0
     for i, s in enumerate(shares): r[f'Neck{i}'] = [neck * s, sway * s, sway * .3 * s]
-    r['Head'] = [head, dict(Listen=.2, Idle=.06).get(a, .02) * np.sin(ph + .5), .03 * v if a != 'Graze' else .05 * wave(1, .8)]
+    r['Head'] = [head, dict(Listen=.2, Idle=.06, Lie=.09).get(a, .02) * np.sin(ph + .5), .03 * v if a != 'Graze' else .05 * wave(1, .8)]
     # Ears turn on their own.
     flick = lambda c, w: np.exp(-((t - c) / w) ** 2)
     for i, s in enumerate((1, -1)):
         e = [0, 0, 0]
         if a == 'Idle': e = [-.12 - .22 * flick(.3 + .33 * i, .035), s * (.25 + .2 * flick(.7 - .2 * i, .08)), 0]
+        elif a == 'Lie': e = [-.2 - .2 * flick(.25 + .4 * i, .03), s * (.4 + .3 * flick(.6 - .3 * i, .05)), 0]
+        elif run: e = [-.75, s * .1, 0]
         elif a == 'Graze': e = [-.25 + .3 * flick(.4 + .3 * i, .04), s * (.45 + .5 * flick(.55 - .3 * i, .05)), 0]
         elif a == 'Listen': e = [.12, -s * .12 + .45 * s * flick(.35 + .3 * i, .07), 0]
         else: e = [-.1, s * (.2 + .12 * v), 0]
@@ -542,19 +574,22 @@ def sample(a, t):
             if b.startswith('Tail'):
                 k = int(b[-1])
                 swish = np.sin(ph * (1 if gait else 2) - .75 * k)
-                if a in ('Idle', 'Graze'): swish = swish * (.35 + .9 * flick(.5, .16))
-                amp = (.05 if trot else .045 if gait else .075) * k
-                pitch = (.3 if trot else .06 if gait else 0) * (1.1 - .2 * k) + (.03 * np.sin(beat - .7 * k) if gait else 0)
+                # A resting tail lies back along the ground.
+                pitch += lie[1] * (.35, 1.0, 1.42)[k - 1]
+                if a in ONCE: swish = 0
+                if a in ('Idle', 'Graze', 'Lie'): swish = swish * (.35 + .9 * flick(.5, .16))
+                amp = (.035 if run else .05 if trot else .045 if gait else .075) * k
+                pitch = (.95 if run else .3 if trot else .06 if gait else 0) * (1.1 - .2 * k) + (.03 * np.sin(beat - .7 * k) if gait else 0)
                 roll = amp * swish
             else:
                 k = 0 if b == 'Forelock' else int(b[-1])
                 tip = 'Tip' in b
                 if gait:
-                    pitch = (.2 if trot else .05) * (1.35 if tip else 1) + (.09 if trot else .035) * np.sin(beat - .5 * k - (1.0 if tip else 0))
+                    pitch = (.62 if run else .2 if trot else .05) * (1.35 if tip else 1) + (.13 if run else .09 if trot else .035) * np.sin(beat - .5 * k - (1.0 if tip else 0))
                     roll = (.05 if trot else .035) * np.sin(ph - .4 * k - (.8 if tip else 0))
                 else: roll = .016 * wave(2, -.6 * k - (.8 if tip else 0))
                 pitch += .12 * sum(r[f'Neck{j}'][0] for j in range(4)) if a != 'Graze' else .1
-                if a == 'Graze':
+                if a == 'Graze' or max(lie) > 0:
                     # The long locks fold where they meet the grass.
                     room = where[b][1] - .03
                     length = (3.6 if not tip else 4.6) * UNIT if b != 'Forelock' else 4.6 * UNIT
@@ -571,14 +606,21 @@ def sample(a, t):
         base = flat(toe[i])
         # A tipped hoof stands on its toe, so the toe is the point that is placed.
         aim = np.array([base[0] + fwd, up])
-        pitches, fetlock = leg(i, flat(hip), aim, hoof, pastern, swing)
-        here = hip
+        fold = float(lie[i // 2])
+        # Forelegs tuck early. Hind hooves stay planted until the last moment.
+        bent = float(smooth(fold, 0, .62) if i < 2 else smooth(fold, .66, 1))
+        if bent == 1: pitches = dict.fromkeys(LEGS[i], 0)
+        else: pitches, fetlock = leg(i, flat(hip), aim, hoof, pastern, swing)
+        if fold:
+            pitches = {b: (1 - bent) * x + bent * f for (b, x), f in zip(pitches.items(), FOLD[i // 2])}
         for b, angle in pitches.items():
-            w = qx(angle)
+            # Folded hind legs lie out to the sides.
+            w = mul(euler(0, 0, fold * (.3 if i > 1 else .08) * (1 if i % 2 == 0 else -1)), qx(angle))
             local[b] = mul(inv(q[parent[b]]), w)
             q[b], where[b] = w, (hip if b == first else where[parent[b]] + turn(q[parent[b]], at[b] - at[parent[b]]))
         end = where[f'Hoof{i}'] + turn(q[f'Hoof{i}'], toe[i] - at[f'Hoof{i}'])
-        slip = max(slip, np.hypot(*(flat(end) - aim)))
+        if not fold: slip = max(slip, np.hypot(*(flat(end) - aim)))
+    where['low'] = min(where[f'{n}{i}'][1] for i in range(4) for n in ('Cannon', 'Pastern', 'Hoof'))
     where['mouth'] = where['Head'] + turn(q['Head'], game((0, -10.25, 11.75)) - at['Head'])
     where['horn'] = where['Horn'] + turn(q['Horn'], game((0, -13.72, 17.16)) - at['Horn'])
     return local, move, where, slip
@@ -642,9 +684,9 @@ def build():
     g['skins'] = [dict(joints=list(range(1, len(bones) + 1)), inverseBindMatrices=attr(np.array(ibm, 'f4'), 'MAT4'), skeleton=1)]
     reach_grass()
     for a, length in CLIPS.items():
-        count = max(32, int(length * 14)) if a in STRIDE else int(length * 12)
+        count = max(32, int(length * 14)) if a in STRIDE else int(length * (20 if a in ONCE else 12))
         ts = np.linspace(0, 1, count + 1)
-        frames = [sample(a, t % 1) for t in ts]
+        frames = [sample(a, t if a in ONCE else t % 1) for t in ts]
         time = attr((ts * length).astype('f4'), 'SCALAR', True)
         track = dict(name=a, channels=[], samplers=[])
         if a in STRIDE: track['extras'] = dict(stride=STRIDE[a])
@@ -662,7 +704,7 @@ def build():
             add(b, 'rotation', qs)
         add('Chest', 'translation', [at['Chest'] + fr[1] for fr in frames])
         g['animations'].append(track)
-        print(a, count, 'keys, worst hoof miss %.1f mm,' % (1000 * max(fr[3] for fr in frames)), 'largest turn between keys %.2f' % jump, worst, 'lips %.2f' % min(fr[2]['mouth'][1] for fr in frames), 'horn tip', frames[0][2]['horn'].round(2))
+        print(a, count, 'keys, worst hoof miss %.1f mm,' % (1000 * max(fr[3] for fr in frames)), 'largest turn between keys %.2f' % jump, worst, 'joints %.2f' % min(fr[2]['low'] for fr in frames), 'lips %.2f' % min(fr[2]['mouth'][1] for fr in frames), 'horn tip', frames[0][2]['horn'].round(2))
     g['images'] = [dict(bufferView=push(b), mimeType='image/webp') for b in images]
     g['textures'] = [dict(extensions=dict(EXT_texture_webp=dict(source=i))) for i in range(3)]
     g['materials'] = [dict(name='Coat', doubleSided=True, alphaMode='MASK', alphaCutoff=.42, normalTexture=dict(index=1), occlusionTexture=dict(index=2), pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=2), metallicFactor=0, roughnessFactor=1))]

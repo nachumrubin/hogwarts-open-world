@@ -95,6 +95,8 @@ The woods are one continuous forest. The glades, bog, highlands and hollow are o
 #### Wildlife and magic plants
 
 - `src/world/Nightlife.js` runs the crows, owls and bats. Crows sit in bare trees or peck on the trails, and take off together when you come close. Owls use the rigged owl, turn their heads to follow you and glide to another bough if you get too near. Bats come out in deep shade and after dusk. Animals settle only behind the player or far off in the mist.
+- `src/world/Dragon.js` runs the black dragon in its burnt clearing, off the trails in the middle of the forest. It follows you with its eyes, growls when you come close and breathes fire over your head if you stay. `src/world/Lair.js` holds the position, and a thin column of smoke marks it from the air.
+- `src/world/SmallGame.js` runs rabbits, which graze near the trails and bolt when you hurry towards them, and monarch butterflies on open ground by day.
 - `src/world/Witchflora.js` places moonflowers, crystals and giant mushrooms from a seed, mostly off the path. They glow more at night and as you come closer. It also puts a rune gate where a trail enters the forest, Unicorn Glades, Thestral Bog or the highlands. The runes flare as you walk through.
 - The plants and gate in `src/assets/charms` are private Meshy models supplied by the owner: Moonlit Frostbloom, Crystal Mushroom Caverns and Runebound Archway. Their textures were reduced to 1024 px. Meshoptimizer builds lighter copies when they load.
 
@@ -106,13 +108,20 @@ The hollow is a wooded pit about 160 m across. The path drops from the rim into 
 - `src/world/Hollow.js` plants the pit's own trees and makes the silk, wrapped prey, bones, thorns, watching eyes, spiderlings, mist and the dropped lantern. It loads when the player comes within 480 m.
 - `src/world/HollowHunters.js` runs two spiders that keep pace behind the player and freeze when seen, and one that lowers itself over the path. None of them attack.
 
+### Animals in flocks
+
+`tools/menagerie.mjs` turns an animated GLB into a `.flock.gz` file with two or three levels of detail, one texture sheet and the bone matrices of every frame. `src/world/Flock.js` draws any number of them from one mesh, each in its own pose. Run `node tools/menagerie.mjs <folder of GLBs> [animal ...]` to rebuild them, with `CHROME_PATH` set if Chromium is not in the usual place.
+
+- `src/world/Geese.js` runs the greylag geese. Gaggles graze the shores of the Great Lake, fly out to the water when crowded and come back later. A skein circles the lake by day.
+- `src/world/LakeLife.js` runs the shoals of roach, the sea turtles and the three glowing predators in the deepest water. They come to look at a swimmer, then dart away.
+
 ### Unicorn sanctuary
 
 The sanctuary is a sunken meadow about 90 m east of Unicorn Glades, with a spring-fed pool under a bank and a hollow fallen giant that serves as a second way in.
 
 - `src/world/SanctuaryLand.js` holds the plan: hollow, pool, deer track, fallen giant and resting places. It reshapes the terrain when the game loads, so the heightmap files stay as they are.
 - `src/world/Sanctuary.js` builds the trees, rocks, giant, spring, plants and light. The model file loads when the player comes within 520 m, and small plants grow only in nearby cells.
-- `src/world/SanctuaryHerd.js` runs the five unicorns. They graze, drink, rest and play by time of day and weather. Running or flying low unsettles them. Standing still builds trust, which brings the foal and then the lead mare closer.
+- `src/world/SanctuaryHerd.js` runs the five unicorns. They graze, drink, rest and play by time of day and weather, lie down to sleep and gallop when startled. Running or flying low unsettles them. Standing still builds trust, which brings the foal and then the lead mare closer.
 - `src/world/SanctuaryLife.js` adds songbirds, butterflies, dragonflies, fireflies, falling leaves and a roosting owl.
 
 To rebuild the models, download the 1k glTF files of the sanctuary models credited under Sources and rights, then run `node tools/build-sanctuary.mjs <models folder> src/assets/sanctuary/sanctuary.glb`.
@@ -187,7 +196,11 @@ This is a playable vertical slice. The hall and library have interiors. Other wi
 
 ## Sources and rights
 
-Eight private Meshy remeshes supplied by the owner are listed in rigs/sources.json. The unicorns are adapted from [Unicorn (of Jill Janus)](http://www.blendswap.com/blends/view/72281) by ikkiz, [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/). See [the notice](public/licenses/unicorn.txt) for the changes. They use custom skeletons and animation clips. Other structures, models, foliage, interface, effects and audio were built for this project. The fictional place names belong to their respective rights holders. This is a fan project with no official affiliation. No game files, film stills or Reddit media are distributed.
+Eight private Meshy remeshes supplied by the owner are listed in rigs/sources.json. The unicorns are adapted from [Unicorn (of Jill Janus)](http://www.blendswap.com/blends/view/72281) by ikkiz, [CC BY 3.0](http://creativecommons.org/licenses/by/3.0/). See [the notice](public/licenses/unicorn.txt) for the changes. The unicorns and the Meshy animals use custom skeletons and animation clips.
+
+Eight more animals come from Sketchfab. Under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Monarch Butterfly (Danaus plexippus) - Animated](https://sketchfab.com/3d-models/monarch-butterfly-danaus-plexippus-animated-9682aebc9f93491b9cf1d0b2f021a87f) by Animal Animator, [Sea Turtle](https://sketchfab.com/3d-models/sea-turtle-23dcb315dea44f5082b020b04710bd31) by Eloi, [Animated Low poly Fish](https://sketchfab.com/3d-models/animated-low-poly-fish-64adc2e5a4be471e8279532b9610c878) by Atlas, [Bat](https://sketchfab.com/3d-models/bat-28af38de4d2c401d809148c7f63a73f9) by matisosanimation, [Alien Fish (animated)](https://sketchfab.com/3d-models/alien-fish-animated-f7f672a642fe4734a889d9482a3d8144) by Jungle Jim. Under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), which **does not allow commercial use**: [GOOSE - Realistic 3D Model (DEMO FREE)](https://sketchfab.com/3d-models/goose-realistic-3d-model-demo-free-0f5568c57ed84f02a5cc790ba16f5abc) by WildMesh 3D, [RABBIT - Realistic 3D Model (DEMO FREE)](https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-d70284ea0d7644988bdcd327c3ffb59a) by WildMesh 3D, [Black Dragon with Idle Animation](https://sketchfab.com/3d-models/black-dragon-with-idle-animation-fb0053a2e59b43868e934c239bf4eb36) by 3DHaupt. See [the notice](public/licenses/animals.txt) for the changes.
+
+Other structures, models, foliage, interface, effects and audio were built for this project. The fictional place names belong to their respective rights holders. This is a fan project with no official affiliation. No game files, film stills or Reddit media are distributed.
 
 Photographic material is from [Poly Haven under CC0](https://polyhaven.com/license). The sky is [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky). The surface maps use [Castle Brick 01](https://polyhaven.com/a/castle_brick_01), [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), [Forest Ground 04](https://polyhaven.com/a/forest_ground_04), [Mossy Cobblestone](https://polyhaven.com/a/mossy_cobblestone), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Sparse Grass](https://polyhaven.com/a/sparse_grass), [Forest Leaves 03](https://polyhaven.com/a/forest_leaves_03) and [Brown Mud 03](https://polyhaven.com/a/brown_mud_03). Maps have been resized or recompressed. The unicorn sanctuary adds the models [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Fern 02](https://polyhaven.com/a/fern_02), [Shrub Sorrel 01](https://polyhaven.com/a/shrub_sorrel_01), [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02), [Rock Face 01](https://polyhaven.com/a/rock_face_01) and [Rock Face 02](https://polyhaven.com/a/rock_face_02), simplified and with the tree crown rebuilt from its own fronds, and the textures [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01), used there, [Bark Willow](https://polyhaven.com/a/bark_willow), used in Aragog's Hollow, and [Jolcham Oak Bark 01](https://polyhaven.com/a/jolcham_oak_bark_01).
 

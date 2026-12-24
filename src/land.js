@@ -1,3 +1,4 @@
+import { scorched } from "./world/Lair";
 import { clearings } from "./refuges";
 import { wood, glades, bog } from "./world/WoodLand";
 import { openness } from "./world/SanctuaryLand";
@@ -111,6 +112,7 @@ export const places = [
   ["Whomping Willow", willow.x + 13, willow.z + 28, -0.433, 0.36],
 ];
 export function location(x, y, z) {
+  if (scorched(x, z, 4) && y < height(x, z) + 40) return "Dragon’s Lair";
   if (hypot(x - willow.x, z - willow.z) < 34) return "Whomping Willow";
   if (openness(x, z) > 0.45 && y < height(x, z) + 40) return "Unicorn Sanctuary";
   if (hypot(x - island.x, z - island.z) < 17 && y > -2) return "Siren’s Rest";

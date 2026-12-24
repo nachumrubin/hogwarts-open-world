@@ -17,12 +17,12 @@ const angle = (a) => atan2(sin(a), cos(a));
 
 // Foals are born gold, turn silver in their second year and white when grown.
 const family = [
-  { name: "mare", scale: 1, tint: 0xf9faee, offset: 0.1 },
+  { name: "mare", scale: 1, tint: 0xfdfdf8, offset: 0.1 },
   { name: "foal", scale: 0.56, tint: 0xffcf86, offset: 1.1,
     build: { Head: 1.14, Horn: 0.3, Mane0: 0.5, Mane1: 0.5, Mane2: 0.5, Mane3: 0.5, Forelock: 0.55, Tail1: 0.72 } },
-  { name: "stallion", scale: 1.1, tint: 0xf8fbf4, offset: 2.3 },
-  { name: "aunt", scale: 0.95, tint: 0xf8ecd4, offset: 3.4 },
-  { name: "yearling", scale: 0.8, tint: 0xc3cede, offset: 4.2,
+  { name: "stallion", scale: 1.1, tint: 0xfcfdfa, offset: 2.3 },
+  { name: "aunt", scale: 0.95, tint: 0xfbf4e6, offset: 3.4 },
+  { name: "yearling", scale: 0.8, tint: 0xe0e5ee, offset: 4.2,
     build: { Head: 1.05, Horn: 0.7, Mane0: 0.75, Mane1: 0.75, Mane2: 0.75, Mane3: 0.75, Tail1: 0.88 } },
 ];
 const pastures = [[590, -146], [582, -140], [600, -151], [573, -147], [593, -163], [580, -132], [606, -146]];
@@ -106,7 +106,7 @@ export function herd() {
     const rate = a.goal ? 2.3 : 1.35;
     if (abs(off) > 0.03) a.yaw += clamp(off * 3, -rate, rate) * dt;
     want *= max(0, cos(off));
-    a.speed += clamp(want - a.speed, -dt * 3.4, dt * 2);
+    a.speed += clamp(want - a.speed, -dt * 4.5, dt * (pace > 4 ? 4 : 2));
     if (a.speed > 0.02) {
       const x = a.x + sin(a.yaw) * a.speed * dt, z = a.z + cos(a.yaw) * a.speed * dt;
       if (blocked(a, x, z, a.goal?.[3])) {
@@ -128,11 +128,43 @@ export function herd() {
     body.rotation.y = a.yaw;
     const pitch = -atan2(front - back, 2 * reach);
     body.rotation.x += (pitch - body.rotation.x) * min(1, dt * 5);
+    if (a.bed) {
+      // Lying down, or on the way. Foals and yearlings are quicker about it.
+      const clip = a.bed === "lie" ? "Lie" : a.bed === "down" ? "Down" : "Up";
+      actor.pose(clip, 1, a.bed === "lie" ? null : a.bedTime);
+      return;
+    }
     if (a.speed > 0.1 || (abs(off) > 0.3 && !a.goal)) {
-      const trot = a.speed > 1.7 && actor.actions?.Trot, clip = trot ? "Trot" : "Walk";
+      const size = sqrt(a.scale), clip = a.speed > 3.6 * size && actor.actions?.Gallop ? "Gallop" : a.speed > 1.7 && actor.actions?.Trot ? "Trot" : "Walk";
       const length = actor.actions?.[clip]?.getClip().duration ?? 1.49;
       actor.pose(clip, clamp((max(a.speed, 0.45) * length) / (paceLength("unicorn", clip) * a.scale), 0.42, 2.1));
-    } else actor.pose(a.rest, a.slow ?? 1);
+    } else actor.pose(a.rest === "Lie" ? "Idle" : a.rest, a.slow ?? 1);
+  }
+
+  // Down on the grass and up again. Returns true while the animal cannot walk.
+  function settle(a, dt, off) {
+    const clips = a.actor.actions, wants = a.rest === "Lie" && !a.goal && !a.fright;
+    if (!a.bed) {
+      if (!wants || !clips?.Down || a.speed > 0.05 || abs(off) > 0.12) return false;
+      // Room to stretch out: step clear of anyone already lying close by.
+      const beside = animals.find((b) => b !== a && b.bed && hypot(b.x - a.x, b.z - a.z) < ((a === foal && b === mare) ? 1.25 : 1.15 * (a.scale + b.scale)));
+      if (beside) {
+        const away = atan2(a.x - beside.x, a.z - beside.z), turn = [0, 0.6, -0.6, 1.2, -1.2].find((k) => !blocked(a, a.x + sin(away + k) * 1.3, a.z + cos(away + k) * 1.3));
+        if (turn !== undefined) { a.goal = [a.x + sin(away + turn) * 1.3, a.z + cos(away + turn) * 1.3]; a.linger = max(20, a.act - time); }
+        else a.rest = "Idle";
+        return false;
+      }
+      a.bed = "down";
+      a.bedTime = 0;
+    }
+    const length = (name) => clips[name].getClip().duration;
+    if (a.bed === "down") {
+      if ((a.bedTime += dt / sqrt(a.scale)) > length("Down") - 0.05) a.bed = "lie";
+    } else if (a.bed === "lie") {
+      if (!wants) { a.bed = "up"; a.bedTime = 0; }
+    } else if ((a.bedTime += (dt * (a.fright ? 1.9 : 1)) / sqrt(a.scale)) > length("Up") - 0.05) a.bed = "";
+    a.speed = 0;
+    return true;
   }
 
   // What the herd is doing. The lead mare decides and the others drift after her.
@@ -144,6 +176,7 @@ export function herd() {
       : wet ? (r < 0.75 ? "rest" : "graze")
         : r < (noon ? 0.34 : 0.26) ? "drink" : r < (noon ? 0.62 : 0.36) ? "rest" : "graze";
     if (mood.activity === before && before !== "graze") mood.activity = night || wet ? "rest" : "graze";
+    for (const a of animals) a.lies = random() < (night ? 0.92 : 0.45);
     mood.until = time + (mood.activity === "drink" ? between(55, 75) : between(130, 230)) * (night ? 2 : 1);
     // Fresh grass is never far off. They drift to it rather than cross the meadow.
     const open = pastures.filter(([x, z]) => hypot(x - mare.x, z - mare.z) < 16);
@@ -155,7 +188,7 @@ export function herd() {
     const i = animals.indexOf(a);
     a.face = null;
     a.slow = 1;
-    if (a === stallion && random() < 0.55) {
+    if (a === stallion && random() < (mood.activity === "rest" && a.lies ? 0.12 : 0.55)) {
       // The stallion keeps watch from the edges between short grazes.
       const [x, z] = lookouts[Math.floor(random() * lookouts.length)];
       a.goal = [x + between(-1, 1), z + between(-1, 1)];
@@ -171,12 +204,14 @@ export function herd() {
       a.face = face;
       a.act = time + between(8, 15);
     } else if (mood.activity === "rest") {
-      const [x, z] = beds[i % beds.length];
-      if (hypot(a.x - x, a.z - z) > 1.4) a.goal = [x, z];
+      // Its own bed, or the nearest with room round it. Close by is good enough.
+      const taken = ([x, z]) => animals.some((b) => b !== a && b !== foal && b.bed && hypot(b.x - x, b.z - z) < 1.3 * (a.scale + b.scale));
+      const own = beds[i % beds.length], [x, z] = taken(own) ? beds.filter((b) => !taken(b)).sort((b, c) => hypot(b[0] - a.x, b[1] - a.z) - hypot(c[0] - a.x, c[1] - a.z))[0] ?? own : own;
+      if (hypot(a.x - x, a.z - z) > (a.lies ? 3.4 : 1.4)) a.goal = [x, z];
       a.face = atan2(hollow.x - elder.x, hollow.z - elder.z) + (i - 2) * 0.7;
-      a.rest = "Idle";
+      a.rest = a.lies ? "Lie" : "Idle";
       a.slow = 0.55;
-      a.act = time + between(16, 34);
+      a.act = time + (a.lies ? between(45, 110) : between(16, 34));
     } else {
       // Graze in slow steps, heads down, with a glance up now and then.
       const far = hypot(a.x - where[0], a.z - where[1]) > 7.5, t = i * 1.257 + random();
@@ -214,7 +249,7 @@ export function herd() {
         a.goal = [game.x + cos(t) * r, game.z + sin(t) * r];
         a.face = null;
         // Pull up short every few seconds, as young animals do.
-        a.pace = sin(time * 1.1 + a.offset) > -0.72 ? 2.7 * sqrt(a.scale + 0.2) : 0.3;
+        a.pace = sin(time * 1.1 + a.offset) > -0.72 ? 3.5 * sqrt(a.scale + 0.2) : 0.3;
         a.rest = "Listen";
         continue;
       }
@@ -222,7 +257,14 @@ export function herd() {
       if (a === foal) {
         const side = mare.yaw + PI / 2, x = mare.x + sin(side) * 0.95 - sin(mare.yaw) * 0.25, z = mare.z + cos(side) * 0.95 - cos(mare.yaw) * 0.25;
         const gap = hypot(a.x - x, a.z - z);
-        if (gap > (a.goal ? 0.6 : 1.7)) {
+        if (mare.bed === "lie" || a.bed) {
+          // It lies down beside her, once she is settled.
+          const bx = mare.x + sin(side) * 1.55, bz = mare.z + cos(side) * 1.55, far = hypot(a.x - bx, a.z - bz);
+          a.pace = 0.8;
+          a.face = mare.yaw + 0.25;
+          a.rest = mare.bed === "lie" ? "Lie" : "Idle";
+          if (far > (a.bed ? 3 : 0.5)) a.goal = [bx, bz];
+        } else if (gap > (a.goal ? 0.6 : 1.7)) {
           a.goal = [x, z];
           a.pace = gap > 6 ? 2.4 : gap > 2 ? 1.25 : 0.8;
           a.face = mare.yaw + (sin(time * 0.05) > 0.2 ? PI : 0.15);
@@ -276,7 +318,7 @@ export function herd() {
       const u = guard ? lerp(x, p.x, 0.22) : x + cos(t) * 2.4, v = guard ? lerp(z, p.z, 0.22) : z + sin(t) * 2.4;
       if (hypot(a.x - u, a.z - v) > 2.6) a.goal = [u, v];
       else a.goal = null;
-      a.pace = a === foal ? 3 : 3.3;
+      a.pace = a === foal ? 4.7 : 5.8;
       a.face = atan2(p.x - a.x, p.z - a.z);
       a.rest = "Listen";
       a.act = time + between(5, 9);
@@ -335,7 +377,8 @@ export function herd() {
       }
     }
     for (const a of animals) {
-      const calmStop = attentive && mood.unease < 0.55 && a !== guest && !(game && a !== mare && a !== aunt && a !== stallion);
+      a.fright = mood.unease > 0.55;
+      const calmStop = attentive && !a.bed && mood.unease < 0.55 && a !== guest && !(game && a !== mare && a !== aunt && a !== stallion);
       if (calmStop && (a.speed > 0.05 || a.rest !== "Listen" || a.goal)) {
         // Hold still, head up, facing the sound.
         a.held ??= a.rest;
@@ -350,7 +393,8 @@ export function herd() {
         a.face = own;
       } else {
         if (a.held && !attentive) { a.rest = a.held; a.held = undefined; }
-        pose(a, dt, walk(a, dt, a.pace ?? 0.78));
+        if (a.bed && settle(a, dt, 0)) pose(a, dt);
+        else { const off = walk(a, dt, a.pace ?? 0.78); settle(a, dt, off ?? 0); pose(a, dt, off); }
       }
       if (attentive && a.held) continue;
       if (!attentive) a.held = undefined;

@@ -9,7 +9,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 const loader = new GLTFLoader(new T.LoadingManager());
 const assets = new Map();
 export const residents = [];
-async function read(name) {
+export async function read(name) {
   const embedded = globalThis.highlandWildlife?.[name];
   const response = await fetch(embedded || import.meta.env.BASE_URL + "creatures/" + name);
   if (!response.ok) throw Error("Could not load " + name);
@@ -94,7 +94,7 @@ export function creature(parent, id, scale = 1, offset = 0) {
   return actor;
 }
 // Metres covered by one cycle of each gait at full size.
-const strides = { unicorn: { Walk: 1.32, Trot: 2.25 } };
+const strides = { unicorn: { Walk: 1.32, Trot: 2.25, Gallop: 2.95 } };
 export const paceLength = (id, gait) => (strides[id] ?? { Walk: 0.888, Trot: 1.56 })[gait];
 const temp = new T.Vector3();
 function attach(a) {
@@ -161,8 +161,8 @@ function sound(a, p, where, audio, phase) {
   const name = a.state;
   let beats = 1,
     voice = "breath";
-  if (["Walk", "Trot"].includes(name)) {
-    beats = name === "Walk" ? 4 : 2;
+  if (["Walk", "Trot", "Gallop"].includes(name)) {
+    beats = name === "Trot" ? 2 : 4;
     voice = "hoof";
   } else if (
     ["Fly", "Takeoff", "Land", "Spread", "Deliver", "Preen"].includes(name)

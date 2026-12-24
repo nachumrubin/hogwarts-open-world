@@ -1,6 +1,7 @@
 // Small lives of the sanctuary: songbirds, butterflies, dragonflies, fireflies,
 // drifting seed and falling leaves. All of it carries on without the player.
 import * as T from "three";
+import { acting } from "./Flock";
 import { camera, clock, day, glowTexture } from "../kit";
 import { height, range, seeded, pick } from "../land";
 import { creature } from "../creatures";
@@ -36,22 +37,15 @@ function flyers(parent, geometry, count, material) {
   parent.add(mesh);
   return { mesh, beat };
 }
-export function wildlife(parent, herd) {
+export function wildlife(parent, herd, game) {
   const root = group(parent);
   root.name = "Sanctuary wildlife";
   const pose = new T.Object3D(), color = new T.Color();
   const winged = () => flutter(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 
-  // Butterflies wander from flower to flower and settle.
-  const quarter = (s) => [
-    [[0, 0, 0.004], [s * 0.028, 0, 0.026], [s * 0.034, 0, 0.006]], [[0, 0, 0.004], [s * 0.034, 0, 0.006], [0, 0, -0.006]],
-    [[0, 0, -0.002], [s * 0.026, 0, -0.004], [s * 0.019, 0, -0.026]], [[0, 0, -0.002], [s * 0.019, 0, -0.026], [0, 0, -0.012]],
-  ];
-  const butterfly = flyers(root, triangles([...quarter(1), ...quarter(-1)], Array(8).fill(0xffffff)), 26, winged());
-  butterfly.mesh.geometry.scale(1.25, 1.25, 1.25);
+  // Butterflies wander from flower to flower and settle. SmallGame.js draws them.
   const flies = seeded(414, () => Array.from({ length: 26 }, (_, i) => {
-    butterfly.mesh.setColorAt(i, color.set(pick([0xf4efe2, 0xf4efe2, 0x7fa3e0, 0xe9a640, 0xf0d870])));
-    return { x: range(570, 608), z: range(-172, -130), y: 1, yaw: range(0, 6.28), to: null, sit: range(0, 5), k: i * 1.7 };
+    return { at: new T.Vector3(range(570, 608), 1, range(-172, -130)), yaw: range(0, 6.28), to: null, sit: range(0, 5), k: i * 1.7, act: acting("Fly", i * 0.17), size: 1.25 + 0.06 * (i % 7) };
   }));
   // Dragonflies hold station over the water, then dart.
   const dart = flyers(root, triangles([
@@ -190,31 +184,14 @@ export function wildlife(parent, herd) {
     moteUniforms.wet.value += ((1 - dry) - moteUniforms.wet.value) * min(1, dt);
     moteUniforms.scale.value = innerHeight / 700;
 
-    butterfly.mesh.visible = light > 0.25 && dry > 0;
-    if (butterfly.mesh.visible) {
-      flies.forEach((f, i) => {
-        if (f.sit > 0) {
-          f.sit -= dt;
-          if (hypot(f.x - p.x, f.z - p.z) < 1.8 && speed > 0.4) f.sit = 0;
-          if (f.sit <= 0) f.to = [f.x + between(-6, 6), f.z + between(-6, 6)];
-        } else {
-          if (!f.to || meadow(...f.to) > 0.98 || shore(...f.to) < 1.1) f.to = [between(566, 612), between(-176, -128)];
-          const want = atan2(f.to[0] - f.x, f.to[1] - f.z) + 1.1 * sin(t * 2.3 + f.k);
-          f.yaw += Math.atan2(sin(want - f.yaw), cos(want - f.yaw)) * min(1, dt * 4);
-          f.x += sin(f.yaw) * dt * 1.15;
-          f.z += cos(f.yaw) * dt * 1.15;
-          if (hypot(f.to[0] - f.x, f.to[1] - f.z) < 0.5) { f.sit = between(2, 9); f.to = null; }
-        }
-        const base = height(f.x, f.z) + (f.sit > 0 ? 0.27 : 0.75 + 0.4 * sin(t * 1.3 + f.k) + 0.12 * sin(t * 7 + f.k));
-        f.y += (base - f.y) * min(1, dt * 3.5);
-        pose.position.set(f.x, f.y, f.z);
-        pose.rotation.set(f.sit > 0 ? 0 : -0.25, f.yaw, 0, "YXZ");
-        pose.scale.setScalar(1);
-        pose.updateMatrix();
-        butterfly.mesh.setMatrixAt(i, pose.matrix);
-        butterfly.beat.setX(i, f.sit > 0 ? 0.95 + 0.42 * sin(t * 1.4 + f.k) : 0.35 + 1.05 * sin(t * 21 + f.k));
+    if (light > 0.25 && dry > 0 && game.monarchs.wake()) for (const f of flies) {
+      const lost = f.to && (meadow(...f.to) > 0.98 || shore(...f.to) < 1.1);
+      if (lost) f.to = null;
+      game.wing(f, min(dt, 0.06), t, hypot(f.at.x - p.x, f.at.z - p.z) < 1.8 && speed > 0.4, () => {
+        const near = [f.at.x + between(-6, 6), f.at.z + between(-6, 6)];
+        return meadow(...near) > 0.98 || shore(...near) < 1.1 ? [between(570, 608), between(-172, -132)] : near;
       });
-      butterfly.mesh.instanceMatrix.needsUpdate = butterfly.beat.needsUpdate = true;
+      game.monarchs.put(f.at, f.pitch, f.yaw, 0, f.size, f.act);
     }
     dart.mesh.visible = light > 0.5 && dry > 0;
     if (dart.mesh.visible) {

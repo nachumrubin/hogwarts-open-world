@@ -55,6 +55,8 @@ export function ambience() {
     };
   }
   function envelope(s, d, v, pan, attack) {
+    // Exponential ramps cannot start from, or reach, silence.
+    v = Math.max(v, 1e-4);
     const amp = ctx.createGain();
     amp.gain.setValueAtTime(0.00001, s);
     amp.gain.exponentialRampToValueAtTime(v, s + Math.min(attack, d * 0.42));
@@ -366,7 +368,7 @@ export function ambience() {
     if (!enabled) return;
     const d = hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z), pan = panFor(p, pos.x, pos.z) * smooth(0, 6, d);
     const v = smooth(kind === "squeak" ? 30 : 68, 4, d);
-    if (v < 0.01) return;
+    if (v < 0.01 && !(pos.far && d < 250)) return;
     if (kind === "caw") {
       const f = 430 + Math.random() * 120, n = 1 + Math.floor(Math.random() * 3);
       for (let j = 0; j < n; j++) rasp(f, 0.26 + Math.random() * 0.1, 0.8 * v, pan, j * 0.42);
@@ -384,6 +386,27 @@ export function ambience() {
       if (small) for (let j = 0; j < 14; j++) note(5200 + Math.random() * 2600, 0.045, 0.02 * v, 0.72, Math.random() * 1.6, Math.random() * 2 - 1, 0.006);
     } else if (kind === "squeak") {
       for (let j = 0; j < 3; j++) note(5600 + Math.random() * 1800, 0.05, 0.012 * v, 0.75, j * 0.09, pan, 0.006);
+    } else if (kind === "honk") {
+      // Geese carry a long way, and answer each other.
+      const w = pos.far ? 0.42 * smooth(260, 60, d) : (pos.soft ? 0.4 : 1) * v, n = pos.soft ? 1 : 2 + Math.floor(Math.random() * 3);
+      for (let j = 0; j < n; j++) { const f = 300 + Math.random() * 90; rasp(f, 0.13, 0.5 * w, pan, j * 0.31); rasp(f * 1.42, 0.17, 0.62 * w, pan, j * 0.31 + 0.11); }
+      if (!pos.far && !pos.soft) for (let j = 0; j < 12; j++) puff(360 + Math.random() * 200, 0.16, 0.42 * v, pan, 0.2 + j * 0.12, 0.8, 0.03);
+    } else if (kind === "growl") {
+      for (let j = 0; j < 7; j++) puff(74 + Math.random() * 26, 0.6, 0.9 * v, pan, j * 0.3, 3, 0.2);
+      for (let j = 0; j < 26; j++) puff(150 + Math.random() * 60, 0.07, 0.6 * v * sin((j / 26) * 3.14), pan, j * 0.082, 4, 0.01);
+      note(41, 2.3, 0.2 * v, 0.86, 0, pan, 0.4);
+    } else if (kind === "inhale") {
+      puff(900, 1.2, 0.5 * v, pan, 0, 0.6, 0.95);
+      puff(260, 1.2, 0.5 * v, pan, 0, 1, 0.9);
+    } else if (kind === "roar") {
+      for (let j = 0; j < 5; j++) rasp(96 + j * 13, 1.5, 0.62 * v, pan, j * 0.05);
+      note(52, 2.4, 0.3 * v, 0.7, 0, pan, 0.1);
+      for (let j = 0; j < 11; j++) { puff(190 + Math.random() * 90, 0.55, 0.95 * v, pan, j * 0.23, 0.6, 0.14); puff(1300 + Math.random() * 900, 0.35, 0.34 * v, pan, j * 0.23, 0.5, 0.1); }
+    } else if (kind === "deep") {
+      note(58, 3, 0.2 * v, 0.72, 0, pan, 0.9);
+      note(87, 2.6, 0.08 * v, 0.7, 0.5, pan, 0.8);
+    } else if (kind === "swish") {
+      puff(240, 0.8, 0.8 * v, pan, 0, 0.8, 0.12);
     } else if (kind === "chime")
       [293.66, 440, 587.33, 880].forEach((f, j) => { note(f, 3.4, 0.05 * v, 1, j * 0.16, pan, 0.2); note(f * 2.01, 2, 0.012 * v, 1, j * 0.16, -pan, 0.2); });
   }

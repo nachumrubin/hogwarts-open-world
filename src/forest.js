@@ -11,6 +11,11 @@ import { track } from "./world/SanctuaryLand";
 import { hollow } from "./world/Hollow";
 import { wildwood } from "./world/Wildwood";
 import { nightlife } from "./world/Nightlife";
+import { smallGame } from "./world/SmallGame";
+import { geese } from "./world/Geese";
+import { lakeLife } from "./world/LakeLife";
+import { dragon } from "./world/Dragon";
+import { lair as burrow } from "./world/Lair";
 import { hunters } from "./world/HollowHunters";
 import { den } from "./world/HollowLand";
 import {
@@ -156,7 +161,8 @@ export function forest() {
   const refuge = sanctuary(), unicorns = herd();
   const lair = hollow(), stalking = hunters(), woods = wildwood(lair.trees);
   const fauna = nightlife(woods);
-  const smallLives = wildlife(refuge.root, unicorns);
+  const game = smallGame(), goose = geese(), lake = lakeLife(), beast = dragon();
+  const smallLives = wildlife(refuge.root, unicorns, game);
   // The gap in the canopy lets moonlight down to the meadow and the pool.
   const moonlight = new T.PointLight(0xa9c0ea, 0, 62, 1.2);
   moonlight.position.set(584, 66, -156);
@@ -239,12 +245,23 @@ export function forest() {
     woods.update(dt, p);
     fauna.update(dt, p, speed);
     hunted = stalking.update(dt, p, speed);
-    // One lamp serves both places: moonlight here, a dropped lantern in the hollow.
+    goose.update(dt, p, speed);
+    lake.update(dt, p);
+    beast.update(dt, p, speed);
+    // One lamp serves three places: moonlight here, a dropped lantern in the hollow,
+    // and the glow of embers or dragon fire.
     if (lair.lantern && hypot(p.x - den.x, p.z - den.z) < 130) {
       moonlight.position.copy(lair.lantern).y += 0.35;
       moonlight.color.set(0xff9a45);
       moonlight.distance = 13;
       moonlight.intensity = 9 * (0.86 + 0.1 * sin(t * 11) * sin(t * 7.3) + 0.09 * sin(t * 2.1));
+    } else if (hypot(p.x - burrow.x, p.z - burrow.z) < 130) {
+      const burn = beast.state.light;
+      if (burn) moonlight.position.copy(beast.mouth);
+      else moonlight.position.set(burrow.x + sin(burrow.yaw) * 5, height(burrow.x, burrow.z) + 1.5, burrow.z + cos(burrow.yaw) * 5);
+      moonlight.color.set(0xff6a24);
+      moonlight.distance = burn ? 34 : 15;
+      moonlight.intensity = burn ? 130 * (0.8 + 0.2 * sin(t * 23) * sin(t * 17)) : 7 * (0.8 + 0.2 * sin(t * 1.7) * sin(t * 2.9));
     } else {
       moonlight.position.set(584, 66, -156);
       moonlight.color.set(0xa9c0ea);
@@ -252,7 +269,9 @@ export function forest() {
       moonlight.intensity = 170 * (1 - day.value) * (p.weather === "Rain" ? 0.35 : 1);
     }
     const welcome = unicorns.update(dt, p, speed);
+    game.begin();
     if (refuge.root.visible && hypot(p.x - 588, p.z + 154) < 170) smallLives(dt, p, speed);
+    game.update(dt, p, speed);
     if (welcome) active = welcome;
     if (web.visible) {
       const d = dist(web),
@@ -288,5 +307,5 @@ export function forest() {
     }
     return active;
   }
-  return { trigger, update, forest, field, web, eagle, refuge, unicorns, lair, woods, fauna, stalking, get stalker() { return hunted; } };
+  return { trigger, update, forest, field, web, eagle, refuge, unicorns, lair, woods, fauna, stalking, game, goose, lake, beast, get stalker() { return hunted; } };
 }

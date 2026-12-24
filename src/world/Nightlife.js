@@ -12,6 +12,7 @@ import { nearTree } from "./WorldPopulator";
 import { cleared } from "./SanctuaryLand";
 import { den } from "./HollowLand";
 import { trails } from "./layout";
+import { flock, acting, play } from "./Flock";
 import { canopy, shadeAt, wood } from "./WoodLand";
 
 const { PI, sin, cos, hypot, atan2, asin, abs, max, min, floor, random } = Math;
@@ -44,7 +45,7 @@ function perched() {
   }
   return mergeGeometries([part(body), part(finish(out))]);
 }
-// A wing is a cambered sheet with separate feathers, or bone and skin, at its tip.
+// A wing is a cambered sheet with separate feathers at its tip.
 function wing(shape) {
   const pos = [], index = [];
   const quad = (a, b, c, d) => { const n = pos.length / 3; pos.push(...a, ...b, ...c, ...d); index.push(n, n + 1, n + 2, n, n + 2, n + 3); };
@@ -74,17 +75,6 @@ const feathered = (span, chord, fingers, blunt) => wing((quad) => {
     quad([mx, y, mz + w * 0.95], [X, y, Z + w * 0.25], [X, y, Z - w * 0.35], [mx, y, mz - w * 0.95]);
   }
 });
-const leathery = wing((quad) => {
-  // Arm, wrist and four long fingers with skin sagging between them.
-  const wrist = [0.105, 0, 0.05], tips = [[0.25, 0, 0.012], [0.205, 0, -0.07], [0.14, 0, -0.085], [0.075, 0, -0.08], [0.014, 0, -0.065]];
-  quad([0.012, 0, 0.03], wrist, wrist, [0.012, 0, -0.03]);
-  for (let i = 0; i < 4; i++) {
-    const a = tips[i], b = tips[i + 1], mid = [(a[0] + b[0]) / 2 * 0.93 + wrist[0] * 0.07, 0.004, (a[2] + b[2]) / 2 * 0.72 + wrist[2] * 0.28];
-    quad(wrist, a, mid, wrist);
-    quad(wrist, mid, b, wrist);
-  }
-  quad([0.012, 0, 0.03], wrist, tips[4], [0.01, 0, -0.05]);
-});
 const crowFlying = () => mergeGeometries([part(solid((p) => {
   let d = limb(p, [0, 0, -0.1], [0, 0.005, 0.08], 0.042, 0.058);
   d = blend(d, oval(p, [0, 0.018, 0.165], [0.038, 0.038, 0.052]), 0.05);
@@ -97,12 +87,6 @@ const owlFlying = () => mergeGeometries([part(solid((p) => {
   d = blend(d, limb(p, [0, 0.0, 0.25], [0, -0.025, 0.272], 0.013, 0.006), 0.012);
   return blend(d, limb([p[0] * 0.42, p[1] * 1.8, p[2]], [0, 0, -0.14], [0, 0, -0.27], 0.04, 0.036), 0.04);
 }, [-0.15, -0.12, -0.34], [0.15, 0.13, 0.31], 0.0165)), feathered(0.58, 0.27, 6, 0.75)]);
-const bat = () => mergeGeometries([part(solid((p) => {
-  const q = [abs(p[0]), p[1], p[2]];
-  let d = limb(p, [0, 0, -0.045], [0, 0.002, 0.03], 0.013, 0.019);
-  d = blend(d, oval(p, [0, 0.008, 0.06], [0.015, 0.014, 0.018]), 0.012);
-  return blend(d, limb(q, [0.009, 0.018, 0.055], [0.015, 0.042, 0.05], 0.007, 0.002), 0.004);
-}, [-0.035, -0.03, -0.07], [0.035, 0.055, 0.09], 0.0075)), leathery]);
 
 // ---- Drawing ------------------------------------------------------------
 // Wings bend at shoulder and wrist: `beat` holds both angles for each animal.
@@ -425,11 +409,9 @@ export function nightlife(woods) {
   }
 
   // ---- Bats ---------------------------------------------------------------
-  const skin = flight(root, bat(), 44, "bat", hinge("0.012", "0.093"),
-    `float bone=smoothstep(.6,1.,sin(atan(skin_.z-.05,abs(skin_.x)-.105)*9.));
-      diffuseColor.rgb=mix(vec3(.03,.022,.02),vec3(.014,.01,.01),bone*step(.03,abs(skin_.x)));
-      diffuseColor.rgb+=vec3(.012,.013,.018)*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);`);
-  const bats = Array.from({ length: 44 }, () => ({ at: V(), v: V(), yaw: 0, roll: 0, pitch: 0, k: random() * 99, size: between(0.8, 1.15), out: false, jink: 0, jx: 0, jy: 0, jz: 0 }));
+  const skin = flock("bat", { room: 44, near: [9], far: 60, dark: 0.8, material: { roughness: 0.75 },
+    fragment: "diffuseColor.rgb+=vec3(.012,.013,.018)*pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);" });
+  const bats = Array.from({ length: 44 }, () => ({ at: V(), v: V(), yaw: 0, roll: 0, pitch: 0, k: random() * 99, size: between(0.62, 0.95), act: acting("Fly", random() * 2), out: false, jink: 0, jx: 0, jy: 0, jz: 0 }));
   const burst = { wait: 24, age: 99, x: 0, z: 0 };
   function colony(dt, p, speed, t) {
     const cover = shadeAt(p.x, p.y, p.z), night = 1 - day.value, ground = height(p.x, p.z), over = p.y - ground;
@@ -484,8 +466,9 @@ export function nightlife(woods) {
       b.at.y = max(b.at.y, height(b.at.x, b.at.z) + 1.1);
       if (hypot(b.at.x - p.x, b.at.z - p.z) > 48) { b.out = keep && !rush ? (b.at.set(tx, ty, tz), true) : false; if (!b.out) return; }
       head(b, dt);
-      const f = t * 27 + b.k;
-      skin.put(b.at, b.pitch - 0.15, b.yaw, b.roll, b.size, 0.15 + 0.95 * sin(f), 0.7 * sin(f - 1.2) - 0.15);
+      play(b.act, "Fly", dt, 6.5 + 1.5 * sin(b.k));
+      // The model hangs upright. In flight a bat lies along its path.
+      skin.put(b.at, b.pitch + 0.95, b.yaw, b.roll, b.size, b.act);
     });
     if (random() < dt * 0.11 * some) say("squeak", bats[0].at);
   }
@@ -495,6 +478,7 @@ export function nightlife(woods) {
       const t = clock.value, step = min(dt, 0.05);
       root.visible = p.y > -1 && wood(p.x, p.z) + wood(p.x + 90, p.z) + wood(p.x - 90, p.z) + wood(p.x, p.z + 90) + wood(p.x, p.z - 90) > 0;
       if (!root.visible) return;
+      skin.wake();
       sitting.clear(); flying.clear(); gliding.clear(); skin.clear();
       murder(step, p, speed, t);
       parliament(step, p, t);

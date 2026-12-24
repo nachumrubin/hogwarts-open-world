@@ -8,6 +8,7 @@ import { sketch } from "./BogFloor";
 import { shaded } from "./AncientTrees";
 import { den, fromDescent } from "./HollowLand";
 import { wood, glades, bog, canopy, shadeAt, smooth } from "./WoodLand";
+import { scorched } from "./Lair";
 import { cleared } from "./SanctuaryLand";
 import { clearing } from "../refuges";
 import { waterLevelAt } from "./layout";
@@ -120,7 +121,7 @@ export function thicket(patches = []) {
       for (let n = 0; n < 116; n++) {
         const x = (i + rand()) * SIZE, z = (j + rand()) * SIZE, q = rand(), keep = rand();
         const w = wood(x, z), fen = bog(x, z), light = glades(x, z), d = hypot(x - den.x, z - den.z);
-        if (keep > w * (1 - fen) * (1 - 0.6 * light) || cleared(x, z)) continue;
+        if (keep > w * (1 - fen) * (1 - 0.6 * light) || cleared(x, z) || scorched(x, z, 1)) continue;
         if (height(x, z) < waterLevelAt(x, z) + 0.12) continue;
         const way = d < 90 ? fromDescent(x, z) : path(x, z), clump = noise(x * 0.13, z * 0.13) * 0.5 + 0.5;
         if (nearTree(x, z, (t, k) => k < (t.r * 0.95) ** 2)) continue;

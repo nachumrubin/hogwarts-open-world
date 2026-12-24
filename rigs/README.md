@@ -18,4 +18,4 @@ Nine animated creatures. Eight are adapted from the owner's private Meshy models
 | weaver | Hairy spider | Silkwood Hollow |
 | spider | Wood spider | Small spiders around the webs |
 
-These are original custom animation cycles. The owl has folded wings and remains perched. The merperson has an articulated fin chain. The centaur's upper body moves as a unit around the chest, with the supplied hand pose retained. The unicorn has hinged locks in its mane and tail, and its two youngest use a scaled rig with a shorter horn and mane. Its maps are WebP. The game does not simulate individual feather, hair or cloth strands.
+These are original custom animation cycles. The owl has folded wings and remains perched. The merperson has an articulated fin chain. The centaur's upper body moves as a unit around the chest, with the supplied hand pose retained. The unicorn gallops, and lies down and gets up again with separate clips. It has hinged locks in its mane and tail, and its two youngest use a scaled rig with a shorter horn and mane. Its maps are WebP. The game does not simulate individual feather, hair or cloth strands.

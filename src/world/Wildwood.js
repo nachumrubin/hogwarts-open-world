@@ -6,6 +6,7 @@ import { register, nearTree, reserved } from "./WorldPopulator";
 import { ancients, TALL } from "./AncientTrees";
 import { thicket } from "./Thicket";
 import { witchflora } from "./Witchflora";
+import { scorched } from "./Lair";
 import { cleared } from "./SanctuaryLand";
 import { den } from "./HollowLand";
 import { streamX, waterLevelAt } from "./layout";
@@ -65,9 +66,9 @@ function plant() {
 }
 export function wildwood(others) {
   const all = plant(), flora = witchflora();
-  // Trees make way for the rune gates.
+  // Trees make way for the rune gates, and none stand in the dragon's lair.
   const trees = all.filter((t) => {
-    if (!flora.gate.some((g) => hypot(g.x - t.x, g.z - t.z) < 5.4 + t.r)) return true;
+    if (!scorched(t.x, t.z, t.r - 1) && !flora.gate.some((g) => hypot(g.x - t.x, g.z - t.z) < 5.4 + t.r)) return true;
     t.site.layer = { visible: false };
     return false;
   });
