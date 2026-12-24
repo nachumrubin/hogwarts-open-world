@@ -364,7 +364,7 @@ export function hud(p, travel, fly, sound, quality) {
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
     $("#boost").hidden = !p.fly || p.ride || p.watch;
-    $("#broom b").textContent = p.fly ? "Land" : "Mount Broom";
+    $("#broom b").textContent = p.landing ? "Keep flying" : p.fly ? "Land" : "Mount Broom";
     mapDraw(mini, p.x, p.z, 165, p);
     compass(p.yaw);
   };

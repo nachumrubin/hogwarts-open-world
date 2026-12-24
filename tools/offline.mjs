@@ -4,7 +4,7 @@ const read = (f) => readFileSync("dist/" + f, "utf8");
 const uri = (f, m) =>
   "data:" + m + ";base64," + readFileSync("dist/" + f).toString("base64");
 const art = Object.fromEntries(
-  readdirSync("dist/art").map((f) => [f, uri("art/" + f, "image/jpeg")]),
+  readdirSync("dist/art", { recursive: true }).filter((f) => f.endsWith(".jpg")).map((f) => [f, uri("art/" + f, "image/jpeg")]),
 );
 const wildlife = Object.fromEntries(
   readdirSync("dist/creatures").map((f) => [
@@ -17,6 +17,7 @@ const sport = Object.fromEntries(
     .filter((f) => f.endsWith(".glb") && f !== "bat.glb")
     .map((f) => [f, uri("quidditch/" + f, "model/gltf-binary")]),
 );
+sport["student.glb"] = uri("player/student.glb", "model/gltf-binary");
 let page = read("index.html");
 const js = page.match(/src="\/(assets\/index-.*?js)"/)[1];
 let code = read(js)

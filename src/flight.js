@@ -1,15 +1,12 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { scene, camera, clock, hit } from "./kit";
-import { sin, clamp, height, onStationPlatform } from "./land";
+import { sin, cos, clamp, smooth, height, onStationPlatform } from "./land";
 import { waterLevelAt } from "./world/layout";
 import { floorAt } from "./player/PlayerController";
-import { broomHands } from "./player/BroomHands";
+import { student } from "./player/Student";
+import { nearTree } from "./world/WorldPopulator";
 import { broomSpray } from "./player/BroomSpray";
-import { loadSchool } from "./students";
-import { loadRider } from "./skyLife";
-import { mountRider, splitBroom } from "./quidditch";
 
 function removeFootrests(geometry) {
   const position = geometry.getAttribute("position");
@@ -41,15 +38,13 @@ function removeFootrests(geometry) {
 
 async function loadFlight() {
   const loader = new GLTFLoader(new T.LoadingManager());
-  const [template, model] = await Promise.all([
-    loadRider(),
+  const [figure, model] = await Promise.all([
+    student(),
     loader.loadAsync(
       globalThis.highlandSport?.["nimbus.glb"] ||
         import.meta.env.BASE_URL + "quidditch/nimbus.glb",
     ),
   ]);
-  const rider = clone(template);
-  splitBroom(rider);
   // Map the source's diagonal shaft to +Z before removing the stirrups.
   const wood = model.scene.getObjectByProperty("isMesh", true);
   wood.geometry
@@ -77,103 +72,173 @@ async function loadFlight() {
     .translate(0, -0.126, -1.19);
   const probes = removeFootrests(wood.geometry);
   wood.name = "Nimbus";
-  // The original racing pose is side-on. Centre the boots and head on the
-  // flight axis, then express the straight shaft and grip in rider space.
-  rider.rotation.y = 0.2;
-  rider.position.x = 0.125;
-  wood.position.copy(rider.worldToLocal(new T.Vector3(0, -0.012, 0.61)));
-  wood.rotation.set(-0.107, -rider.rotation.y, 0, "YXZ");
-  rider.add(wood);
+  wood.position.set(0, -0.012, 0.61);
+  wood.rotation.x = -0.107;
+  wood.updateMatrix();
+  // The height of the wood along its length, for his hands, seat and robe.
+  const cells = Array.from({ length: 64 }, () => [9, -9]), points = wood.geometry.getAttribute("position"), v = new T.Vector3();
+  for (const i of new Set(wood.geometry.getIndex().array)) {
+    v.fromBufferAttribute(points, i).applyMatrix4(wood.matrix);
+    const c = cells[Math.floor((v.z + 1.6) * 20)];
+    if (c) { c[0] = Math.min(c[0], v.y); c[1] = Math.max(c[1], v.y); }
+  }
+  for (let i = 1; i < 64; i++) if (cells[i][0] > cells[i][1]) cells[i] = cells[i - 1];
+  for (let i = 62; i >= 0; i--) if (cells[i][0] > cells[i][1]) cells[i] = cells[i + 1];
+  const shaft = (z, out, top) => {
+    const at = clamp((z + 1.6) * 20 - 0.5, 0, 62.99), i = Math.floor(at), k = at - i, y = (c) => (top ? c[1] : (c[0] + c[1]) / 2);
+    return out.set(0, y(cells[i]) * (1 - k) + y(cells[i + 1]) * k, z);
+  };
   const root = new T.Group();
-  root.name = "Player on Nimbus";
-  root.add(rider);
-  const rig = mountRider(rider, "Seeker", wood);
-  const grip = wood.clone();
-  rig.pose(0);
-  grip.add(broomHands());
-  grip.position.set(0, -0.37, -0.79);
-  grip.visible = root.visible = false;
-  camera.add(grip);
+  root.name = "Player";
+  root.add(figure.body, wood);
   scene.add(root);
-  return { root, rig, grip, wood, probes };
+  return { root, figure, wood, probes, shaft };
 }
 
+const EYE = 1.72;
 export function broom() {
   scene.add(camera);
-  let flight, walker;
+  let player = null, loading = false, retry = 0;
+  let seat = 0, swim = 0, arm = 1, shift = 0, heading = null, depth = 0;
   const spray = broomSpray();
-  // Switching modes while the other model downloads must not block the camera.
-  const loading = new Set(),
-    retry = { flight: 0, walk: 0 };
   const eye = new T.Vector3(),
     boom = new T.Vector3(),
     probe = new T.Vector3(),
-    contact = new T.Vector3();
-  // Shorten the camera arm at walls, roofs and cliff faces.
-  function follow(p) {
-    eye.set(p.x, p.y - (p.fly ? 0.18 : 0.4), p.z);
-    boom
-      .set(p.fly ? 0 : 0.43, 0.65, p.fly ? 4.05 : 3.65)
-      .applyQuaternion(camera.quaternion);
-    let t = 0;
-    for (let i = 1; i <= 24; i++) {
-      probe.copy(eye).addScaledVector(boom, i / 24);
-      const { x, y, z } = probe;
-      const surface = p.fly
-        ? Math.max(floorAt(x, z, y), waterLevelAt(x, z))
-        : floorAt(x, z, y);
-      if (hit(x, y, z, 0.23) || y < surface + 0.26) break;
-      t = i / 24;
-    }
-    if (t * boom.length() < (p.fly ? 1.55 : 0.72)) return false;
-    camera.position.copy(eye).addScaledVector(boom, t);
-    camera.rotateX(-0.164);
-    return true;
+    contact = new T.Vector3(),
+    onBroom = new T.Quaternion(), onFoot = new T.Quaternion(), spin = new T.Euler(),
+    here = new T.Vector3(), saddle = new T.Vector3();
+  function load() {
+    loading = true;
+    return loadFlight()
+      .then((result) => (player = result))
+      .catch((e) => {
+        console.warn("Player model unavailable", e);
+        retry = clock.value + 6;
+      })
+      .finally(() => (loading = false));
   }
-  return (p, side, speed, dt) => {
-    const active = !p.watch && !p.ride && !p.swimming;
-    const t = clock.value,
-      mode = p.fly ? "flight" : "walk";
-    if (
-      active &&
-      !loading.has(mode) &&
-      t >= retry[mode] &&
-      ((p.fly && !flight) || (!p.fly && p.thirdPerson && !walker))
-    ) {
-      loading.add(mode);
-      const load = p.fly
-        ? loadFlight().then((result) => (flight = result))
-        : loadSchool().then((create) => {
-            walker = create(1, { height: 1.8, house: "Gryffindor" });
-            walker.actor.name = "Player on foot";
-            walker.actor.visible = false;
-            scene.add(walker.actor);
-          });
-      load
-        .catch((e) => {
-          console.warn("Player model unavailable", e);
-          retry[mode] = clock.value + 6;
-        })
-        .finally(() => loading.delete(mode));
+  // The opening view waits for the player, who is always in it.
+  T.DefaultLoadingManager.itemStart("player");
+  load().finally(() => T.DefaultLoadingManager.itemEnd("player"));
+
+  // How much of the camera's arm is free, as a share of its length. Rising
+  // ground lifts the camera instead of stopping it.
+  function reach(p, offset, move) {
+    boom.copy(offset).applyQuaternion(camera.quaternion);
+    const wet = p.swimming, n = 26;
+    let t = 0;
+    for (let i = 1; i <= n; i++) {
+      probe.copy(eye).addScaledVector(boom, i / n);
+      const { x, z } = probe;
+      let low = (p.fly ? Math.max(floorAt(x, z, p.y), waterLevelAt(x, z)) : floorAt(x, z, p.y)) + 0.28;
+      if (wet) low = floorAt(x, z, p.y) + 0.28;
+      if (probe.y < low) {
+        // A bank steeper than this is a wall.
+        if (low - probe.y > 1.6 + (i / n) * 2.2) break;
+        probe.y = low;
+      }
+      // The view stays on the same side of the water as the swimmer.
+      if (wet) probe.y = depth < 0.5 ? Math.max(probe.y, 0.3) : Math.min(probe.y, -0.22);
+      if (hit(x, probe.y, z, 0.23)) break;
+      if (nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
+      t = i / n;
+      if (move) contact.copy(probe);
     }
-    const third =
-      active && p.thirdPerson && (p.fly ? flight : walker) && follow(p);
+    return t;
+  }
+  const arms = [0, 1, 2, 3, 4].map(() => new T.Vector3());
+  let using = 0;
+  function follow(p, dt) {
+    const f = seat, w = swim;
+    eye.set(p.x, p.y - 0.18 * f - 0.3 * (1 - f) + 0.25 * w, p.z);
+    const back = 3.65 + 0.4 * f + 0.7 * w, up = 0.62 + 0.03 * f + 0.25 * w, side = 0.43 * (1 - f) * (1 - w);
+    // Over the right shoulder, the left, straight behind, from high up, or
+    // from right above him when his back is against a wall.
+    arms[0].set(side, up, back);
+    arms[1].set(-side - 0.05, up, back);
+    arms[2].set(0, up + 0.5, back * 0.92);
+    arms[3].set(0, up + 1.5, back * 0.6);
+    // This one is given in the world's own upright axes.
+    arms[4].set(0, 2.7, 0.12).applyQuaternion(upright.setFromAxisAngle(camera.up, -p.yaw)).applyQuaternion(away.copy(camera.quaternion).invert());
+    let free = reach(p, arms[using]);
+    const long = (i) => arms[i].length();
+    if (using || free * long(0) < 1.7) {
+      let best = using, most = free * long(using) + 0.5;
+      arms.forEach((a, i) => {
+        if (i === using) return;
+        const r = reach(p, a) * long(i) + (i ? (i === 4 ? -1.2 : 0) : 0.45);
+        if (r > most) { most = r; best = i; }
+      });
+      if (best !== using) { using = best; free = arm = reach(p, arms[using]); shift = 1; }
+    }
+    // Pull in at once when something is in the way. Ease back out.
+    arm = free < arm ? free : arm + (free - arm) * (1 - Math.exp(-dt * 3.2));
+    contact.copy(eye);
+    boom.copy(arms[using]).applyQuaternion(camera.quaternion);
+    reach(p, probeArm.copy(arms[using]).multiplyScalar(Math.max(arm, 0.05)), true);
+    // Changing shoulder glides rather than jumps.
+    if (shift > 0) {
+      shift = Math.max(0, shift - dt * 2.4);
+      const k = smooth(0, 1, shift);
+      glide.lerp(contact, 1 - k);
+      if (glide.distanceTo(eye) < 8) contact.copy(glide);
+    }
+    glide.copy(contact);
+    camera.position.copy(contact);
+    camera.rotateX(-0.164 + 0.05 * w);
+    // Close above him, look down far enough to keep him in the picture.
+    boom.copy(eye).sub(contact).applyQuaternion(away.copy(camera.quaternion).invert());
+    const under = Math.atan2(-boom.y, Math.max(0.01, -boom.z)) - 0.33;
+    if (boom.y < 0 && under > 0) camera.rotateX(-under);
+    return camera.position.distanceTo(eye);
+  }
+  const upright = new T.Quaternion(), away = new T.Quaternion(), probeArm = new T.Vector3(), glide = new T.Vector3();
+  let last = new T.Vector3(1e9, 0, 0);
+  return (p, side, speed, dt) => {
+    const active = !p.watch && !p.ride, t = clock.value;
+    if (!player && !loading && t >= retry) load();
+    // Travel by map should not glide, fade or finish a half-made dismount.
+    const jumped = Math.hypot(p.x - last.x, p.z - last.z) > 12 + Math.abs(speed) * dt * 2;
+    last.set(p.x, p.y, p.z);
+    const to = p.fly ? 1 : 0, wet = p.swimming ? 1 : 0;
+    if (jumped || !active) { seat = to; swim = wet; arm = 1; shift = 0; using = 0; heading = null; }
+    seat += clamp(to - seat, -dt / 0.75, dt / 0.6);
+    swim += (wet - swim) * (1 - Math.exp(-dt * 4));
+    depth += ((p.y < -0.35 ? 1 : 0) - depth) * (dt > 0 ? 1 - Math.exp(-dt * 14) : 1);
     let skim = null;
-    if (flight) {
-      const { root, grip, rig, wood, probes } = flight;
-      grip.visible = active && p.fly && !third;
-      grip.position.y = -0.37 + 0.009 * sin(t * 3);
-      grip.rotation.set(
-        -0.048 + clamp(p.pitch - p.flightPitch, -0.54, 0.54),
-        Math.PI - p.flightBank * 0.19,
-        p.flightBank * 0.58,
-        "YXZ",
-      );
-      root.visible = !!third && p.fly;
+    const near = active ? follow(p, dt) : 9;
+    if (player) {
+      const { root, figure, wood, probes, shaft } = player;
+      root.visible = active && near > 0.62;
+      const sit = smooth(0, 1, seat), pace = Math.hypot(speed, side);
+      // On foot he turns to face the way he walks.
+      let want = Math.PI - p.yaw;
+      if (pace > 0.12 && !p.fly) want -= Math.atan2(side, speed);
+      if (heading === null || p.fly) heading = want;
+      const turn = Math.atan2(sin(want - heading), cos(want - heading));
+      heading += turn * (1 - Math.exp(-dt * 11));
+      let foot = p.y - EYE;
+      if (onStationPlatform(p.x, p.z)) foot = Math.max(foot, floorAt(p.x, p.z, p.y));
+      // The holder's origin is his hips on foot, and the shaft on the broom.
+      here.set(p.x, foot + figure.HEIGHT, p.z);
+      onFoot.setFromEuler(spin.set(0, heading, 0, "YXZ"));
+      if (swim > 0.01) {
+        // He treads water upright and stretches out flat to swim.
+        const flat = smooth(0.3, 1.8, pace), under = p.y < -0.05;
+        onFoot.setFromEuler(spin.set(under ? -clamp(p.pitch, -1.2, 1.2) * flat * swim : 0, heading, 0, "YXZ"));
+        const level = p.y - (under ? 0.6 - 0.35 * flat : 1.05 - 0.45 * flat + 0.04 * sin(t * 1.9));
+        here.lerp(contact.set(p.x - sin(heading) * 0.35 * flat, level, p.z - cos(heading) * 0.35 * flat), swim);
+      }
+      onBroom.setFromEuler(spin.set(-p.flightPitch, Math.PI - p.yaw, p.flightBank, "YXZ"));
+      saddle.set(p.x, p.y - 0.54 + 0.06 * sin(t * 2) * (p.landing ? 0.3 : 1), p.z);
+      root.position.lerpVectors(here, saddle, sit);
+      root.quaternion.slerpQuaternions(onFoot, onBroom, sit);
+      figure.body.position.copy(figure.offset).multiplyScalar(1 - sit);
+      // The broom shrinks away under him as he steps off.
+      wood.visible = seat > 0.02;
+      wood.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, seat)));
+      if (root.visible) figure.pose(dt, t, { pace: p.fly ? 0 : pace, swimming: swim, seat: sit, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
       if (active && p.fly) {
-        root.position.set(p.x, p.y - 0.54 + 0.06 * sin(t * 2), p.z);
-        root.rotation.set(-p.flightPitch, Math.PI - p.yaw, p.flightBank, "YXZ");
-        if (root.visible) rig.pose(t, {}, -p.flightBank);
         const surface = waterLevelAt(p.x, p.z);
         if (p.y < surface + 2.4) {
           wood.updateWorldMatrix(true, false);
@@ -192,25 +257,5 @@ export function broom() {
       }
     }
     spray(dt, skim, p.yaw, speed, Math.max(0, -p.flightPitch * 12));
-    if (walker) {
-      walker.actor.visible = !!third && !p.fly;
-      if (walker.actor.visible) {
-        const pace = Math.hypot(speed, side);
-        let footY = p.y - 1.72;
-        if (onStationPlatform(p.x, p.z))
-          footY = Math.max(footY, floorAt(p.x, p.z, p.y));
-        walker.actor.position.set(p.x, footY, p.z);
-        walker.actor.rotation.y =
-          Math.PI - p.yaw - (pace > 0.12 ? Math.atan2(side, speed) : 0);
-        walker.pose(
-          dt,
-          pace > 0.12,
-          false,
-          t,
-          Math.min(pace, 2.35),
-          pace > 0.12 ? "Walk" : "Idle",
-        );
-      }
-    }
   };
 }

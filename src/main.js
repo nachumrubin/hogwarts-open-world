@@ -1,6 +1,7 @@
 import { shadeAt, wood, bog, moor } from "./world/WoodLand";
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
+import { plan, steer } from './player/Autopilot'
 import { createWillow } from "./world/Willow";
 import {waterLevelAt, willow} from './world/layout'
 import { openness } from "./world/SanctuaryLand";
@@ -19,6 +20,7 @@ import {
   ground,
   places,
   clamp,
+  smooth,
   sin,
   cos,
   hypot,
@@ -98,6 +100,7 @@ function travel(index) {
   recoil.set(0, 0);
   shake = 0;
   setBoost(false);
+  p.landing = null;
   const [, x, z, yaw, pitch] = places[index];
   Object.assign(p, {
     x,
@@ -119,18 +122,33 @@ function fly() {
     toast("Surface to mount your broom");
     return;
   }
-  p.fly = !p.fly;
+  if (p.landing) {
+    if (grounded(p.x, p.y, p.z)) return;
+    p.landing = null;
+    toast("You have the broom");
+    return;
+  }
   setBoost(false);
-  if (p.fly) {
+  if (p.fly) return land("Landing  ·  Steer to take over");
+  p.fly = true;
+  {
     vertical = 8;
     toast(matchMedia("(pointer: coarse)").matches
       ? "↑ ↓ to change height  ·  Tap Boost for speed"
       : "Space to rise  ·  C to descend  ·  Shift to boost");
-  } else {
-    speed *= 0.1;
-    side *= 0.1;
-    vertical = 0;
   }
+}
+// The broom finds its own way down. See player/Autopilot.js.
+function land(message) {
+  p.landing = plan(p, speed);
+  if (!p.landing) return toast("Nowhere to land here");
+  setBoost(false);
+  toast(message);
+}
+function touchDown() {
+  p.landing = null;
+  p.fly = false;
+  speed = side = vertical = 0;
 }
 const keys = new Set();
 addEventListener("keydown", (e) => {
@@ -199,6 +217,8 @@ for (let id of ["stick", "rise", "sink"]) {
   };
 }
 const held = (k) => +keys.has(k);
+// How long he has been on his feet and moving. He walks at first, then jogs.
+let stroll = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -208,6 +228,8 @@ function move(dt) {
     sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
   p.swimming=sub;
+  // Stepping sideways is a dodge, so it starts at a jog.
+  const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
   const scale = p.ride
     ? 0
     : p.fly
@@ -218,12 +240,23 @@ function move(dt) {
         ? (boost ? 9 : 4.6)
         : boost
           ? 8.2
-          : 4.3;
+          : 1.5 + 2.8 * (dodge ? 1 : smooth(1.2, 2.4, stroll));
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
     v = held("Space") - held("KeyC");
+  stroll = clamp(stroll + ((a || b) && !p.fly && !sub ? dt * (boost ? 2 : 1) : -dt * 4), 0, 3.2);
+  let auto = null;
+  if (p.landing) {
+    // Keys held since before the landing began do not count as taking over.
+    const busy = a || b || v;
+    if (!busy) p.landing.ready = true;
+    if (busy && p.landing.ready && !grounded(p.x, p.y, p.z)) {
+      p.landing = null;
+      toast("You have the broom");
+    } else if (dt > 0 && !(auto = steer(p.landing, p, dt))) touchDown();
+  }
   const keyTurn = held("ArrowRight") - held("ArrowLeft");
-  const turnRate = clamp(keyTurn + (p.fly ? b : 0), -1, 1) * 1.64;
+  const turnRate = auto ? auto.spin : clamp(keyTurn + (p.fly ? b : 0), -1, 1) * 1.64;
   p.yaw += dt * turnRate;
   p.pitch = clamp(
     p.pitch + dt * (held("ArrowUp") - held("ArrowDown")) * 1.24,
@@ -238,6 +271,13 @@ function move(dt) {
   const forward = sub && p.y < 0 ? speed*cos(p.pitch) : speed;
   let dx = (forward * sin(p.yaw) + side * cos(p.yaw)) * dt,
     dz = (-forward * cos(p.yaw) + side * sin(p.yaw)) * dt;
+  if (auto) {
+    speed = auto.pace;
+    side = 0;
+    dx = auto.dx;
+    dz = auto.dz;
+  }
+  const wasX = p.x, wasZ = p.z;
   // Feed the blow through the same collision substeps as normal movement.
   const decay = Math.exp(-5 * dt);
   dx += recoil.x * (1 - decay);
@@ -250,20 +290,25 @@ function move(dt) {
     if (canStep(p,x,p.z)) p.x = x;
     if (canStep(p,p.x,z)) p.z = z;
   }
-  if(p.fly&&grounded(p.x,p.y,p.z)){
-    fly()
-    toast("Tangled canopy · Continue on foot")
+  if (auto) {
+    const moved = hypot(p.x - wasX, p.z - wasZ), wanted = hypot(auto.dx, auto.dz);
+    if (auto.d > 1.4 && wanted > 0.01 && moved < wanted * 0.35) p.landing.stuck += dt;
+    else p.landing.stuck = max(0, p.landing.stuck - dt * 0.6);
+    // A way that proves blocked is planned again from here.
+    if (p.landing.time > 40 || p.landing.stuck > 5) p.landing = plan(p, 0) || p.landing;
   }
+  if (p.fly && !p.landing && grounded(p.x, p.y, p.z)) land("Tangled canopy  ·  Landing");
   const floor=floorAt(p.x,p.z,p.y)+1.72;
   if (p.ride) {
     speed = side = 0;
   } else if (p.fly) {
-    vertical +=
+    if (!auto) vertical +=
       (v * (boost ? 30 : 12) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
     const clearance = overWater ? water + 0.87 : 1.3;
-    const y = clamp(p.y + vertical * dt, max(clearance, floor + 0.42), 510);
+    if (auto) vertical += (auto.climb - vertical) * (1 - Math.exp(-dt * 5));
+    const y = clamp(p.y + vertical * dt, auto ? floor - 0.02 : max(clearance, floor + 0.42), 510);
     if (!hit(p.x, y, p.z)) p.y = y;
   } else if (floor < .52 && p.y < 1) {
     // Hold at the surface until a deliberate dive, then follow the gaze.
@@ -300,6 +345,7 @@ function move(dt) {
     recoil.set(p.x - willow.x, p.z - willow.z);
     if (!recoil.lengthSq()) recoil.set(0, 1);
     recoil.setLength(p.fly ? 9 : 6.5);
+    p.landing = null;
     speed *= 0.14;
     side *= 0.14;
     if (p.fly) vertical = 8;
@@ -409,6 +455,8 @@ if (import.meta.env.DEV)
     move,
     fly,
     travel,
+    mount,
+    sway: () => ({ speed, side }),
     draw,
     rail,
     moments,

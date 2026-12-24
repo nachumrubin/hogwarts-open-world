@@ -22,7 +22,7 @@ const animals = {
   roach: { file: "fish.glb", size: 0.5, measure: "z", face: 45, base: "middle", tris: [534, 180], atlas: 512, clips: { Swim: [0, 20] } },
   turtle: { file: "turtle.glb", size: 1.3, measure: "z", face: 180, base: "middle", tris: [6800, 1600], atlas: 1024, normal: true, clips: { Swim: [0, 14] } },
   lanternjaw: { file: "alien.glb", size: 2.6, measure: "z", face: 0, base: "middle", tris: [15000, 3600], atlas: 1024, normal: true, clips: { Swim: [0, 14] } },
-  dragon: { file: "dragon.glb", size: 13.5, measure: "z", face: 0, base: "ground", tris: [30000, 9000], atlas: 2048, normal: true, skip: "Plane", exact: true, bones: true, dim: true,
+  dragon: { file: "dragon.glb", size: 13.5, measure: "z", face: 0, base: "ground", tris: [30000, 9000], atlas: 2048, normal: true, skip: "Plane", exact: true, bones: true, dim: true, gait: true,
     clips: { Idle: [0, 12] } },
 };
 const page = `
@@ -110,6 +110,7 @@ window.bake = async (name, spec) => {
       rows.push(mats.map((m, b) => m.multiply(back[b])));
     }
   }
+  if (spec.gait) gait({ bones, back, rows, clips, base: () => { pose(first, 0); return now().map((m) => m.premultiply(fit)); } });
   const wide = bones.length * 12, matrices = new Float32Array(rows.length * wide);
   rows.forEach((mats, f) => mats.forEach((m, b) => { const e = m.elements; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) matrices[f * wide + b * 12 + r * 4 + k] = e[k * 4 + r]; }));
   // One atlas for all materials. A single material keeps the full sheet.
@@ -180,6 +181,68 @@ window.bake = async (name, spec) => {
   const blob = new Blob(out), url = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
   return { meta: { ...meta, rig: meta.rig?.length }, data: url.slice(url.indexOf(",") + 1) };
 };
+// The dragon came with a standing clip only. Its walk and the folding of its
+// wings are worked out here, as movements added to the first standing frame.
+function gait({ bones, back, rows, clips, base }) {
+  const stand = base(), up = (b, f) => { for (let n = b.node; n; n = n.parent) if (f(n.name)) return n.name; return ""; };
+  const at = (name) => { const i = bones.findLastIndex((b) => b.node.name.startsWith(name)); if (i < 0) throw Error("No bone " + name); return new V3().setFromMatrixPosition(new M4().multiplyMatrices(FIT, bones[i].node.matrixWorld)); };
+  const FIT = stand[0].clone().multiply(bones[0].matrix().invert()), smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const legs = ["L", "R"].flatMap((s, i) => [
+    { s, front: false, phase: i * 0.5, names: ["Oberschenkel_", "lowerleg_", "back_food_"], shift: 0.12 },
+    { s, front: true, phase: i * 0.5 + 0.25, names: ["upper_arm_", "ik_underarm_", "Hand_"], shift: -0.24 },
+  ]).map((l) => ({ ...l, names: l.names.map((n) => n + l.s), j: l.names.map((n) => at(n + l.s)) }));
+  const rays = ["L", "R"].flatMap((s) => [["w1_", "w2_", "w3_", [0.2, 0.42, -1]], ["w4_", "w5_", "w6_", [0.24, 0.16, -1]], ["w7_", "w8_", "w9_", [0.3, -0.16, -0.9]]].map(([a, b, c, d]) => {
+    const root = at(a + s), tip = at(c + s), m = s === "L" ? 1 : -1;
+    return { names: [a + s, b + s, c + s], root, turn: new T.Quaternion().setFromUnitVectors(tip.sub(root).normalize(), new V3(d[0] * m, d[1], d[2]).normalize()) };
+  }));
+  // Which moving part each bone belongs to.
+  const owner = bones.map((b) => {
+    for (const r of rays) if (r.names.some((n) => b.node.name.startsWith(n))) return { ray: r };
+    for (const l of legs) for (const k of [2, 1, 0]) if (up(b, (n) => n.startsWith(l.names[k]))) return { leg: l, k };
+    const tail = up(b, (n) => /tail_\\d/.test(n)).match(/tail_(\\d)/);
+    return tail ? { tail: +tail[1] } : {};
+  });
+  const tailAt = [1, 2, 3].map((k) => at("tail_" + k)), hips = new V3(0, 2.3, 3.4);
+  const about = (p, q) => new M4().makeTranslation(p.x, p.y, p.z).multiply(new M4().makeRotationFromQuaternion(q)).multiply(new M4().makeTranslation(-p.x, -p.y, -p.z));
+  const spin = (x, y, z) => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, "YXZ"));
+  const frame = (d, n, p) => { const x = d.clone().normalize(), z = n.clone().normalize(), y = z.clone().cross(x); return new M4().makeBasis(x, y, z).setPosition(p); };
+  const carry = (d0, n0, p0, d1, n1, p1) => frame(d1, n1, p1).multiply(frame(d0, n0, p0).invert());
+  // fold: 0 spread, 1 shut. t: the walk's phase, or null to stand.
+  function compose(fold, t) {
+    const w = t === null ? 0 : 2 * Math.PI * t, go = t === null ? 0 : 1;
+    const body = new M4().makeTranslation(go * 0.05 * Math.sin(w), go * (-0.13 + 0.04 * Math.cos(2 * w)), 0).multiply(about(hips, spin(go * 0.02 * Math.sin(2 * w + 0.6), go * 0.035 * Math.sin(w), go * 0.04 * Math.sin(w))));
+    const parts = new Map();
+    for (const l of legs) {
+      const [H, K, A] = l.j, f = go ? (((t + l.phase) % 1) + 1) % 1 : 0, duty = 0.66, reach = 0.6;
+      let z = 0, y = 0, tip = 0;
+      if (go && f < duty) { z = reach - 2 * reach * f / duty; tip = 0.5 * smooth((f / duty - 0.72) / 0.28); y = tip * (l.front ? 0.1 : 0.34); }
+      else if (go) { const q = (f - duty) / (1 - duty); z = -reach + 2 * reach * smooth(q); y = 0.34 * Math.sin(Math.PI * q) + 0.5 * (1 - smooth(q * 2)) * (l.front ? 0.1 : 0.34); tip = 0.5 * (1 - smooth(q * 1.4)); }
+      const h = H.clone().applyMatrix4(body), a = A.clone().add(new V3(0, y, go * l.shift + z));
+      const d0 = A.clone().sub(H), d1 = a.clone().sub(h), L1 = K.distanceTo(H), L2 = A.distanceTo(K), most = (L1 + L2) * 0.995;
+      if (d1.length() > most) worst = Math.max(worst, d1.length() - most);
+      const D = Math.min(d1.length(), most), n0 = d0.clone().cross(K.clone().sub(H)).normalize(), swing = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), n1 = n0.clone().applyQuaternion(swing);
+      const c = (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), u = d1.clone().normalize(), v = n1.clone().cross(u);
+      const k = h.clone().addScaledVector(u, L1 * c).addScaledVector(v, L1 * Math.sqrt(Math.max(0, 1 - c * c)));
+      parts.set(l, [carry(K.clone().sub(H), n0, H, k.clone().sub(h), n1, h), carry(A.clone().sub(K), n0, K, a.clone().sub(k), n1, k),
+        new M4().makeTranslation(a.x - A.x, a.y - A.y, a.z - A.z).multiply(about(A, spin(tip, 0, 0)))]);
+    }
+    const tails = [body.clone()];
+    tailAt.forEach((p, i) => tails.push(tails[i].clone().multiply(about(p, spin(0, go * 0.09 * Math.sin(w - 0.9 * (i + 1)), 0)))));
+    return bones.map((_, i) => {
+      const o = owner[i];
+      let D = body;
+      if (o.leg) D = parts.get(o.leg)[o.k];
+      else if (o.ray) D = body.clone().multiply(about(o.ray.root, new T.Quaternion().slerp(o.ray.turn, fold)));
+      else if (o.tail) D = tails[Math.min(3, o.tail)];
+      return D.clone().multiply(stand[i]).multiply(back[i]);
+    });
+  }
+  let worst = 0;
+  const add = (name, count, length, f) => { clips.push({ name, start: rows.length, count, length, speed: name === "Walk" ? 1.2 / 0.66 / length : 0 }); for (let i = 0; i < count; i++) rows.push(f(i, count)); };
+  add("Fold", 34, 1.7, (i, n) => compose(smooth(i / (n - 1)), null));
+  add("Walk", 40, 1.7, (i, n) => compose(1, i / n));
+  window.reach = worst;
+}
 window.ready = 1;`;
 const { outputFiles } = await build({ stdin: { contents: page, resolveDir: process.cwd() }, bundle: true, format: "esm", write: false });
 const server = createServer((q, r) => {

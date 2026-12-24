@@ -388,7 +388,8 @@ async function check() {
 
   await p.keyboard.down("w");
   await p.evaluate(() => {
-    for (let i = 0; i < 20; i++) debug.move(0.05);
+    // Two seconds, as he sets off at a walk.
+    for (let i = 0; i < 40; i++) debug.move(0.05);
   });
   await p.keyboard.up("w");
   assert.ok((await p.evaluate(() => debug.p.x)) < -131);
@@ -422,7 +423,7 @@ async function check() {
     const deep = debug.p.y;
     debug.travel(1);
     Object.assign(debug.p, { x: -256, z: -143, yaw: 0 });
-    walk("KeyW", 72);
+    walk("KeyW", 112);
     const portal = debug.p.x;
     debug.travel(6);
     walk("KeyW", 550);
@@ -438,10 +439,32 @@ async function check() {
       debug.fly();
       return start - debug.p.z;
     };
+    // Landing is flown, gently, to dry ground. Steering takes the broom back.
+    const descend = (x, z, y) => {
+      Object.assign(debug.p, { x, z, y, fly: true, landing: null });
+      debug.fly();
+      let last = debug.p.y, fall = 0, time = 0;
+      while (debug.p.fly && time < 60) {
+        debug.move(0.05);
+        time += 0.05;
+        fall = Math.max(fall, (last - debug.p.y) / 0.05);
+        if (debug.p.fly) debug.touch = (last - debug.p.y) / 0.05;
+        last = debug.p.y;
+      }
+      return { time, fall, touch: debug.touch, flying: debug.p.fly, y: debug.p.y };
+    };
+    debug.travel(6);
+    const landings = [descend(-851, -56, 90), descend(-250, 350, 40), descend(600, 458, 80)];
+    Object.assign(debug.p, { y: 90, fly: true });
+    debug.fly();
+    debug.move(0.05);
+    walk("KeyW", 4);
+    const taken = debug.p.fly && !debug.p.landing;
+    debug.p.fly = false;
     const cruise = flightDistance(false);
     const fast = flightDistance(true);
     return {
-      hall, surface, deep, portal, street, cruise, fast,
+      hall, surface, deep, portal, street, cruise, fast, landings, taken,
       landed: boost.getAttribute("aria-pressed"),
     };
   });
@@ -449,6 +472,16 @@ async function check() {
   assert.ok(route.street < -169, "High street should be walkable end to end");
   assert.ok(route.cruise > 12 && route.fast > route.cruise * 2);
   assert.equal(route.landed, "false");
+  assert.ok(route.taken, "Steering should take over from the autopilot");
+  for (const l of route.landings)
+    assert.ok(!l.flying && l.fall < 16 && l.touch < 1.2 && l.y > 1.9, "Landing " + JSON.stringify(l));
+  const seen = await p.evaluate(() => {
+    debug.travel(1);
+    for (let i = 0; i < 30; i++) { debug.move(0.05); debug.mount(debug.p, 0, 0, 0.05); }
+    const { camera, p, scene } = debug, dx = camera.position.x - p.x, dz = camera.position.z - p.z;
+    return { back: -(dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)), shown: scene.getObjectByName("Player")?.visible };
+  });
+  assert.ok(seen.shown && seen.back > 2, "The camera should stay behind the player " + JSON.stringify(seen));
   assert.ok(
     route.hall < -156 &&
       route.surface > 0.1 &&
