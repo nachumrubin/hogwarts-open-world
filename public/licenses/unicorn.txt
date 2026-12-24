@@ -1,0 +1,8 @@
+Unicorn (of Jill Janus) by ikkiz
+http://www.blendswap.com/blends/view/72281
+Licensed under Creative Commons Attribution 3.0
+http://creativecommons.org/licenses/by/3.0/
+
+Changes made for this game: the sculpted detail was baked onto a lighter mesh,
+the particle hair was rebuilt as hair cards, the coat, horn, hooves and eyes
+were repainted with a matte finish, and the skeleton and animations are new.

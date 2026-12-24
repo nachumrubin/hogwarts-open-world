@@ -21,6 +21,8 @@ def build(p):
     scene.frame_end=120
     scene.frame_set(0)
     bpy.ops.wm.save_as_mainfile(filepath=str(root/'rigs'/(p.stem+'.blend')),compress=True)
+    # unicorn_rig.py writes the unicorn's own distance meshes.
+    if p.stem=='unicorn':return
     raw=p.read_bytes()
     doc=json.loads(raw[20:20+struct.unpack_from('<I',raw,12)[0]])
     names=[doc['nodes'][i]['name'] for i in doc['skins'][0]['joints']]

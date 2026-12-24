@@ -4,7 +4,7 @@
 import * as T from "three";
 import { scene } from "../kit";
 import { height } from "../land";
-import { creature } from "../creatures";
+import { creature, paceLength } from "../creatures";
 import { group } from "../sculpt";
 import { beds, elder, giant, alongGiant, hollow, meadow, pool, shore, smooth } from "./SanctuaryLand";
 import { obstacles } from "./Sanctuary";
@@ -17,11 +17,13 @@ const angle = (a) => atan2(sin(a), cos(a));
 
 // Foals are born gold, turn silver in their second year and white when grown.
 const family = [
-  { name: "mare", scale: 1, tint: 0xfffaf0, offset: 0.1 },
-  { name: "foal", scale: 0.56, tint: 0xffcf86, offset: 1.1 },
-  { name: "stallion", scale: 1.1, tint: 0xfffdf8, offset: 2.3 },
-  { name: "aunt", scale: 0.95, tint: 0xffeedb, offset: 3.4 },
-  { name: "yearling", scale: 0.8, tint: 0xc3cede, offset: 4.2 },
+  { name: "mare", scale: 1, tint: 0xf9faee, offset: 0.1 },
+  { name: "foal", scale: 0.56, tint: 0xffcf86, offset: 1.1,
+    build: { Head: 1.14, Horn: 0.3, Mane0: 0.5, Mane1: 0.5, Mane2: 0.5, Mane3: 0.5, Forelock: 0.55, Tail1: 0.72 } },
+  { name: "stallion", scale: 1.1, tint: 0xf8fbf4, offset: 2.3 },
+  { name: "aunt", scale: 0.95, tint: 0xf8ecd4, offset: 3.4 },
+  { name: "yearling", scale: 0.8, tint: 0xc3cede, offset: 4.2,
+    build: { Head: 1.05, Horn: 0.7, Mane0: 0.75, Mane1: 0.75, Mane2: 0.75, Mane3: 0.75, Tail1: 0.88 } },
 ];
 const pastures = [[590, -146], [582, -140], [600, -151], [573, -147], [593, -163], [580, -132], [606, -146]];
 const lookouts = [[607, -154], [574, -139], [588, -131], [595, -168]];
@@ -41,6 +43,7 @@ export function herd() {
   const animals = family.map((kind, i) => {
     const actor = creature(root, "unicorn", kind.scale, kind.offset);
     actor.tint = kind.tint;
+    actor.build = kind.build;
     actor.range = 185;
     actor.radius = 11;
     actor.root.rotation.order = "YXZ";
@@ -128,7 +131,7 @@ export function herd() {
     if (a.speed > 0.1 || (abs(off) > 0.3 && !a.goal)) {
       const trot = a.speed > 1.7 && actor.actions?.Trot, clip = trot ? "Trot" : "Walk";
       const length = actor.actions?.[clip]?.getClip().duration ?? 1.49;
-      actor.pose(clip, clamp((max(a.speed, 0.45) * length) / ((trot ? 1.56 : 0.888) * a.scale), 0.45, 2.1));
+      actor.pose(clip, clamp((max(a.speed, 0.45) * length) / (paceLength("unicorn", clip) * a.scale), 0.42, 2.1));
     } else actor.pose(a.rest, a.slow ?? 1);
   }
 

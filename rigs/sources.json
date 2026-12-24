@@ -50,10 +50,10 @@
   },
   {
     "id": "unicorn",
-    "task": "01a21bdb-f751-77e6-ab5e-1536898fcf9c",
-    "name": "white_unicorn",
-    "triangles": 35976,
-    "license": "private"
+    "name": "Unicorn (of Jill Janus)",
+    "author": "ikkiz",
+    "source": "http://www.blendswap.com/blends/view/72281",
+    "license": "CC-BY-3.0"
   },
   {
     "id": "mer",

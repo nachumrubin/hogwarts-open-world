@@ -1,4 +1,4 @@
-"""Skin the nine Meshy remeshes, keeping their UVs and original PBR channels.
+"""Skin the eight Meshy remeshes, keeping their UVs and original PBR channels.
 Run python3 tools/creature_rigs.py /path/to/remeshes [species ...].
 The paired blender script prepares edit files and the two distance meshes.
 """
@@ -22,7 +22,6 @@ profiles={
 'spider':(31379,0,(0,-.39,0),.47),
 'griff':(62450,-45,(0,-.95,.025),1.84),
 'centaur':(51861,-43,(-.104,-.949,-.27),1.43),
-'unicorn':(35976,90,(-.25,-.85,.11),1.39),
 'night':(103254,0,(0,-.756,0),1.67)}
 def smooth(x,a,b):
     u=np.clip((x-a)/(b-a),0.,1.)

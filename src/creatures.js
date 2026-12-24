@@ -93,6 +93,9 @@ export function creature(parent, id, scale = 1, offset = 0) {
   residents.push(actor);
   return actor;
 }
+// Metres covered by one cycle of each gait at full size.
+const strides = { unicorn: { Walk: 1.32, Trot: 2.25 } };
+export const paceLength = (id, gait) => (strides[id] ?? { Walk: 0.888, Trot: 1.56 })[gait];
 const temp = new T.Vector3();
 function attach(a) {
   a.pending = loadCreature(a.id)
@@ -142,6 +145,9 @@ function attach(a) {
           coat.apply({seed:p.patternSeed,body:p.body,accent:p.accent,pattern:p.pattern,amount:p.intensity});
         }
       }
+      // Young animals are more than small adults. Scale single bones to suit.
+      for (const [name, size] of Object.entries(a.build ?? {}))
+        a.rig.getObjectByName(name)?.scale.setScalar(size);
       // Never leave the newly loaded animal visible in its rest pose.
       a.rig.visible = false;
       return lod;
@@ -264,7 +270,7 @@ export function onFoot(actor, dt, x, z, yaw, rest, pace = 1) {
     pos.z += (step * dz) / dist;
   }
   const trot = velocity > 1.35 && actor.actions?.Trot;
-  const stride = (trot ? 1.56 : 0.888) * actor.root.scale.x;
+  const stride = paceLength(actor.id, trot ? "Trot" : "Walk") * actor.root.scale.x;
   const duration = actor.actions?.[trot ? "Trot" : "Walk"]?.getClip().duration ?? 1.49;
   if (moving || Math.abs(turn) > 0.43)
     actor.pose(
