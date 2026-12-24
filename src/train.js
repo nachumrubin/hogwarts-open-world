@@ -111,7 +111,6 @@ export function railway(p) {
   change.onclick = () => {
     if (p.ride) cycle();
     else if (p.watch) p.watchBehind = !p.watchBehind;
-    else p.thirdPerson = !p.thirdPerson;
   };
   function cycle() {
     view = (view + 1) % 3;
@@ -170,7 +169,8 @@ export function railway(p) {
     turn(d);
     bounds.z = d - 94;
     canBoard = hypot(p.x + 775, p.z + 83) < 34 && !p.fly && p.y < 31;
-    change.hidden = p.watch && $("#riderView").value === "-1";
+    // Only the train and the match have more than one view.
+    change.hidden = !p.ride && !(p.watch && $("#riderView").value !== "-1");
     $("#broom").hidden = p.ride;
     board.hidden = !canBoard && !p.ride;
     board.textContent = p.ride

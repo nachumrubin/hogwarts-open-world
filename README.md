@@ -18,7 +18,7 @@ Open http://localhost:3000. The first load constructs the terrain, meshes and fo
 | WASD, Shift                        | Move, hold to sprint or boost                                             |
 | Drag, or click then move the mouse | Look around. Escape releases the pointer                                  |
 | Arrows                             | Look using the keyboard                                                   |
-| F                                  | Take off or land                                                          |
+| F                                  | Take off, or let the broom land itself. Steer or press again to take over |
 | Space, C                           | Rise or descend in flight, surface or dive in water                       |
 | M                                  | Open the atlas and travel to a named place                                |
 | E                                  | Respond to a nearby creature or toggle the Quaffle camera at the pitch    |
@@ -30,7 +30,7 @@ Touch controls include a movement pad, drag to look, vertical controls and conte
 
 ## New routes
 
-- From **The Great Lake**, walk north until you float. Hold C to dive, point where you want to swim, use Shift for speed and hold Space to surface. Touch players use the down and up buttons. Swimming uses first person and restores the prior camera on land. The squid passes the southern shore and breaches roughly every 45 seconds along its route.
+- From **The Great Lake**, walk north until you float. Hold C to dive, point where you want to swim, use Shift for speed and hold Space to surface. Touch players use the down and up buttons. The camera stays behind you above and below the water. The squid passes the southern shore and breaches roughly every 45 seconds along its route.
 - Choose **Sunken Circle** to visit the merpeople at a depth of 41 metres. Swim northeast toward the masts of the Durmstrang ship.
 
 - Choose **Whomping Willow** to arrive outside its reach below the viaduct. Watch for a lifting branch and listen for the creak. Sidestep as the branch swings or climb clear on a broom. A hit knocks you back and leaves you in control.
@@ -90,7 +90,7 @@ The woods are one continuous forest. The glades, bog, highlands and hollow are o
 - `src/world/Wildwood.js` plants about 9,000 ancient trees and keeps them clear of paths, water and broken ground.
 - `src/world/AncientTrees.js` grows the broad, fir and dead trees. Trees near the camera are full models, and simple stand-ins take over beyond 46 to 88 m, depending on the quality setting.
 - `src/world/Thicket.js` grows ferns, litter, fungus, thorns, mist and watching eyes on the floor around the player only.
-- `src/blob.js` sculpts smooth shapes from formulas. The wrapped prey and the hands on the broom use it.
+- `src/blob.js` sculpts smooth shapes from formulas. The wrapped prey uses it.
 
 #### Wildlife and magic plants
 
@@ -189,6 +189,7 @@ This is a playable vertical slice. The hall and library have interiors. Other wi
 - The world spans 2,500 m on each axis. North is negative Z. Edit src/world/layout.js and src/refuges.js, then run `node tools/generate_heightmap.js` to regenerate both terrain textures before building.
 - src/world/TerrainManager.js decodes terrain and builds the LOD grid. WaterManager.js creates lake and stream surfaces. WorldPopulator.js indexes trees for PlayerController.js. land.js defines destinations and local place names.
 - kit.js batches static architecture, vegetation and props. air.js controls daylight, weather, reflections and terrain shading.
+- src/player/Student.js turns the match rider into the player: it adds legs that bend, then poses him standing, walking, running, swimming and riding. src/player/Autopilot.js picks a clear, dry place and lands the broom there. flight.js keeps the camera behind him.
 - castle.js, library.js, nature.js and region.js build the world. train.js owns train movement and view changes.
 - depths.js animates the underwater ecosystem. life.js controls inhabitants and wildlife. audio.js synthesizes ambient audio.
 - encounters.js handles local actions. creatures.js loads rigged wildlife and switches mesh detail, forest.js and wayside.js handle woodland behavior, post.js and skyLife.js handle owl post and student flights, and match.js stages the house match.

@@ -1,6 +1,6 @@
 # Hogwarts • The Highlands
 
-An original first-person exploration game. One scene, one metre per unit. The fictional geography draws on [Hogwarts grounds](https://en.wikipedia.org/wiki/Hogwarts#Castle_and_grounds) and [Hogsmeade and its railway](https://en.wikipedia.org/wiki/Places_in_Harry_Potter#Hogsmeade). The lake, the groundskeeper's garden between woodland and school, the village station and a hidden route inform the layout. The railway arches take their cues from Glenfinnan. No map, characters, geometry or textures taken from other games or films.
+An original third-person exploration game. One scene, one metre per unit. The fictional geography draws on [Hogwarts grounds](https://en.wikipedia.org/wiki/Hogwarts#Castle_and_grounds) and [Hogsmeade and its railway](https://en.wikipedia.org/wiki/Places_in_Harry_Potter#Hogsmeade). The lake, the groundskeeper's garden between woodland and school, the village station and a hidden route inform the layout. The railway arches take their cues from Glenfinnan. No map, characters, geometry or textures taken from other games or films.
 
 ## Development sequence
 1. Sight lines and traversal. Fix the lakeshore and elevated castle first. Establish day lighting, reflections, roads, flight, walking and swimming on a single height field.
