@@ -1,4 +1,5 @@
 import { pool } from "./SanctuaryLand";
+import { brookLevel, streets } from "./VillageLand";
 export const willow = { x: -96, z: -12 };
 export const island = { x: -405, z: 458 };
 export const stationPlatform = {
@@ -26,6 +27,8 @@ export function waterLevelAt(x, z) {
   const { start, end, width } = streamChannel;
   if (z >= start && z <= end && Math.abs(x - streamX(z)) <= width / 2)
     return streamY(z);
+  const brook = brookLevel(x, z);
+  if (brook > 0) return brook;
   for (const basin of basins) {
     if (Math.abs(x - basin.x) <= basin.width / 2 && Math.abs(z - basin.z) <= basin.length / 2)
       return basin.y;
@@ -92,10 +95,8 @@ export const trails = [
     [221, 684],
     [-250, 672],
   ],
-  [
-    [-851, -10],
-    [-851, -166],
-  ],
+  // Hogsmeade's High Street, every ten metres or so.
+  streets[0].line.filter((_, i, all) => i % 9 === 0 || i === all.length - 1).map((p) => [p.x, p.z]),
   [
     [285, 12],
     [326, -322],

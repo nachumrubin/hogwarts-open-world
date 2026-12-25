@@ -7,6 +7,7 @@ import { height, rand, range, pick, noise, PI, seeded } from "../land";
 import { clearing } from "../refuges";
 import { zone, streamX, island, willow } from "./layout";
 import { channel } from "./TerrainManager";
+import { townland } from "./VillageLand";
 import { cleared, meadow } from "./SanctuaryLand";
 import { wood, glades, bog } from "./WoodLand";
 const grid = new Map(),
@@ -114,7 +115,7 @@ export function populate(fir, oak, blade, heather, boulder) {
               if (!design) rand();
               continue;
             }
-            if (cleared(x, z)) {
+            if (cleared(x, z) || townland(x, z)) {
               if (!design) rand();
               continue;
             }
@@ -195,7 +196,7 @@ export function populate(fir, oak, blade, heather, boulder) {
         const h = range(0.3, 0.96);
         const material=rand()<.09?heather:blade;
         const design=approved(material===heather?"heather":"meadow",k);
-        if ((cleared(x, z) && meadow(x, z) < 1.12) || (wood(x, z) > 0.4 && glades(x, z) < 0.4)) {
+        if (townland(x, z) || (cleared(x, z) && meadow(x, z) < 1.12) || (wood(x, z) > 0.4 && glades(x, z) < 0.4)) {
           if (!design) rand();
           rand();
           continue;

@@ -37,6 +37,7 @@ export function noise(x, z) {
 }
 import { trails, zone, streamX, island, willow, railwayBridge, stationPlatform } from "./world/layout";
 import { getHeightAt } from "./world/TerrainManager";
+import { deckAt, inVillage, streets } from "./world/VillageLand";
 export const roads = trails.map((line) =>
   line.map(([x, z]) => new T.Vector3(x, 0, z)),
 );
@@ -88,7 +89,7 @@ export function ground(x, z) {
   if (railDeck(x, z)) return 23;
   if (bridge(x, z)) return 75;
   if (abs(x + 300) < 12 && abs(z + 177) < 28) return 75.17;
-  return height(x, z);
+  return max(height(x, z), deckAt(x, z));
 }
 export const places = [
   ["The Great Lake", -250, 673, 0, 0.11],
@@ -97,7 +98,7 @@ export const places = [
   ["Hagrid’s Hut", 148, 74, -0.48, 0.04],
   ["Unicorn Glades", 503, -243, 1.35, -0.02],
   ["Quidditch Pitch", -580, 79, 0, 0.36],
-  ["Hogsmeade", -851, -56, 0, 0],
+  ["Hogsmeade", -856.8, -30.5, 0.13, 0.04],
   ["Hogsmeade Station", -769.6, -56, 0.29, 0.195],
   ["The Viaduct", -129, -125, -1.57, 0.13],
   ["Boathouse Cove", -320, -28, 0, 0.04],
@@ -125,8 +126,11 @@ export function location(x, y, z) {
   if (bridge(x, z)) return "The Viaduct";
   if (hypot(x + 399, z + 292) < 18) return "The Crystal Hollow";
   if (hypot(x - 198, z + 52) < 19) return "Hippogriff Rise";
-  if (abs(x + 765) < 32 && abs(z + 80) < 145) return "Hogsmeade Station";
-  if (abs(x + 851) < 75 && abs(z + 94) < 112) return "Hogsmeade";
+  if (abs(x + 773) < 25 && abs(z + 80) < 145) return "Hogsmeade Station";
+  if (x < -795 && inVillage(x, z)) {
+    if (hypot(x + 853, z + 62) < 13) return "Hogsmeade Square";
+    return streets.slice(2, 6).find((s) => (s.near(x, z)?.d ?? 99) < s.width + 1)?.name ?? "Hogsmeade";
+  }
   if (abs(x + 580) < 95 && abs(z - 50) < 53) return "Quidditch Pitch";
   if (hypot(x - 140, z - 60) < 50) return "Hagrid’s Hut";
   if (hypot(x + 320, z + 40) < 36) return "Boathouse Cove";

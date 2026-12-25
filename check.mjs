@@ -425,8 +425,13 @@ async function check() {
     Object.assign(debug.p, { x: -256, z: -143, yaw: 0 });
     walk("KeyW", 112);
     const portal = debug.p.x;
+    // Follow the High Street round its bends, from the arrival point to the top.
     debug.travel(6);
-    walk("KeyW", 550);
+    for (const [x, z] of [[-854, -38], [-852, -58], [-856, -82], [-864, -106], [-874, -128], [-879, -150], [-876, -172]])
+      for (let i = 0; i < 400 && Math.hypot(x - debug.p.x, z - debug.p.z) > 1.5; i++) {
+        debug.p.yaw = Math.atan2(x - debug.p.x, debug.p.z - z);
+        walk("KeyW", 1);
+      }
     const street = debug.p.z;
     const boost = document.querySelector("#boost");
     const flightDistance = (accelerate) => {

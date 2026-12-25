@@ -1,6 +1,7 @@
 import * as T from "three";
 import { island, railwayBridge } from "./layout";
 import { sculpt } from "./SanctuaryLand";
+import { carve, settle } from "./VillageLand";
 import { decode } from "fast-png";
 import elevations from "../assets/heightmap_2048.png?inline";
 import splat from "../assets/splatmap_1024.png?inline";
@@ -75,6 +76,13 @@ for (let j = 800; j < 950; j++)
   for (let i = 1425; i < 1560; i++) {
     const k = j * 2048 + i;
     heights[k] = sculpt(i * 2500 / 2047 - 1250, j * 2500 / 2047 - 1250, heights[k]);
+  }
+// Hogsmeade's streets, plots and stream bed. See VillageLand.js.
+settle(getHeightAt);
+for (let j = 786; j < 1180; j++)
+  for (let i = 147; i < 398; i++) {
+    const k = j * 2048 + i;
+    heights[k] = carve(i * 2500 / 2047 - 1250, j * 2500 / 2047 - 1250, heights[k]);
   }
 const masks = read(splat);
 export const biome = new T.DataTexture(masks, 1024, 1024);
@@ -152,8 +160,11 @@ export function chunks(scene, material) {
         z = (j + 0.5) * tile,
         lod = new T.LOD();
       lod.position.set(x, 0, z);
+      // So do the village streets and stream, but only from close by.
+      const town = (i === -3 && (j === -1 || j === 0)) || (i === -4 && j === -1);
       for (const [n, d] of [
-        [128, 0],
+        ...(town ? [[256, 0]] : []),
+        [128, town ? 235 : 0],
         [64, 400],
         [32, 900],
       ]) {
@@ -161,7 +172,8 @@ export function chunks(scene, material) {
         const fine = n === 128 && i === 1 && j === -1;
         const mesh = new T.Mesh(patch(x, z, fine ? 256 : n), material);
         mesh.receiveShadow = true;
-        mesh.castShadow = true;
+        // The village ground is all but level. Its finest level need not cast.
+        mesh.castShadow = !(town && n === 256);
         mesh.renderOrder = -2;
         lod.addLevel(mesh, d);
       }

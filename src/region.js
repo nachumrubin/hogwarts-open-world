@@ -1,4 +1,3 @@
-import { highStreet } from "./world/Village";
 import { railwayBridge, stationPlatform } from "./world/layout";
 import {approved} from "./world/approved";
 import * as T from "three";
@@ -120,7 +119,6 @@ export function house(x, z, w, d, h, a, shop, material = plain, style = {}) {
   );
 }
 function hamlet() {
-  highStreet();
   house(412, -89, 32, 15, 6, PI / 2, "Hogsmeade Station", brick, { pitch: 0.29 });
   // The station's west gable overlooks the village approach.
   for (let z = -101; z <= -77; z += 4) {

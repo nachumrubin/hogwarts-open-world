@@ -15,10 +15,10 @@ import {
 } from "./kit";
 import { pick, range, PI, hypot, ground } from "./land";
 import { windowAt, lamp } from "./castle";
-// Two enchanted mirrors connect the restricted stacks to a lane in the village.
+// Two enchanted mirrors connect the restricted stacks to Cooper’s Yard in the village.
 const portals = [
   [-256, -158, 75],
-  [-863, -120, ground(-863, -120)],
+  [-888, -101.6, ground(-888, -100)],
 ];
 export function mirror(p) {
   for (let i = 0; i < 2; i++) {

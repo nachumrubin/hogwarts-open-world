@@ -23,7 +23,7 @@ import {
   max,
   min,
 } from "./land";
-const skyPower = { value: 0 },
+export const skyPower = { value: 0 },
   sunAngle = { value: 0 },
   rain = { value: 0 },
   submerged = { value: 0 },
@@ -277,7 +277,7 @@ export function terrain() {
  base=mix(base,earth*vec3(.52,.55,.5),kind.b);
  }
  base=mix(base,mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y)),1.-laid);
- ${G.waterside}${G.cliffs}${G.snowfield}
+ ${G.waterside}${G.cliffs}${G.snowfield}${G.village}
  if(wp.y<0.){
  vec2 p=wp.xz*2.3;
  vec2 n=p+sin(p.yx*1.4+clock*.83)+.33*cos(p*3.1-clock);
@@ -288,7 +288,9 @@ export function terrain() {
  base+=vec3(.19,.29,.23)*f;
  }
  diffuseColor.rgb*=base;`,
-      ).replace("#include <normal_fragment_maps>", G.relief);
+      ).replace("#include <normal_fragment_maps>", G.relief)
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(roughness,.3,soaked);")
+        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.5,.17)*lamplight*lampPower*3.2;");
   };
   chunks(scene,m);
 }

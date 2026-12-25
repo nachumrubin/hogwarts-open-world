@@ -1,4 +1,6 @@
 import { loadSchool } from "./students";
+import { walk } from "./world/VillageLand";
+import { wear } from "./world/Villagers";
 import {approved,houses,houseColors} from "./world/approved";
 import * as T from "three";
 import { scene, camera, clock, plain, glowTexture, paint } from "./kit";
@@ -291,13 +293,7 @@ function person(i) {
   }
   const village = i > 32;
   const routes = village
-    ? [
-        [350, -22],
-        [346, -66],
-        [351, -123],
-        [348, -158],
-        [350, -83],
-      ]
+    ? [walk("High Street", 0.1, 0.95, 1.4), walk("High Street", 0.2, 0.9, -1.2), walk("Tower Wynd", 0.05, 0.98, -0.5), walk("Bridge Street", 0, 0.98, -0.8)][i % 4]
     : i > 22
       ? [
           [-120, 47],
@@ -317,13 +313,13 @@ function person(i) {
           [-39, 48],
           [-24, 48],
         ];
-  for(const point of routes){point[0]-=village?1200:241;if(!village)point[1]-=180}
+  if (!village) for(const point of routes){point[0]-=241;point[1]-=180}
   let j = i % routes.length,
     dir = 1,
     x = routes[j][0],
     z = routes[j][1] + (j === 1 && !village ? -(i % 10) * 2.6 : 0),
-    dx = range(-1.23, 1.23),
-    dz = range(-1.21, 1.21),
+    dx = range(-1.23, 1.23) * (village ? 0.4 : 1),
+    dz = range(-1.21, 1.21) * (village ? 0.4 : 1),
     rest = range(0, 8),
     stride = i;
   const pace = range(0.92, 1.49);
@@ -348,7 +344,8 @@ function person(i) {
       if (j === 0) dir = 1;
       if (j === routes.length - 1) dir = -1;
       j += dir;
-      rest = range(1, 9);
+      // Villagers walk on past most corners, and stop now and then.
+      rest = village && j % 5 ? 0 : range(1, 9);
     }
     const distance = hypot(x - p.x, z - p.z);
     if (!pose && !requested && distance < 180 && t >= retry) {
@@ -359,6 +356,10 @@ function person(i) {
           const number = i - 2 - Math.floor((i - 1) / 9);
           student = create(prof ? (i - 1) / 9 : number, style, prof);
           group.add(student.actor);
+          if (village) {
+            student.pose(0, false, false, 0, 1);
+            wear(student.actor, i);
+          }
         });
       }).catch(error => {
         requested = false;

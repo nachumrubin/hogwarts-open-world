@@ -18,6 +18,11 @@ const sport = Object.fromEntries(
     .map((f) => [f, uri("quidditch/" + f, "model/gltf-binary")]),
 );
 sport["student.glb"] = uri("player/student.glb", "model/gltf-binary");
+const village = Object.fromEntries([
+  ...readdirSync("dist/village").map((f) => [f, uri("village/" + f, "model/gltf-binary")]),
+  ["basis_transcoder.js", uri("basis/basis_transcoder.js", "text/javascript")],
+  ["basis_transcoder.wasm", uri("basis/basis_transcoder.wasm", "application/wasm")],
+]);
 let page = read("index.html");
 const js = page.match(/src="\/(assets\/index-.*?js)"/)[1];
 let code = read(js)
@@ -52,6 +57,8 @@ page = page
       JSON.stringify(wildlife) +
       ";globalThis.highlandSport=" +
       JSON.stringify(sport) +
+      ";globalThis.highlandVillage=" +
+      JSON.stringify(village) +
       ";const embeddedArt=" +
       JSON.stringify(art) +
       ";\n" +

@@ -1,687 +1,315 @@
+// Hogsmeade: sets out the houses, walls, lamps, trees and guests that
+// VillageLand.js has planned, and keeps the place alive.
 import * as T from "three";
-import {
-  add,
-  box,
-  plane,
-  ball,
-  cyl,
-  plain,
-  lit,
-  slate,
-  stone,
-  brick,
-  cobbles,
-  paint,
-  block,
-  glow,
-} from "../kit";
-import { height, seeded, range, pick, PI, sin, cos } from "../land";
-import { lamp } from "../castle";
-import { firCrown } from "../nature";
-import { treeCards } from "./specimens";
+import { scene, add, box, block, cyl, plane, plain, lit, stone, flush, paint, texture, day, lampPower, clock, camera, landmark } from "../kit";
+import { height, seeded, rand, range, pick, clamp, smooth, hypot, abs, min, max, sin, cos, PI } from "../land";
+import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { leaves } from "../nature";
+import { villageKit } from "./VillageKit";
+import { villageAir } from "./VillageAir";
+import { villagers } from "./Villagers";
+import { highlands } from "./Highlands";
+import { KINDS, lots, inn, lamps, streets, bridges, brook, tarn, square, yard, terrace, centre, brookDistance, brookWidth, pavedDistance, lotDistance, winter, deckAt, vista } from "./VillageLand";
 
-const oak = 0x402a23,
-  iron = 0x272328,
-  gold = 0xe1ad55;
-const sides = [-1, 1];
-const shops = [
-  ["The Copper Kettle", 0x23615c],
-  ["Star & Quill", 0x303e6b, "books"],
-  ["Honey Lane", 0x90354c, "boxes"],
-  ["The Three Owls", 0x673d32],
-  ["Briar Books", 0x335748, "books"],
-  ["Moonwort", 0x56396a],
-  ["Hearth & Harp", 0x842f2b, "boxes"],
-  ["The Silk Cloak", 0x286078, "boxes"],
-];
+// Chimney pots, in each model's own metres.
+const POTS = {
+  narrow_shop: [[3.36, 10, -0.55], [-3.27, 9.9, -0.79]], corner_inn: [[4.68, 11, -0.6], [-2.01, 10.6, -0.68]],
+  tall_townhouse: [[0.58, 12, 2.73], [0.51, 12, -2.75]], small_cottage: [[-0.2, 6, -2.1]], hillside_tower_house: [],
+};
+const STONES = [0xffffff, 0xefe9df, 0xdfe3ea, 0xf5e8d6, 0xe2dccf, 0xcfd3d8, 0xf0ddcb, 0xd9e0d6];
+// From a plot's own frame (u along the front, v towards the street) to the world.
+export const inPlot = (l, u, v) => [l.x + u * cos(l.yaw) + v * sin(l.yaw), l.z - u * sin(l.yaw) + v * cos(l.yaw)];
 
-// Leaded lights and the contents of shop windows share a few small textures
-// across the village. Model the surrounds and stone sills separately for depth.
-function glazing(warm, display) {
-  const map = paint(256, 384, (g, w, h) => {
-    const glass = g.createLinearGradient(0, 0, 0, h);
-    const palette = warm
-      ? ["#61331f", "#ffcc75", "#e48b37", "#843a20"]
-      : ["#27313b", "#82969a", "#425159", "#202325"];
-    palette.forEach((color, i) => glass.addColorStop(i / 3, color));
-    g.fillStyle = glass;
-    g.fillRect(0, 0, w, h);
-    if (display) {
-      for (const shelf of [231, 355]) {
-        for (let x = 4; x < 243; x += 27) {
-          const H = range(34, 85);
-          g.fillStyle = pick(["#443242", "#2c5141", "#8c4121", "#6a2522"]);
-          if (display === "books") {
-            g.fillRect(x, shelf - H - 13, 25, H + 13);
-            g.fillStyle = "#d9ad65";
-            for (const pos of [shelf - H - 8, shelf - H, shelf - 9])
-              g.fillRect(x, pos, 25, 3);
-            continue;
-          }
-          if (display === "boxes") {
-            for (let i = 0; i < H / 30; i++) {
-              const top = shelf - (i + 1) * 28;
-              g.fillStyle = pick(["#b34034", "#426977", "#74528d", "#ad534c"]);
-              g.fillRect(x, top, 26, 27);
-              g.fillStyle = "#edc478";
-              g.fillRect(x + 11, top, 4, 27);
-              g.fillRect(x, top + 6, 26, 3);
-            }
-            continue;
-          }
-          g.beginPath();
-          g.roundRect(x, shelf - H * 0.74, 23, H * 0.74, 8);
-          g.fill();
-          g.fillRect(x + 6, shelf - H, 11, H * 0.5);
-          g.fillStyle = "#e7b566";
-          g.fillRect(x + 2, shelf - H * 0.44, 19, H * 0.2);
-          g.fillRect(x + 4, shelf - H, 15, 5);
-          g.fillStyle = "#fff2be66";
-          g.fillRect(x + 4, shelf - H * 0.67, 3, 10);
-        }
-        g.fillStyle = "#432219";
-        g.fillRect(0, shelf, w, 12);
+// Snow settles on the upper edge of every spray of leaves in the picture.
+function laden(source, heavy) {
+  const image = source.map.image, w = image.width, h = image.height;
+  const map = paint(w, h, (g) => {
+    g.drawImage(image, 0, 0);
+    const d = g.getImageData(0, 0, w, h), a = d.data, alpha = (x, y) => (y < 0 ? 0 : a[(y * w + x) * 4 + 3]), step = max(2, round(h / 90));
+    const out = new Uint8ClampedArray(a);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const k = (y * w + x) * 4;
+      if (a[k + 3] < 40) continue;
+      const open = 1 - alpha(x, y - step) / 255, patch = 0.5 + 0.5 * sin(x * 0.11 + 3 * sin(y * 0.07)) * sin(y * 0.13 + 2 * sin(x * 0.05));
+      const s = clamp(open * 0.9 + heavy * smooth(0.42, 0.8, patch), 0, 0.94), dark = 0.62;
+      out[k] = a[k] * dark * (1 - s) + 226 * s;
+      out[k + 1] = a[k + 1] * dark * (1 - s) + 232 * s;
+      out[k + 2] = a[k + 2] * dark * (1 - s) + 243 * s;
+    }
+    g.putImageData(new ImageData(out, w, h), 0, 0);
+  });
+  const m = source.clone();
+  m.map = map;
+  return m;
+}
+const { round } = Math;
+
+// Boulders of the stream: grey, wet at the foot, white on top.
+function boulders(items) {
+  const map = texture("rock_face_03"), shapes = [0, 1, 2].map((n) => {
+    // Joined corners give rounded, water-worn faces.
+    const ball = new T.IcosahedronGeometry(1, 2);
+    ball.deleteAttribute("normal");
+    ball.deleteAttribute("uv");
+    const g = mergeVertices(ball), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const r = 1 + 0.17 * sin(x * 2.3 + n * 2) * sin(z * 2.9 + n) + 0.12 * sin(y * 4.1 + x * 3 + n * 5) + 0.05 * sin(z * 9 + x * 7);
+      p.setXYZ(i, x * r, y * r * 0.72, z * r);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+  const m = new T.MeshStandardMaterial({ map, roughness: 0.75 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = "varying vec3 vPlace,vUpward;varying float vFoot;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+ vPlace=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vUpward=normalize(mat3(instanceMatrix)*normal);vFoot=position.y;`);
+    s.fragmentShader = "varying vec3 vPlace,vUpward;varying float vFoot;\n" + s.fragmentShader.replace("#include <map_fragment>", `
+ vec3 face=pow(abs(vUpward),vec3(3.));face/=face.x+face.y+face.z;
+ vec3 skin=texture2D(map,vPlace.zy*.45).rgb*face.x+texture2D(map,vPlace.xz*.45).rgb*face.y+texture2D(map,vPlace.xy*.45).rgb*face.z;
+ skin=mix(vec3(dot(skin,vec3(.35))),skin,.4)*vec3(.92,.95,.96)*mix(.42,1.,smoothstep(-.35,.25,vFoot));
+ skin=mix(skin,skin*vec3(.62,.85,.4),.6*smoothstep(.1,.5,vUpward.y)*smoothstep(.45,.0,vFoot));
+ diffuseColor.rgb*=mix(skin,vec3(.66,.7,.78),smoothstep(.68,.92,vUpward.y+.12*sin(vPlace.x*5.)+(skin.g-.2)*.5)*smoothstep(.12,.4,vFoot));`);
+  };
+  m.customProgramCacheKey = () => "millrace stones";
+  for (const it of items) add(shapes[it.n], m, 0xffffff, it.x, it.y, it.z, it.r * it.w, it.r, it.r, it.a);
+  return m;
+}
+
+function buildings(kit, chimneys) {
+  lots.forEach((l, n) => {
+    const k = KINDS[l.type], s = l.size, flip = l.flip, turned = flip && k.front ? l.yaw - k.front : l.yaw + k.front;
+    const tint = new T.Color(STONES[n % STONES.length]).lerp(new T.Color(0xffffff), l === inn ? 0.8 : 0.25);
+    kit.put(l.type, l.x, l.y - 0.06, l.z, turned, [s, s * l.rise, s], { flip, tint });
+    // Footings carry each house down to the slope below it.
+    const [fx, fz] = inPlot(l, 0, -0.35 * s), tower = l.type === "hillside_tower_house";
+    if (!tower) {
+      box(stone, 0x8b8a88, fx, l.y - 1.75, fz, l.w * 0.9, 3.7, l.d * (k.front ? 0.6 : 0.78), l.yaw);
+      const [sx, sz] = inPlot(l, k.front ? 0 : (flip ? -1.9 : 1.9) * s, (k.front ? 1.7 : 1.85) * s + 0.3);
+      if (l !== inn) box(stone, 0xa5a19a, sx, l.y - 0.18, sz, 1.5, 0.56, 0.75, l.yaw);
+    }
+    const deep = k.front ? 0.62 : l === inn ? 0.86 : 0.82;
+    const [bx, bz] = inPlot(l, 0, tower ? 0 : k.front ? 0 : -0.1 * s);
+    block(bx, bz, l.w * 0.93, l.d * (tower ? 0.92 : deep), l.y - 4, k.body * s * l.rise + 4, l.yaw);
+    POTS[l.type].forEach(([x, y, z], i) => {
+      // Not every hearth is lit.
+      if ((n * 7 + i * 3) % 5 > 2 && l !== inn) return;
+      const mx = flip ? -x : x;
+      chimneys.push({ x: l.x + (mx * cos(turned) + z * sin(turned)) * s, y: l.y + y * s * l.rise, z: l.z + (-mx * sin(turned) + z * cos(turned)) * s });
+    });
+    // Emblems hang square to the wall, over the pavement.
+    if (l.type === "narrow_shop" || (l.type === "tall_townhouse" && l.road === "High Street" && n % 3 === 0)) {
+      const size = 1.5, wall = (l.type === "narrow_shop" ? 1.72 : 1.68) * s, [x, z] = inPlot(l, (flip ? -1 : 1) * (l.type === "narrow_shop" ? 0.5 : -1.1) * s, wall + 0.31 * size);
+      kit.put("hanging_shop_sign", x, l.y + 3.05 * s * l.rise, z, l.yaw - PI / 2, size, { cell: (n * 3 + (n >> 2)) % 8 });
+    }
+  });
+}
+
+function crossings(kit) {
+  for (const b of bridges) {
+    kit.put("stone_arch_bridge", b.x, b.base, b.z, b.yaw, [b.long, b.high, b.wide], { tint: 0xe4e2dc });
+    const on = (u, v) => [b.x + u * cos(b.yaw) + v * sin(b.yaw), b.z - u * sin(b.yaw) + v * cos(b.yaw)];
+    for (const e of [-1, 1]) {
+      // Footings under the piers, and wing walls holding back the approach.
+      let [x, z] = on(e * 5.35 * b.long, 0);
+      box(stone, 0x7d7c79, x, b.base - 1.35, z, 2.7 * b.long, 3.1, 4.1 * b.wide, b.yaw);
+      for (const w of [-1, 1]) {
+        [x, z] = on(e * 3.1 * b.long, w * 2.02 * b.wide);
+        block(x, z, 6.8 * b.long, 0.4, b.base + 0.7, 3 * b.high, b.yaw);
+        [x, z] = on(e * 8.7 * b.long, w * 2.02 * b.wide);
+        wall(kit, x, z, b.yaw, 1);
       }
     }
-    g.strokeStyle = "#2c1c19d9";
-    g.lineWidth = 3;
-    for (const s of sides) {
-      for (let y = -h; y < 2 * h; y += 68) {
+  }
+}
+// One length of parapet, following the lie of the ground.
+function wall(kit, x, z, yaw, size = 1, clear = 0) {
+  const half = 2 * size, ax = x - cos(yaw) * half, az = z + sin(yaw) * half, bx = x + cos(yaw) * half, bz = z - sin(yaw) * half;
+  if (clear && [[ax, az], [x, z], [bx, bz]].some(([a, b]) => pavedDistance(a, b) < clear || lotDistance(a, b) < 0.5 || deckAt(a, b) > 0)) return;
+  const a = height(ax, az), b = height(bx, bz), low = (a + b) / 2;
+  if (abs(a - b) > 2.4) return;
+  kit.put("stone_parapet", x, low - 0.08, z, yaw, [size * 1.02, 1.08, 1.15], { roll: Math.atan2(b - a, half * 2), tint: pick([0xffffff, 0xe6e6e6, 0xf1ebe0]) });
+  block(x, z, half * 2, 0.5, min(a, b) - 0.5, abs(a - b) / 2 + 1.35, yaw);
+}
+function wallAlong(kit, road, side, from, to, off = 0.45, test = () => true) {
+  const line = road.line, total = line.at(-1).s;
+  for (let s = from * total + 2; s < to * total; s += 4.06) {
+    const i = line.findIndex((p) => p.s >= s), a = line[max(0, i - 2)], b = line[min(line.length - 1, i + 2)], l = hypot(b.x - a.x, b.z - a.z), e = road.width + off;
+    const x = line[i].x - ((b.z - a.z) / l) * e * side, z = line[i].z + ((b.x - a.x) / l) * e * side;
+    if (test(x, z)) wall(kit, x, z, -Math.atan2(b.z - a.z, b.x - a.x), 1, 0.12);
+  }
+}
+function walls(kit) {
+  const [high, bridge, wynd, tower, , , lane, tarnRoad, race] = streets;
+  // The river side of the lower High Street, open above the water.
+  wallAlong(kit, high, 1, 0.02, 0.4);
+  wallAlong(kit, high, 1, 0.9, 1);
+  wallAlong(kit, bridge, 1, 0.12, 0.3);
+  wallAlong(kit, bridge, -1, 0.62, 0.86);
+  wallAlong(kit, bridge, 1, 0.56, 0.96);
+  wallAlong(kit, tower, -1, 0.1, 0.85, 0.5);
+  wallAlong(kit, race, 1, 0.8, 0.98, 0.5);
+  wallAlong(kit, race, -1, 0.35, 0.55, 0.5);
+  wallAlong(kit, lane, -1, 0.02, 0.98, 0.6, (x, z) => lotDistance(x, z) < 3.2);
+  wallAlong(kit, wynd, -1, 0.5, 1, 0.5);
+  wallAlong(kit, tarnRoad, 1, 0.12, 0.4, 0.6);
+  // The square looks over the stream beside the bridge.
+  for (const a of [0.62, 0.92, 1.22]) wall(kit, square.x + sin(a + PI / 2) * (square.r + 0.5), square.z - cos(a + PI / 2) * (square.r + 0.5), -a - PI / 2 + PI / 2 - PI / 2, 1, 0.12);
+  for (let a = -0.7; a < 1.5; a += 0.68) wall(kit, terrace.x + cos(a) * (terrace.r + 0.6), terrace.z + sin(a) * (terrace.r + 0.6), -a - PI / 2, 1, 0.1);
+}
+
+function furniture(kit) {
+  const seats = [], place = (name, l, u, v, turn = 0, size = 1, more) => { const [x, z] = inPlot(l, u, v); kit.put(name, x, height(x, z) - 0.02, z, l.yaw + turn, size, more); return [x, z]; };
+  // The inn's terrace. Long tables, benches both sides, casks by the porch.
+  for (const [u, v, turn] of [[-4.6, 9.3, 0.5], [-0.6, 9.9, 0.1], [3.4, 9, -0.35], [1.4, 13.2, 0.2]]) {
+    const [x, z] = place("outdoor_table", inn, u, v, turn, 1.04), yaw = inn.yaw + turn;
+    block(x, z, 1.9, 2, height(x, z) - 1, 1.85, yaw);
+    for (const e of [-1, 1]) {
+      const bx = x + e * 0.82 * cos(yaw), bz = z - e * 0.82 * sin(yaw);
+      kit.put("wooden_bench", bx, height(bx, bz) - 0.02, bz, yaw, 1.05);
+      for (const q of [-0.42, 0.42]) seats.push({ x: bx + q * sin(yaw), z: bz + q * cos(yaw), yaw: yaw - (e * PI) / 2 });
+    }
+  }
+  for (const [u, v] of [[-5.6, 4.9], [-6.2, 5.5], [-5.2, 5.8], [5.6, 4.2], [6.3, 4.7]]) place("wooden_barrel", inn, u, v, u, range(0.95, 1.15), { tint: pick([0xffffff, 0xe6d8c8]) });
+  const [ox, oz] = inPlot(inn, -5.7, 5.4);
+  block(ox, oz, 1.9, 1.8, inn.y - 1, 2.2, inn.yaw);
+  // Goods and seats by the shop fronts, out of the way of the doors.
+  lots.forEach((l, n) => {
+    if (l === inn || l.type === "hillside_tower_house" || l.road === "Outlying" || l.wing) return;
+    const front = (l.type === "small_cottage" ? 1.6 : 1.7) * l.size, e = l.flip ? -1 : 1;
+    if (l.type === "narrow_shop" && n % 2) for (let i = 0; i < 1 + (n % 3); i++) place("wooden_barrel", l, e * (3 - i * 0.05) * l.size * (i === 1 ? 0.78 : 1), front + 0.45 + (i === 2 ? 0.55 : 0), n, range(0.72, 1), { tint: pick([0xffffff, 0xd8c8b8]) });
+    if (l.type !== "narrow_shop" && n % 3 === 0) place("wooden_bench", l, (l.type === "small_cottage" ? -1.5 : 1.5) * e * l.size, front + 0.4, PI / 2, 1.05);
+  });
+  for (const [x, z, yaw] of [[-843.6, -48.8, 0.9], [-884, -101.5, 1.2], [-893.8, -99.6, 0.2], [-986.5, -147.6, 0.5]]) if (brookDistance(x, z) > 4) kit.put("wooden_bench", x, height(x, z) - 0.02, z, yaw, 1.1);
+  // Stacked logs against the cottages.
+  for (const l of lots) if (l.type === "small_cottage" && !l.wing && l.seed > 0.45) {
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 7 - i; j++) {
+      const [x, z] = inPlot(l, l.w * 0.47 + 0.28, -0.9 + (j + i / 2) * 0.23);
+      add(log, plain, pick([0x5a4432, 0x6b5140, 0x4c3b2e]), x, l.y + 0.1 + i * 0.2, z, 0.22, 0.75, 0.22, l.yaw, 0, PI / 2);
+    }
+  }
+  return seats;
+}
+const log = new T.CylinderGeometry(0.5, 0.5, 1, 7);
+
+function planting() {
+  const fir = laden(leaves(true), 0.5), leaf = holly(), stones = [];
+  // Rocks in the stream: the big ones at the edges, small ones making it break.
+  for (const p of brook) {
+    if (hypot(p.x - tarn.x, p.z - tarn.z) < tarn.r) continue;
+    for (let i = 0; i < 2; i++) {
+      if (rand() > 0.62) continue;
+      const mid = rand() < 0.3, a = range(0, 6.28), off = mid ? range(0, brookWidth(p.s) * 0.7) : brookWidth(p.s) + range(-0.4, 1.5), r = mid ? range(0.22, 0.6) : range(0.3, 1.15);
+      const x = p.x + cos(a) * off, z = p.z + sin(a) * off;
+      if (bridges.some((b) => hypot(b.x - x, b.z - z) < 4.5) || pavedDistance(x, z) < r + 0.3) continue;
+      stones.push({ n: floor(range(0, 2.99)), x, z, y: height(x, z) + r * 0.12, r, w: range(0.9, 1.5), a: range(0, 6.28) });
+    }
+  }
+  const gritty = boulders(stones);
+  const cards = (m, tint, x, y, z, h, w, n = 3) => { const a = range(0, 3); for (let i = 0; i < n; i++) plane(m, tint, x, y + h * 0.5 - 0.12, z, w, h, a + (i * PI) / n); };
+  // Pines close the village in on the west and north, and stand singly in the gardens.
+  let grown = 0;
+  for (let i = 0; i < 5200 && grown < 430; i++) {
+    const x = range(-1050, -775), z = range(-272, 186), paved = pavedDistance(x, z), lot = lotDistance(x, z), wet = brookDistance(x, z);
+    const inner = clamp(1.25 - hypot((x - centre.x) / 62, (z - centre.z) / 135));
+    if (vista(x, z) || paved < 5 + inner * 2 || lot < 4.4 || wet < 6 || rand() < inner * 1.06 || x > -800 && z > -120 && z < -40) continue;
+    // The hill is thickly wooded, the country by the railway open.
+    if (rand() > (x < -925 ? 1 : 0.4)) continue;
+    const h = range(6.5, 15) * (inner > 0.3 ? 0.7 : 1), y = height(x, z);
+    if (abs(height(x + 1.5, z) - height(x - 1.5, z)) > 3.4) continue;
+    cyl(plain, 0x40352e, x, y + h * 0.1, z, 0.16 + h * 0.012, h * 0.34, 0.75, 7);
+    cards(fir, pick([0xc9d2cc, 0xb4c2bc, 0xdde2e2, 0xa7b7ad]), x, y + 0.2, z, h, h * range(0.5, 0.6));
+    block(x, z, 0.5, 0.5, y - 1, 5);
+    grown++;
+  }
+  // Holly and laurel along walls and the stream, with a few red berries.
+  for (let i = 0, n = 0; i < 9000 && n < 620; i++) {
+    const x = range(-945, -785), z = range(-262, 130), paved = pavedDistance(x, z), lot = lotDistance(x, z), wet = brookDistance(x, z);
+    if (paved < 0.9 || lot < 0.5 || wet < 3.7 || !(lot < 2.2 || wet < 7 || paved < 2.4)) continue;
+    const h = range(0.55, 1.5), y = height(x, z);
+    const w = h * range(1.15, 1.8);
+    add(bush, leaf[i % 3 ? 0 : 1], pick([0xffffff, 0xe6e4c8, 0xcfc4a0, 0xd5e2d0, 0xb9c7b4]), x, y - 0.08, z, w, h, w, range(0, 6.28));
+    n++;
+  }
+  return [gritty, ...leaf];
+}
+const { floor } = Math;
+// Sprays of holly, painted once with berries and once without.
+function holly() {
+  return [0, 1].map((berries) => {
+    const map = paint(256, 256, (g, w) => {
+      g.clearRect(0, 0, w, w);
+      for (let i = 0; i < 620; i++) {
+        const a = range(0, 6.28), r = 118 * Math.sqrt(rand()) * (0.8 + 0.2 * sin(a * 5 + 1)), x = 128 + cos(a) * r, y = 132 + sin(a) * r * 0.94, light = i / 620, top = clamp(0.62 - y / 256 + 0.25 * light);
+        const white = rand() < top * 1.15 * light;
+        g.save();
+        g.translate(x, y);
+        g.rotate(range(0, 6.28));
+        const v = 20 + 62 * light;
+        g.fillStyle = white ? `rgb(${205 + v * 0.4},${212 + v * 0.4},${226 + v * 0.3})` : `rgb(${v * 0.62},${v * 0.98},${v * 0.5})`;
         g.beginPath();
-        g.moveTo(0, y);
-        g.lineTo(w, y + s * h);
-        g.stroke();
+        g.ellipse(0, 0, range(7, 13), range(3, 5.4), 0, 0, 6.3);
+        g.fill();
+        g.restore();
+        if (berries && light > 0.5 && i % 9 === 0) { g.fillStyle = "#a3141b"; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + range(-6, 6), y + range(-6, 6), 3.4, 0, 6.3); g.fill(); } }
       }
-    }
-    const edge = g.createRadialGradient(128, 195, 52, 128, 195, 222);
-    edge.addColorStop(0, "#25151100");
-    edge.addColorStop(1, "#180e10d9");
-    g.fillStyle = edge;
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#2b1e19";
-    g.fillRect(122, 0, 12, h);
-    g.fillRect(0, 111, w, 10);
-    g.lineWidth = 23;
-    g.strokeRect(0, 0, w, h);
-  });
-  return new T.MeshBasicMaterial({ map });
-}
-
-function signboard([label, color]) {
-  const map = paint(768, 144, (g, w, h) => {
-    g.fillStyle = "#" + color.toString(16).padStart(6, "0");
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = g.strokeStyle = "#ffdc8e";
-    g.lineWidth = 4;
-    g.strokeRect(7, 7, w - 14, h - 14);
-    g.lineWidth = 1.5;
-    g.strokeRect(15, 15, w - 30, h - 30);
-    g.font = "bold 65px Georgia,serif";
-    g.textAlign = "center";
-    g.fillText(label.toUpperCase(), 384, 94, 625);
-    for (const x of [44, 724]) {
-      g.beginPath();
-      g.moveTo(x, 48);
-      g.lineTo(x + 12, 72);
-      g.lineTo(x, 96);
-      g.lineTo(x - 12, 72);
-      g.fill();
-    }
-  });
-  return new T.MeshBasicMaterial({ map });
-}
-
-const outline = new T.Shape();
-outline.moveTo(-0.5, 0);
-outline.lineTo(0.5, 0);
-outline.lineTo(0, 1);
-outline.closePath();
-const pediment = new T.ExtrudeGeometry(outline, {
-  depth: 1,
-  bevelEnabled: false,
-}).translate(0, 0, -0.5);
-
-// Work in facade coordinates (+Z towards the street). All lots face a
-// cardinal direction, so their collision bounds stay axis aligned.
-function house(x, z, yaw, variant, glass, shop, small = false) {
-  const y = height(x - 1200, z),
-    ca = cos(yaw),
-    sa = sin(yaw);
-  const point = (u, v) => [x + ca * u + sa * v, z - sa * u + ca * v];
-  function part(m, c, u, j, v, w, h, d, roll = 0, turn = 0, pitch = 0) {
-    const [X, Z] = point(u, v);
-    box(m, c, X, y + j, Z, w, h, d, yaw + turn, pitch, roll);
-  }
-  function column(m, c, u, j, v, r, h, taper = 1, n = 8) {
-    const [X, Z] = point(u, v);
-    cyl(m, c, X, y + j, Z, r, h, taper, n, yaw + PI / n);
-  }
-  function bead(c, u, j, v, size) {
-    const [X, Z] = point(u, v);
-    ball(plain, c, X, y + j, Z, size);
-  }
-  function bounds(u, v, w, d, h) {
-    const [X, Z] = point(u, v);
-    block(X, Z, yaw ? d : w, yaw ? w : d, y - 1, h + 1);
-  }
-  const width = small ? range(8, 10) : range(10.6, 13.8);
-  const depth = range(8.2, 10.4),
-    front = depth / 2;
-  const eave = small
-    ? range(5.9, 6.6)
-    : range(6.6, 7.6) + (variant === 2 ? 2.35 : 0);
-  const tint = pick([0x788295, 0x6c7d88, 0x667682, 0x766877, 0x77716e]);
-  const plaster = pick([0xd4c1a3, 0xc9b59d, 0xdbc9ac, 0xccad8f, 0xb5b0a5]);
-  const paintwork = shop?.[1] ?? pick([0x433d37, 0x36515c, 0x633832, 0x435443]);
-  const masonry = variant === 1 || variant === 3;
-  const handed = pick(sides);
-  function window(
-    u,
-    j,
-    v,
-    w,
-    h,
-    turn = 0,
-    material = pick([glass.cool, glass.warm]),
-    frame = oak,
-  ) {
-    const [X, Z] = point(u + 0.102 * sin(turn), v + 0.102 * cos(turn));
-    part(plain, frame, u, j, v, w + 0.18, h + 0.19, 0.19, 0, turn);
-    plane(material, 0xffffff, X, y + j, Z, w, h, yaw + turn);
-    part(
-      plain,
-      0xb59f81,
-      u,
-      j - h / 2 - 0.09,
-      v,
-      w + 0.38,
-      0.14,
-      0.45,
-      0,
-      turn,
-    );
-  }
-  // Steep slate pitches with paired timber verge boards, a ridge cap,
-  // recessed plaster infill and an optional gable window.
-  function roof(u, j, v, w, d, h, turn = 0, attic = true) {
-    const [X, Z] = point(u, v);
-    add(pediment, plain, plaster, X, y + j, Z, w, h, d, yaw + turn);
-    const slope = Math.atan2(h, w / 2),
-      run = Math.hypot(w / 2, h);
-    const along = (offset, fwd) => [
-      u + offset * cos(turn) + fwd * sin(turn),
-      v - offset * sin(turn) + fwd * cos(turn),
-    ];
-    for (const s of sides) {
-      const [a, b] = along((s * w) / 4, 0);
-      part(
-        slate,
-        tint,
-        a,
-        j + h / 2,
-        b,
-        run + 0.88,
-        0.22,
-        d + 0.8,
-        -s * slope,
-        turn,
-      );
-      for (const face of sides) {
-        const [l, r] = along((s * w) / 4, face * (d / 2 + 0.39));
-        part(
-          plain,
-          oak,
-          l,
-          j + h / 2,
-          r,
-          run + 0.94,
-          0.32,
-          0.15,
-          -s * slope,
-          turn,
-        );
-      }
-    }
-    part(plain, iron, u, j + h, v, 0.24, 0.25, d + 1, 0, turn);
-    if (!attic) return;
-    const [tipX, tipZ] = along(0, d / 2 + 0.37);
-    column(plain, iron, tipX, j + h + 0.32, tipZ, 0.053, 1.1, 0.28);
-    bead(gold, tipX, j + h + 0.43, tipZ, 0.21);
-    for (const side of sides) {
-      const [a, b] = along(0, side * (d / 2 + 0.03));
-      part(plain, oak, a, j, b, w, 0.2, 0.18, 0, turn);
-      part(plain, oak, a, j + h * 0.74, b, 0.18, h * 0.52, 0.17, 0, turn);
-      part(plain, oak, a, j + h * 0.5, b, w * 0.51, 0.18, 0.19, 0, turn);
-      for (const s of sides) {
-        const [x, z] = along(s * w * 0.1, side * (d / 2 + 0.034));
-        part(
-          plain,
-          oak,
-          x,
-          j + h * 0.64,
-          z,
-          0.14,
-          Math.hypot(w * 0.2, h * 0.28),
-          0.16,
-          s * Math.atan2(w * 0.2, h * 0.28),
-          turn,
-        );
-      }
-      window(
-        a,
-        j + h * 0.29,
-        b,
-        Math.min(1.24, w * 0.25),
-        Math.min(1.68, h * 0.36),
-        turn + (side === 1 ? 0 : PI),
-      );
-      for (const s of sides) {
-        const [l, r] = along(s * w * 0.235, side * (d / 2 + 0.035));
-        part(plain, oak, l, j + h * 0.25, r, 0.15, h * 0.5, 0.16, 0, turn);
-      }
-    }
-  }
-
-  // Jettied upper storeys over a stone plinth.
-  part(stone, 0xe5dbce, 0, 1.25, 0, width, 4.5, depth);
-  part(brick, 0xaaa39c, 0, -0.18, 0, width + 0.28, 1.26, depth + 0.28);
-  part(
-    masonry ? brick : plain,
-    masonry ? 0xf2e9db : plaster,
-    0,
-    (eave + 3.45) / 2,
-    0,
-    width + 0.38,
-    eave - 3.45,
-    depth + 0.48,
-  );
-  for (const h of [3.45, 3.72, eave - 0.1])
-    part(plain, oak, 0, h, 0, width + 0.65, 0.18, depth + 0.68);
-  for (const s of sides) {
-    for (const f of sides)
-      part(
-        plain,
-        oak,
-        s * (width / 2 + 0.11),
-        eave / 2,
-        f * (front + 0.12),
-        0.29,
-        eave,
-        0.3,
-      );
-    const count = variant === 2 ? 2 : 1;
-    for (let level = 0; level < count; level++) {
-      const j = 3.74 + ((eave - 3.74) * (level + 0.5)) / count;
-      for (const i of [-1, 0, 1]) {
-        window(
-          i * width * 0.326,
-          j,
-          s * (front + 0.28),
-          1.36,
-          1.76,
-          s > 0 ? 0 : PI,
-        );
-        if (masonry && i === 0) {
-          for (const f of sides) {
-            part(
-              plain,
-              paintwork,
-              f * 1.1,
-              j,
-              s * (front + 0.3),
-              0.59,
-              1.94,
-              0.16,
-            );
-            for (const row of [-0.66, 0.66])
-              part(
-                plain,
-                iron,
-                f * 1.1,
-                j + row,
-                s * (front + 0.4),
-                0.59,
-                0.085,
-                0.08,
-              );
-          }
-        }
-        if (!masonry) {
-          const u = (i + 0.5) * width * 0.326;
-          part(
-            plain,
-            oak,
-            u,
-            j,
-            s * (front + 0.27),
-            0.17,
-            (eave - 3.74) / count,
-            0.19,
-          );
-          if (i < 1) {
-            const run = width * 0.326 - 0.9,
-              rise = (eave - 3.74) / count;
-            part(
-              plain,
-              oak,
-              u,
-              j,
-              s * (front + 0.27),
-              0.14,
-              Math.hypot(rise, run),
-              0.16,
-              Math.sign(i + 0.5) * Math.atan2(run, rise),
-            );
-          }
-        }
-      }
-      for (const k of [-1, 1])
-        window(
-          s * (width / 2 + 0.23),
-          j,
-          k * depth * 0.235,
-          1.15,
-          1.65,
-          (s * PI) / 2,
-        );
-    }
-    window(s * width * 0.31, 1.94, -front - 0.04, 1.45, 1.87, PI);
-    for (const f of sides) {
-      window(
-        s * (width / 2 + 0.03),
-        1.95,
-        f * depth * 0.24,
-        1.2,
-        1.77,
-        (s * PI) / 2,
-      );
-    }
-  }
-  const cross = variant !== 0;
-  const rise = (cross ? depth : width) * range(0.55, 0.72);
-  roof(
-    0,
-    eave,
-    0,
-    cross ? depth + 0.48 : width + 0.38,
-    cross ? width + 0.38 : depth + 0.48,
-    rise,
-    cross ? PI / 2 : 0,
-  );
-  bounds(0, 0, width + 0.38, depth + 0.48, eave + rise);
-  if (cross) {
-    // Embed the dormers into the long ridge. One corner lot in four
-    // gets an octagonal oriel with its own conical roof.
-    for (const s of sides) {
-      const u = s * width * 0.304;
-      if (variant === 3 && s === handed) {
-        const top = eave + 1.8,
-          r = 1.54;
-        column(plain, plaster, u, (top + 3.47) / 2, front, r, top - 3.47);
-        for (let i = -3; i <= 3; i += 2) {
-          const a = (i * PI) / 8;
-          column(
-            plain,
-            oak,
-            u + r * sin(a),
-            (top + 3.47) / 2,
-            front + r * cos(a),
-            0.096,
-            top - 3.47,
-          );
-        }
-        column(plain, oak, u, 3.25, front, 0.75, 0.55, 2.07);
-        for (const j of [3.58, eave - 0.2, top])
-          column(plain, oak, u, j, front, r + 0.15, 0.23);
-        for (const turn of [-PI / 4, 0, PI / 4])
-          window(
-            u + sin(turn) * r,
-            5.23,
-            front + cos(turn) * r,
-            0.83,
-            1.94,
-            turn,
-            glass.warm,
-          );
-        column(slate, tint, u, top + 2.06, front, r + 0.4, 4.16, 0.035);
-        column(plain, gold, u, top + 4.32, front, 0.056, 1.03);
-        bead(gold, u, top + 4.39, front, 0.3);
-        bounds(u, front, 2 * r, 2 * r, top + 4.2);
-      } else {
-        const large = variant === 1 && s === handed;
-        const w = large ? width * 0.45 : 2.42;
-        const j = eave + (large ? 0.25 : 1.56);
-        const end = front + (large ? 0.76 : -0.15);
-        const base = large ? 3.51 : eave;
-        part(plain, plaster, u, (base + j) / 2, end / 2, w, j - base, end);
-        roof(u, j, end / 2, w, end, large ? rise * 0.84 : 2.22, 0, large);
-        window(
-          u,
-          large ? (eave + 3.72) / 2 : eave + 0.76,
-          end + 0.04,
-          large ? 1.67 : 1.02,
-          large ? 1.96 : 1.15,
-        );
-        for (const f of sides)
-          part(
-            plain,
-            oak,
-            u + f * (w / 2 - 0.09),
-            (base + j) / 2,
-            end,
-            0.16,
-            j - base,
-            0.22,
-          );
-      }
-    }
-  }
-
-  // Corbelled chimney stack with individual flues.
-  const stack = handed * (cross ? width * 0.35 : width * 0.13),
-    back = cross ? -1.35 : -depth * 0.28;
-  const cap = eave + rise + range(0.25, 1.44);
-  part(brick, 0xdac1b0, stack, (eave + cap) / 2, back, 1.25, cap - eave, 0.9);
-  for (const j of [cap - 0.48, cap])
-    part(plain, 0x735248, stack, j, back, 1.49, 0.16, 1.1);
-  for (const s of sides) {
-    const u = stack + s * 0.31;
-    column(plain, 0xa05839, u, cap + 0.43, back, 0.205, 0.8, 0.78);
-    column(plain, 0x6a3e33, u, cap + 0.8, back, 0.21, 0.13);
-    column(plain, iron, u, cap + 0.874, back, 0.15, 0.02);
-  }
-  bounds(stack, back, 1.35, 1, cap + 0.88);
-
-  // Inset panelled door, fanlight and brass knob.
-  const door = shop ? 0 : handed * width * 0.225;
-  part(stone, 0xddd3c5, door, 0.09, front + 0.32, 2.04, 0.22, 1);
-  part(plain, oak, door, 1.53, front + 0.08, 1.86, 2.87, 0.27);
-  part(plain, paintwork, door, 1.48, front + 0.24, 1.49, 2.57, 0.14);
-  window(door, 2.28, front + 0.26, 1.15, 0.65, 0, glass.warm);
-  for (const s of sides) {
-    part(plain, oak, door + s * 0.332, 1.04, front + 0.315, 0.57, 1.29, 0.06);
-    part(
-      plain,
-      paintwork,
-      door + s * 0.332,
-      1.04,
-      front + 0.36,
-      0.48,
-      1.18,
-      0.06,
-    );
-  }
-  bead(gold, door + 0.55, 1.28, front + 0.49, 0.15);
-  const lantern = door - 1.17 * handed;
-  part(plain, iron, lantern, 2.86, front + 0.35, 0.09, 0.09, 0.78);
-  column(plain, iron, lantern, 2.73, front + 0.65, 0.23, 0.24, 0.27, 6);
-  column(lit, 0xffd793, lantern, 2.39, front + 0.65, 0.15, 0.44, 1.32, 6);
-  column(plain, iron, lantern, 2.14, front + 0.65, 0.17, 0.1, 1, 6);
-  const [lx, lz] = point(lantern, front + 0.72);
-  glow(lx, y + 2.41, lz, 1.8);
-
-  if (shop) {
-    // Splayed shop bays, gilded fascias and a two-sided blade sign.
-    for (const side of sides) {
-      const u = side * width * 0.316;
-      const w = width * 0.215;
-      part(plain, paintwork, u, 1.68, front + 0.4, w + 0.56, 2.84, 0.78);
-      for (const j of [0.44, 2.98, 3.16])
-        part(plain, paintwork, u, j, front + 0.59, w + 1.17, 0.18, 1.25);
-      for (const j of [0.62, 2.79, 3.05])
-        part(plain, gold, u, j, front + 0.99, w + 0.28, 0.06, 0.16);
-      window(
-        u,
-        1.73,
-        front + 0.97,
-        w,
-        1.96,
-        0,
-        glass[shop[2] ?? "bottles"],
-        paintwork,
-      );
-      for (const s of sides) {
-        window(
-          u + s * (w / 2 + 0.31),
-          1.73,
-          front + 0.54,
-          0.97,
-          1.95,
-          s * 1.08,
-          glass.warm,
-          paintwork,
-        );
-        part(
-          plain,
-          paintwork,
-          u + s * w * 0.5,
-          1.73,
-          front + 1.08,
-          0.14,
-          2.24,
-          0.16,
-        );
-      }
-      if (shop[2] === "boxes") {
-        const stripe = (w + 1.1) / 11;
-        for (let i = -5; i <= 5; i++) {
-          const c = i % 2 ? paintwork : 0xf2d8a1;
-          part(
-            plain,
-            c,
-            u + i * stripe,
-            3.18,
-            front + 1.51,
-            stripe,
-            0.065,
-            1.21,
-            0,
-            0,
-            0.45,
-          );
-          part(
-            plain,
-            c,
-            u + i * stripe,
-            2.81,
-            front + 2.05,
-            stripe,
-            0.23,
-            0.065,
-          );
-        }
-      }
-      bounds(u, front + 0.59, w + 1.15, 1.18, 3.27);
-    }
-    const board = signboard(shop);
-    const [X, Z] = point(0, front + 1.03);
-    part(plain, oak, 0, 3.61, front + 0.63, 5.45, 1.03, 0.78);
-    plane(board, 0xffffff, X, y + 3.61, Z, 5.25, 0.96, yaw);
-    const u = handed * (width / 2 - 0.56);
-    part(plain, iron, u, 4.1, front + 1.51, 0.12, 0.13, 3.1);
-    part(plain, iron, u, 4.53, front + 0.92, 0.1, 0.1, 1.68, 0, 0, 0.58);
-    for (const j of [0.93, 2.68])
-      column(plain, gold, u, 3.83, front + j, 0.035, 0.48);
-    part(plain, paintwork, u, 3.3, front + 1.8, 0.16, 0.68, 2.48);
-    for (const side of sides) {
-      const [a, b] = point(u + side * 0.085, front + 1.8);
-      plane(board, 0xffffff, a, y + 3.3, b, 2.4, 0.58, yaw + (side * PI) / 2);
-    }
-  } else {
-    part(slate, tint, door, 3.12, front + 0.56, 2.74, 0.17, 1.54, 0, 0, 0.36);
-    for (const s of sides) {
-      const u = -door + s * 1.21;
-      window(u, 1.99, front + 0.06, 1.52, 1.77, 0, glass.warm);
-      part(plain, paintwork, u, 0.91, front + 0.31, 1.99, 0.39, 0.56);
-      for (let i = -3; i <= 3; i++) {
-        bead(0x405327, u + i * 0.25, 1.14, front + 0.44, 0.36);
-        bead(
-          pick([0xe77352, 0xf6c252, 0xb385cb]),
-          u + i * 0.25,
-          range(1.18, 1.34),
-          front + 0.56,
-          0.19,
-        );
-      }
-    }
-  }
-}
-
-export function highStreet() {
-  seeded(851, () => {
-    const glass = {
-      warm: glazing(true),
-      cool: glazing(false),
-      bottles: glazing(true, "bottles"),
-      books: seeded(45, () => glazing(true, "books")),
-      boxes: seeded(46, () => glazing(true, "boxes")),
-    };
-    // Leave the gaps at the station approach and the upper crossing open.
-    const lots = [0, 1, 2, 4, 5, 7, 8, 9];
-    const styles = [0, 3, 1, 2, 0, 1, 3, 2];
-    for (const side of sides) {
-      for (const [i, lot] of lots.entries()) {
-        const z = -18 - lot * 16;
-        const x = 349 + side * range(11.8, 13.2);
-        const shop = (i + (side > 0 ? 1 : 0)) % 2 === 0 ? shops[i] : null;
-        house(
-          x,
-          z,
-          (-side * PI) / 2,
-          styles[(i + (side > 0 ? 3 : 0)) % 8],
-          glass,
-          shop,
-        );
-        lamp(349 + side * 4.86, 23, z + 6.92, 0.94);
-        if (lot % 2)
-          house(
-            x + side * 17,
-            z + range(-4, 4),
-            0,
-            (i + 1) % 4,
-            glass,
-            null,
-            true,
-          );
-      }
-      // Keep each paving section shorter than it is wide for the tiled UVs.
-      for (let z = -183; z < -9; z += 4)
-        box(stone, 0xcac5ba, 349 + side * 6.75, 22.84, z, 4.3, 0.39, 4);
-      for (const z of [-7, -62, -71, -109, -120, -174]) {
-        const x = 349 + side * (z === -120 ? 7.6 : 8.7);
-        const h = range(6, 10.5);
-        treeCards(firCrown, 0x557158, x, 23, z, h, h * 0.58, z * 0.83);
-        cyl(plain, oak, x, 23 + h * 0.31, z, 0.16, h * 0.62, 0.36, 6);
-        box(stone, 0xd5c8ab, x, 23.26, z, 1.66, 0.54, 1.66);
-        box(plain, 0x493627, x, 23.54, z, 1.43, 0.035, 1.43);
-        block(x, z, 1.66, 1.66, 23, h);
-      }
-      for (let z = -184; z < -10; z += 2)
-        box(stone, 0xe1dacc, 349 + side * 4.57, 22.91, z, 0.32, 0.29, 1.97);
-    }
-    for (let z = -181; z < -9; z += 8)
-      box(cobbles, 0xbfbec4, 349, 22.81, z, 9, 0.42, 8);
-    for (let i = 0; i < 7; i++)
-      house(298 + i * 17, -190, 0, i % 4, glass, null, i !== 3);
+    });
+    return new T.MeshLambertMaterial({ map, alphaTest: 0.45, side: T.DoubleSide });
   });
 }
+// Upright and leaning sprays, so a bush has body from above as well.
+const bush = mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => {
+  const g = new T.PlaneGeometry(1, 1), up = i < 3;
+  if (!up) g.rotateX(-1.05);
+  g.translate(0, up ? 0.5 : 0.62, up ? 0 : 0.2);
+  g.rotateY(up ? (i * PI) / 3 : (i * PI) / 2 + 0.4);
+  const n = g.attributes.normal, p = g.attributes.position;
+  // Lit as a rounded mass, not as flat cards.
+  for (let k = 0; k < n.count; k++) { const v = new T.Vector3(p.getX(k), p.getY(k) + 0.1, p.getZ(k)).normalize(); n.setXYZ(k, v.x, v.y, v.z); }
+  return g;
+}));
+
+export function village(renderer) {
+  const kit = villageKit(renderer), chimneys = [];
+  let seats;
+  seeded(1692, () => {
+    buildings(kit, chimneys);
+    crossings(kit);
+    walls(kit);
+    seats = furniture(kit);
+    lamps.forEach((l, i) => {
+      l.y = height(l.x, l.z);
+      kit.put("street_lantern", l.x, l.y - 0.05, l.z, i * 0.9, 1.22);
+      cyl(lit, 0xffc46a, l.x, l.y + LIGHT, l.z, 0.075, 0.26, 0.8, 6);
+      block(l.x, l.z, 0.3, 0.3, l.y - 1, 4);
+    });
+    const first = scene.children.length, small = planting();
+    flush();
+    // Stones and holly are too low for their shadows to be missed.
+    for (const o of scene.children.slice(first)) if (small.includes(o.material)) o.castShadow = false;
+  });
+  const glows = [
+    ...lamps.map((l) => ({ x: l.x, y: l.y + LIGHT, z: l.z, size: 2.6 })),
+    ...lots.filter((l) => l.type !== "small_cottage").map((l) => { const [x, z] = inPlot(l, 0, l.d / 2 + 0.2); return { x, y: l.y + 2, z, size: 3.4 }; }),
+  ];
+  const mists = Array.from({ length: 34 }, (_, i) => {
+    const p = brook[floor((i / 34) * brook.length)], off = i % 3 ? 5 : 22 * sin(i * 2.4);
+    return { x: p.x + off, y: p.y + 2.2 + (i % 4) * 0.5, z: p.z + 6 * sin(i * 1.7), phase: (i * 0.618) % 1, trait: [17 + 9 * ((i * 0.37) % 1), 0.1 + 0.05 * (i % 3), 0, 0] };
+  });
+  const air = villageAir(chimneys, glows, mists), people = villagers(seats), peaks = highlands();
+  // The models arrive after the first picture is on the screen.
+  setTimeout(() => kit.load().catch((error) => console.warn("Hogsmeade models unavailable", error)), 0);
+  return {
+    root: kit.root,
+    update(dt, p, t) {
+      const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
+      lampPower.value = 0.34 + 0.66 * (1 - day.value);
+      kit.update(distance);
+      air(distance, distance < 260 && p.weather !== "Rain" ? cold * (p.weather === "Mist" ? 0.8 : 0.55) : 0);
+      people(dt, p, t);
+      peaks(smooth(620, 260, distance));
+      return { cold, near: smooth(620, 260, distance) };
+    },
+  };
+}
+const LIGHT = 2.72;

@@ -14,6 +14,7 @@ import {
 import { height, rand, PI, seeded, range, pick } from "../land";
 import { lakeBasin, peatBasin, streamChannel, streamX, streamY } from "./layout";
 import { pool } from "./SanctuaryLand";
+import { brook, brookWidth, tarn } from "./VillageLand";
 import { optics, underside } from "./Optics";
 
 function basin({x, y, z, width, length}, columns, rows) {
@@ -44,6 +45,34 @@ function channel() {
     depth.push(y - height(x, z));
   }
   g.setAttribute("basin", new T.Float32BufferAttribute(depth, 1));
+  return g;
+}
+
+// Hogsmeade's stream, draped along its curve. "rush" marks the steep, broken water.
+function millstream() {
+  const across = 8, xyz = [], uv = [], depth = [], rush = [], index = [];
+  const run = brook.filter((p) => Math.hypot(p.x - tarn.x, p.z - tarn.z) > tarn.r * 0.8);
+  run.forEach((p, i) => {
+    const a = run[Math.max(0, i - 2)], b = run[Math.min(run.length - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z);
+    const half = brookWidth(p.s) + 0.55, fall = Math.max(0, (a.y - b.y) / l - 0.018) * 7;
+    for (let k = 0; k <= across; k++) {
+      const u = (k / across - 0.5) * 2 * half, x = p.x - ((b.z - a.z) / l) * u, z = p.z + ((b.x - a.x) / l) * u;
+      xyz.push(x, p.y, z);
+      uv.push(u, p.s);
+      depth.push(p.y - height(x, z));
+      rush.push(Math.min(1, fall + 0.14 + 0.14 * Math.sin(p.s * 0.31)));
+      if (i && k) {
+        const q = i * (across + 1) + k;
+        index.push(q - across - 2, q - across - 1, q, q - across - 2, q, q - 1);
+      }
+    }
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+  g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute("basin", new T.Float32BufferAttribute(depth, 1));
+  g.setAttribute("rush", new T.Float32BufferAttribute(rush, 1));
+  g.setIndex(index);
   return g;
 }
 
@@ -104,6 +133,9 @@ const vertex = `
  attribute float basin;
  varying float meters; varying vec3 wp; varying vec2 flow;
  varying vec4 proj;
+ #ifdef BROOK
+ attribute float rush; varying float broken;
+ #endif
  uniform sampler2D wave; uniform float clock;
  #ifdef LAKE
  uniform mat4 textureMatrix;
@@ -112,7 +144,10 @@ const vertex = `
    meters=basin;
    wp=(modelMatrix*vec4(position,1.)).xyz;
    flow=wp.xz;
-   #ifdef STREAM
+   #ifdef BROOK
+   flow=vec2(uv.x,uv.y-clock*1.9);
+   broken=rush;
+   #elif defined(STREAM)
    flow=vec2(uv.x*9.6,wp.z-clock*1.68);
    #endif
    #ifdef LAKE
@@ -129,6 +164,9 @@ const fragment = `
  uniform float clock,day,rain,sunAngle,skyPower;
  uniform vec3 sunDir,wake;
  varying float meters; varying vec3 wp; varying vec2 flow; varying vec4 proj;
+ #ifdef BROOK
+ varying float broken;
+ #endif
  void main(){
    float dist=distance(cameraPosition,wp);
    vec3 V=normalize(cameraPosition-wp);
@@ -141,6 +179,9 @@ const fragment = `
    n*=1.19;
    float turbulent=texture2D(wave,flow/4.5+b*.12).r;
    foam=smoothstep(.27,.84,turbulent+.27*abs(a.y))*(1.-.74*smoothstep(.2,1.8,meters));
+   #ifdef BROOK
+   foam=smoothstep(.62-.42*broken,.95-.3*broken,turbulent+.3*abs(a.y)+.22*(1.-smoothstep(.0,.3,meters)))*(.45+.55*broken);
+   #endif
    #elif defined(PEAT)
    n*=.36;
    #elif defined(POOL)
@@ -185,6 +226,10 @@ const fragment = `
    #ifdef POOL
    // Spring water: clear at the edge, blue-green over the deep middle.
    body=mix(vec3(.10,.21,.13),vec3(.018,.12,.115),smoothstep(.2,2.6,depth));
+   #endif
+   #ifdef BROOK
+   // Clear hill water, a little brown from the peat, over a dark bed.
+   body=mix(vec3(.115,.125,.092),vec3(.022,.048,.047),smoothstep(.05,.75,meters));
    #endif
    body*=(.12+.88*day)*(.89+.36*n.x);
    float glint=pow(max(dot(R,sunDir),0.),320.)*(1.-rain)*day;
@@ -235,14 +280,14 @@ export function createWater(skyPower, sunAngle, rain) {
   lake.rotation.x = -PI / 2;
   lake.position.set(lakeBasin.x, lakeBasin.y, lakeBasin.z);
   scene.add(lake);
-  function water(g, kind, x, y, z) {
+  function water(g, kind, x, y, z, more) {
     const mesh = new T.Mesh(
       g,
       new T.ShaderMaterial({
         vertexShader: vertex,
         fragmentShader: fragment,
         uniforms: shared,
-        defines: { [kind]: 1 },
+        defines: { [kind]: 1, ...more },
         transparent: kind !== "BELOW",
         side: kind === "BELOW" ? T.BackSide : T.DoubleSide,
       }),
@@ -254,6 +299,8 @@ export function createWater(skyPower, sunAngle, rain) {
   }
   const ceiling = water(surface, "BELOW", lakeBasin.x, lakeBasin.y, lakeBasin.z);
   water(channel(), "STREAM", 0, 0, 0);
+  water(millstream(), "STREAM", 0, 0, 0, { BROOK: 1 }).name = "Hogsmeade stream";
+  water(basin({ ...tarn, width: tarn.r * 2.5, length: tarn.r * 2.5 }, 36, 36), "POOL", tarn.x, tarn.y, tarn.z).name = "Hogsmeade tarn";
   water(basin(peatBasin, 96, 84), "PEAT", peatBasin.x, peatBasin.y, peatBasin.z);
   water(basin(pool, 54, 46), "POOL", pool.x, pool.y, pool.z).name = "Sanctuary pool";
   const reflect = lake.onBeforeRender,

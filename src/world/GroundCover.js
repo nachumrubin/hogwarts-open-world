@@ -5,7 +5,8 @@
 import * as T from "three";
 import { willow } from "./layout";
 import { lair } from "./Lair";
-import { artPath } from "../kit";
+import { artPath, lampPower } from "../kit";
+import { sheet, paintSheet, centre } from "./VillageLand";
 
 const SIZE = 768;
 // Name, mean brightness, and relief: how far its bumps stand up, in centimetres.
@@ -39,7 +40,11 @@ layers.minFilter = T.LinearMipmapLinearFilter;
 layers.generateMipmaps = true;
 layers.anisotropy = 8;
 const laid = { value: 0 };
-export const groundUniforms = { layers: { value: layers }, laid };
+const plan = new T.DataTexture(paintSheet(), sheet.texels, sheet.texels);
+plan.magFilter = plan.minFilter = T.LinearFilter;
+plan.needsUpdate = true;
+export const townPlan = { value: plan };
+export const groundUniforms = { layers: { value: layers }, laid, townPlan, lampPower };
 
 // The loading screen waits for these, like every other picture.
 export function layGround() {
@@ -68,7 +73,8 @@ export function layGround() {
 const list = (k) => SCANS.map((s) => s[k].toFixed(3)).join(",");
 export const groundHead = `
  precision highp sampler2DArray;
- uniform sampler2DArray layers;uniform float laid;
+ uniform sampler2DArray layers;uniform float laid;uniform sampler2D townPlan;uniform float lampPower;
+ float soaked=0.,lamplight=0.;
  const float mean_[${SCANS.length}]=float[](${list(1)});
  const float bump_[${SCANS.length}]=float[](${list(2)});
  // A scan at unit brightness, so the tint beside each use is its real colour.
@@ -118,7 +124,7 @@ export const openCountry = `
 `;
 // Trails between the towns are stony, with worn grass along both edges.
 export const trodden = `
- float town=max(1.-smoothstep(118.,132.,length(uv-vec2(-300.,-150.))),1.-smoothstep(78.,94.,length((uv-vec2(-851.,-94.))*vec2(1.,.72))));
+ float town=1.-smoothstep(118.,132.,length(uv-vec2(-300.,-150.)));
  lay(base,rise,${VERGE},uv,.62,wc,vec3(.071,.082,.072),(1.-town)*(1.-turf)*.9*(1.-smoothstep(1.7,4.6,gd.x+(wc-.5)*2.6)));
  lay(base,rise,${TRAIL},uv,.41,wb,vec3(.098,.105,.112)*(.82+.4*wc),(1.-town)*(1.-turf)*(1.-smoothstep(1.1,2.7,gd.x+(wc-.5)*.9))*(1.-.5*smoothstep(.6,.85,wander(uv*.47+wb*3.))));
  // Wood chips and mud round Hagrid's door.
@@ -188,6 +194,44 @@ export const snowfield = `
 export const shallows = `
  vec4 cobble=strew(${PEBBLE},wp.xz,.43,wb);
  sand=mix(sand,cobble.rgb*vec3(.2,.21,.18),laid*smoothstep(-4.5,-.4,wp.y+(wc-.5)*2.)*.85);
+`;
+// Hogsmeade: wet setts, trodden lanes, a stony stream and settled snow. The plan
+// holds distances to the paving's edge in metres, so edges stay sharp close up.
+export const village = `
+ float wintry=1.-smoothstep(108.,205.,length((uv-vec2(${(centre.x + 12).toFixed(1)},${(centre.z + 10).toFixed(1)}))*vec2(1.06,.92))+26.*(wander(uv*.045)-.5));
+ vec2 leaf_=(uv-vec2(${sheet.x.toFixed(1)},${sheet.z.toFixed(1)}))/${sheet.size.toFixed(1)}+.5;
+ if(leaf_.x>0.&&leaf_.x<1.&&leaf_.y>0.&&leaf_.y<1.){
+  vec4 tn=texture2D(townPlan,leaf_);
+  float frayed=(wc-.5)*.45+(a.r-.14)*1.6;
+  float past=(.5-tn.r)*5.,lane=(.5-tn.b)*5.+frayed*.8,water=(1.-tn.g)*16.;
+  float dry=smoothstep(2.4,4.4,water+frayed);
+  // Winter turf is dull and brown between the drifts.
+  base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.62);
+  lay(base,rise,${SHINGLE},uv,.27,wb,vec3(.072,.069,.062),(1.-smoothstep(4.4,6.6,water+frayed*1.6))*.95);
+  lay(base,rise,${PEBBLE},uv,.43,wb,vec3(.085,.087,.086)*mix(.6,1.,dry),1.-smoothstep(2.6,4.7,water+frayed));
+  lay(base,rise,${TRAIL},uv,.41,wb,vec3(.083,.08,.076),1.-smoothstep(-.4,.9,lane));
+  float pave=1.-smoothstep(-.1,.16,past+frayed*.3);
+  if(pave>0.){
+   vec3 setts=mix(texture2D(paving,uv*.29).rgb,texture2D(paving,turn_*uv*.29+.3).rgb,step(.5,wander(uv*.031)));
+   // Wheels and boots keep the crown of the street darker and smoother.
+   float worn=smoothstep(-.2,-2.2,past);
+   setts=mix(vec3(dot(setts,vec3(.36))),setts,.55)*vec3(1.3,1.24,1.2)*mix(.95,.72,worn)*(.86+.28*wb);
+   base=mix(base,setts,pave);
+   rise=mix(rise,(setts.g-.12)*14.,pave);
+   soaked=pave*mix(.42,.86,smoothstep(.45,.7,wander(uv*.31+wb)));
+   base*=1.-.3*soaked;
+  }
+  // Snow lies on the open ground, in the gutters and against the walls.
+  float shelf=smoothstep(.6,.86,slope);
+  float drift_=smoothstep(.36,.62,.5*wander(uv*.043)+.3*wander(uv*.17+7.)+.1*wb+.1*wc+.25*(.14-a.r));
+  float cover_=mix(.1+.9*drift_,.95*smoothstep(-.75,.15,past+(wc-.5)*.9),step(past,0.));
+  cover_*=mix(.2+.45*drift_,1.,smoothstep(-.6,.9,lane));
+  cover_=mix(cover_,cover_*.55,1.-smoothstep(0.,2.2,past)*smoothstep(-.2,1.2,lane));
+  float white_=wintry*shelf*dry*cover_;
+  lay(base,rise,${SNOW},uv,.23,wb,vec3(.6,.635,.71),white_);
+  soaked*=1.-white_;
+  lamplight=tn.a;
+ } else base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.6);
 `;
 // Relief from the scans' heights. It fades before it would shimmer.
 export const relief = `

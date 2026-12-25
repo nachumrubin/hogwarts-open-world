@@ -3,7 +3,9 @@ import { tau, cos, sin, abs, hypot, clamp } from "./land";
 export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.1, 3500);
 export const clock = { value: 0 },
-  day = { value: 1 };
+  day = { value: 1 },
+  // How strongly lamps and windows show: faint at noon, full at night.
+  lampPower = { value: 1 };
 const loader = new T.TextureLoader(),
   maps = {};
 export const artPath = (key) => globalThis.labArt?.[key] || import.meta.env.BASE_URL + "art/" + key + ".jpg";
@@ -176,14 +178,19 @@ export function rod(m, c, x, y, z, X, Y, Z, w, r = 1, n = 7) {
   );
 }
 export const solid = [];
-export function block(x, z, w, d, y, h) {
+// A turned box also keeps the cosine and sine of its angle.
+export function block(x, z, w, d, y, h, yaw = 0) {
   const bounds = { x, z, a: w / 2, b: d / 2, y, top: y + h };
+  if (yaw) Object.assign(bounds, { c: cos(yaw), s: sin(yaw), r: hypot(w, d) / 2 });
   solid.push(bounds);
   return bounds;
 }
 export function hit(x, y, z, r = 0.29) {
   for (const o of solid)
-    if (
+    if (o.r) {
+      const u = x - o.x, v = z - o.z;
+      if (y > o.y && y < o.top + 1.6 && abs(u) < o.r + r && abs(v) < o.r + r && abs(u * o.c - v * o.s) < o.a + r && abs(u * o.s + v * o.c) < o.b + r) return true;
+    } else if (
       abs(o.x - x) < o.a + r &&
       abs(o.z - z) < o.b + r &&
       y > o.y &&

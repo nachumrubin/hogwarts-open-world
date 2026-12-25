@@ -1,4 +1,5 @@
-import { height, clamp, cos, sin, hypot, smooth } from "./land";
+import { height, clamp, cos, sin, hypot, smooth, max } from "./land";
+import { brookDistance } from "./world/VillageLand";
 import { openness } from "./world/SanctuaryLand";
 import { gloom } from "./world/HollowLand";
 import { canopy, wood as woodland } from "./world/WoodLand";
@@ -187,7 +188,9 @@ export function ambience() {
     // The spring is heard before it is seen. The wood goes quiet around it.
     const glen = openness(p.x, p.z);
     const fall = sub ? 0 : smooth(46, 3, hypot(p.x - 566.5, p.z + 173, p.y - 48));
-    brook(fall * fall * (0.2 + 0.02 * sin(t * 3.1)), 1350 + 180 * sin(t * 1.7) + 500 * fall);
+    // So is Hogsmeade's stream, a softer chatter behind the houses.
+    const race = sub ? 0 : smooth(34, 2, brookDistance(p.x, p.z)) * smooth(26, 4, p.y - height(p.x, p.z));
+    brook(max(fall * fall * (0.2 + 0.02 * sin(t * 3.1)), race * race * (0.11 + 0.014 * sin(t * 2.3))), 1350 + 180 * sin(t * 1.7) + 500 * fall);
     const zone = sub
       ? "submerged"
       : web

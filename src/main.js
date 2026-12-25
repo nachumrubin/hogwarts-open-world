@@ -14,6 +14,7 @@ import { mirror } from "./library";
 import { life } from "./life";
 import { ambience } from "./audio";
 import { region } from "./region";
+import { village } from "./world/Village";
 import * as T from "three";
 import { day, landmark,scene, camera, clock, hit, visibility } from "./kit";
 import {
@@ -31,7 +32,7 @@ import {
   bridge,
   height,
 } from "./land";
-import { sky, terrain, lake } from "./air";
+import { sky, terrain, lake, skyPower } from "./air";
 import { castle } from "./castle";
 import { nature } from "./nature";
 import { hud, toast, $ } from "./hud";
@@ -81,6 +82,7 @@ terrain();
 landmark(castle,-241,37,-180);
 nature();
 region();
+const hogsmeade = village(renderer);
 // A tap leaves both thumbs free for steering and altitude. Secondary
 // touches (while holding the stick) do not always generate a click.
 const boostButton = $("#boost");
@@ -435,6 +437,14 @@ function draw(t = performance.now()) {
   if (dread > 0) {
     scene.fog.density += dread * (0.012 + 0.01 * (1 - day.value));
     scene.fog.color.lerp(murk.setRGB(0.012 + 0.052 * day.value, 0.018 + 0.066 * day.value, 0.021 + 0.06 * day.value), dread * 0.95);
+  }
+  // Highland air: thin, cold and pale about the village streets.
+  const { cold, near } = hogsmeade.update(dt, p, clock.value);
+  if (near > 0.01 && p.y > 0) {
+    // By the village the haze takes the colour of the sky behind the peaks.
+    const dusk = skyPower.value;
+    scene.fog.density += cold * 0.0016;
+    scene.fog.color.lerp(murk.setRGB(0.015 + day.value * (0.4 - 0.1 * dusk), 0.021 + day.value * (0.48 - 0.27 * dusk), 0.04 + day.value * (0.58 - 0.34 * dusk)), near * 0.8);
   }
   water(renderer,squid);
 

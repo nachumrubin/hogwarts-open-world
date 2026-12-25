@@ -5,7 +5,7 @@ import { stack } from "./locomotive";
 
 // A mottled, soft-edged density field shared by all billows. Only the
 // silhouette and fine detail are baked. The plume itself evolves in 3D.
-function cloud() {
+export function cloud() {
   return paint(192, 192, (g, w, h) => {
     const pixels = g.createImageData(w, h);
     for (let j = 0; j < h; j++)
