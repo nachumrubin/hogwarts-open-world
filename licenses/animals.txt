@@ -13,6 +13,10 @@ https://sketchfab.com/3d-models/animated-low-poly-fish-64adc2e5a4be471e8279532b9
 https://sketchfab.com/3d-models/bat-28af38de4d2c401d809148c7f63a73f9
 "Alien Fish (animated)" by Jungle Jim
 https://sketchfab.com/3d-models/alien-fish-animated-f7f672a642fe4734a889d9482a3d8144
+"An Animated Cat" by Evil_Katz
+https://sketchfab.com/3d-models/an-animated-cat-aec25699660043a29595f9572149d1e8
+"Dove Bird Rigged" by FourthGreen
+https://sketchfab.com/3d-models/dove-bird-rigged-6b91be2a28fb4404a2d57d5ca98bd4dc
 
 Licensed under Creative Commons Attribution-NonCommercial 4.0
 https://creativecommons.org/licenses/by-nc/4.0/
@@ -30,3 +34,6 @@ textures resized and packed into one sheet each, scale and facing normalised,
 movement in place, and the animations stored as bone textures. The ground under
 the dragon was removed, its colours were darkened, its head and jaw move by code,
 and a walk and a folding of the wings were added. Colours of the fish and butterflies were brightened.
+The cat's whiskers were left out, its coat is recoloured in several patterns, and
+its walk, trot, standing and lying poses were added. The dove is recoloured in
+greys, and its folded wings, standing, walking and pecking were added.
