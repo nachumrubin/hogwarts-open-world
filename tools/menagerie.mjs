@@ -24,11 +24,17 @@ const animals = {
   lanternjaw: { file: "alien.glb", size: 2.6, measure: "z", face: 0, base: "middle", tris: [15000, 3600], atlas: 1024, normal: true, clips: { Swim: [0, 14] } },
   dragon: { file: "dragon.glb", size: 13.5, measure: "z", face: 0, base: "ground", tris: [30000, 9000], atlas: 2048, normal: true, skip: "Plane", exact: true, bones: true, dim: true, gait: true,
     clips: { Idle: [0, 12] } },
+  // These two take most of their movements from tools/motions.js.
+  cat: { file: "cat.glb", size: 0.4, measure: "y", face: -90, base: "ground", tris: [7300, 2200, 620], atlas: 1024, motion: "cat", skip: "Object_16", // Its whiskers, too fine to draw at this size.
+    clips: { Stand: ["Stand", 8], Walk: ["Walk", 36], Trot: ["Trot", 56], Sit: ["Sit", 10], Wash: ["Wash", 14], Loaf: ["Loaf", 6], Doze: ["Doze", 6] } },
+  dove: { file: "dove.glb", size: 0.36, measure: "z", face: 0, base: "ground", tris: [2462, 760, 260], atlas: 512, motion: "bird",
+    clips: { Stand: ["Stand", 14], Peck: ["Peck", 24], Walk: ["Walk", 36], Fly: ["Fly", 32] } },
 };
 const page = `
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptSimplifier as simplify } from "meshoptimizer";
+import { motions } from "./tools/motions.js";
 const M4 = T.Matrix4, V3 = T.Vector3;
 window.bake = async (name, spec) => {
   const gltf = await new GLTFLoader().loadAsync("/raw/" + spec.file), { scene, parser } = gltf;
@@ -40,8 +46,10 @@ window.bake = async (name, spec) => {
     const at = parser.associations.get(m.material), old = parser.json.materials[at?.materials]?.extensions?.KHR_materials_pbrSpecularGlossiness;
     if (old?.diffuseTexture) m.material.map = await parser.getDependency("texture", old.diffuseTexture.index);
   }
-  const mixer = new T.AnimationMixer(scene);
+  const mixer = new T.AnimationMixer(scene), made = spec.motion && motions(spec.motion, gltf);
+  const lasting = (clip) => (made ? made.clips[clip].length : gltf.animations[clip].duration);
   const pose = (clip, time) => {
+    if (made) return made.pose(clip, time);
     mixer.stopAllAction();
     mixer.clipAction(gltf.animations[clip]).reset().play();
     mixer.setTime(time);
@@ -82,7 +90,7 @@ window.bake = async (name, spec) => {
   let fit = new M4().makeRotationY(spec.face * Math.PI / 180);
   let box = extent(now().map((m) => m.premultiply(fit)));
   // Wings may start folded, so measure over the first clip.
-  if (spec.measure === "x") for (let k = 1; k < 12; k++) { pose(first, gltf.animations[first].duration * k / 12); const b = extent(now().map((m) => m.premultiply(fit))); if (b.max.x - b.min.x > box.max.x - box.min.x) box = b; }
+  if (spec.measure === "x") for (let k = 1; k < 12; k++) { pose(first, lasting(first) * k / 12); const b = extent(now().map((m) => m.premultiply(fit))); if (b.max.x - b.min.x > box.max.x - box.min.x) box = b; }
   pose(first, 0);
   const s = spec.size / (box.max[spec.measure] - box.min[spec.measure]);
   fit = new M4().makeScale(s, s, s).multiply(fit);
@@ -94,7 +102,7 @@ window.bake = async (name, spec) => {
   const back = bones.map((_, b) => { const p = parts.find((q) => q.joints.some((j, i) => j === b && q.weights[i])); return rest[p.part].clone().invert(); });
   const clips = [], rows = [];
   for (const [clip, [at, fps, trim = 0]] of Object.entries(spec.clips)) {
-    const source = gltf.animations[at], length = trim ? source.duration * trim : source.duration, count = Math.max(8, Math.round(length * fps));
+    const length = lasting(at) * (trim || 1), count = Math.max(8, Math.round(length * fps));
     const middle = () => { const v = new V3(); bones.forEach((b) => v.add(new V3().setFromMatrixPosition(fit.clone().multiply(b.node.matrixWorld)))); return v.divideScalar(bones.length); };
     pose(at, 0); const a = middle(); pose(at, length * 0.9999); const drift = middle().sub(a);
     // Travelling clips run in place. The game moves the animal.
@@ -105,7 +113,7 @@ window.bake = async (name, spec) => {
       pose(at, length * f / count);
       const move = new M4().makeTranslation(-drift.x * f / count, -drift.y * f / count, -drift.z * f / count).multiply(fit);
       const mats = now().map((m) => m.premultiply(move));
-      if (f === 0 && clips.length > 1 && spec.base === "ground") { const b = extent(mats); seat = clip === "Fly" ? -(b.min.y + b.max.y) / 2 : 0; }
+      if (f === 0 && clips.length > 1 && spec.base === "ground") { const b = extent(mats); seat = clip === "Fly" ? -(b.min.y + b.max.y) / 2 : /Sit|Wash|Loaf|Doze/.test(clip) ? -b.min.y - 0.004 : 0; }
       if (seat) mats.forEach((m) => m.premultiply(new M4().makeTranslation(0, seat, 0)));
       rows.push(mats.map((m, b) => m.multiply(back[b])));
     }

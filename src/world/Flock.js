@@ -59,8 +59,8 @@ const head = `attribute vec4 joint;attribute vec4 weight;attribute float part;at
   }
 `;
 const object = new T.Object3D();
-// options: room, near (metres for each step in detail), far, shadow, material, bend (GLSL).
-export function flock(id, { room, near = [14, 40], far = 120, shadow = false, material, vertex = "", rest = "", bend = "", fragment = "", fragmentHead = "", glow = "", prepare, uniforms = {}, dark = 0.6 } = {}) {
+// options: room, key (for a second look), near (metres for each step in detail), far, shadow, material, bend (GLSL).
+export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow = false, material, vertex = "", rest = "", bend = "", fragment = "", fragmentHead = "", glow = "", prepare, uniforms = {}, dark = 0.6 } = {}) {
   const root = new T.Group(), drawn = [];
   root.name = id + " flock";
   scene.add(root);
@@ -119,7 +119,7 @@ export function flock(id, { room, near = [14, 40], far = 120, shadow = false, ma
       Object.assign(s.uniforms, uniforms, { bones: { value: bones } });
       s.vertexShader = head + vertex + s.vertexShader;
     };
-    shaded(look, "flock " + id, {
+    shaded(look, "flock " + key, {
       uniforms(s) {
         link(s);
         s.vertexShader = s.vertexShader.replace("#include <beginnormal_vertex>", `mat4 pose_=stance();
@@ -140,7 +140,7 @@ export function flock(id, { room, near = [14, 40], far = 120, shadow = false, ma
           ${rest}
           transformed=(stance()*vec4(place,1.)).xyz;`);
       };
-      cast.customProgramCacheKey = () => "flock shadow " + id;
+      cast.customProgramCacheKey = () => "flock shadow " + key;
     }
     for (const shape of shapes) {
       const mesh = new T.InstancedMesh(shape, look, room);

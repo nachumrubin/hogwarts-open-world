@@ -81,7 +81,7 @@ const crowFlying = () => mergeGeometries([part(solid((p) => {
   d = blend(d, limb(p, [0, 0.014, 0.205], [0, 0.004, 0.27], 0.016, 0.005), 0.012);
   return blend(d, limb([p[0] * (0.62 - 0.9 * clamp(-p[2] - 0.15, 0, 0.17)), p[1] * 1.7, p[2]], [0, 0, -0.12], [0, 0, -0.29], 0.03, 0.026), 0.03);
 }, [-0.13, -0.09, -0.34], [0.13, 0.09, 0.3], 0.0135)), feathered(0.44, 0.19, 5, 0)]);
-const owlFlying = () => mergeGeometries([part(solid((p) => {
+export const owlFlying = () => mergeGeometries([part(solid((p) => {
   let d = limb(p, [0, 0, -0.1], [0, 0.005, 0.1], 0.07, 0.092);
   d = blend(d, oval(p, [0, 0.022, 0.19], [0.088, 0.08, 0.072]), 0.05);
   d = blend(d, limb(p, [0, 0.0, 0.25], [0, -0.025, 0.272], 0.013, 0.006), 0.012);
@@ -91,7 +91,7 @@ const owlFlying = () => mergeGeometries([part(solid((p) => {
 // ---- Drawing ------------------------------------------------------------
 // Wings bend at shoulder and wrist: `beat` holds both angles for each animal.
 // A standing bird uses the same pair to turn and dip its head.
-const hinge = (shoulder, arm) => `float out_=max(0.,abs(position.x)-${shoulder})*wing;
+export const hinge = (shoulder, arm) => `float out_=max(0.,abs(position.x)-${shoulder})*wing;
       float inner_=min(out_,${arm}),outer_=out_-inner_,bend=beat.x+beat.y;
       transformed.x-=sign(position.x)*(out_-inner_*cos(beat.x)-outer_*cos(bend));
       transformed.y+=inner_*sin(beat.x)+outer_*sin(bend);`;
@@ -102,12 +102,12 @@ const gaze = `float neck=smoothstep(.2,.265,position.y)*smoothstep(.0,.09,positi
       q=vec3(cy*q.x+sy*q.z,q.y,cy*q.z-sy*q.x);
       transformed=q+vec3(0.,.225,.095);`;
 // Near-black feathers need a cold rim, or they vanish against the wood.
-const plumage = (body, stripe, rim) => `float row=skin_.z*${stripe}*.32,shift=mod(floor(row),2.)*3.14;
+export const plumage = (body, stripe, rim) => `float row=skin_.z*${stripe}*.32,shift=mod(floor(row),2.)*3.14;
       float quill=fract(row+.32*cos(atan(skin_.y-.16,abs(skin_.x))*13.+shift));quill=1.-quill*quill;
       diffuseColor.rgb=${body}*(.8+.4*quill);
       float edge=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.);
       diffuseColor.rgb+=${rim}*edge;`;
-function flight(root, geometry, room, key, vertex, fragment) {
+export function flight(root, geometry, room, key, vertex, fragment) {
   const mesh = new T.InstancedMesh(geometry, shaded(new T.MeshLambertMaterial({ side: T.DoubleSide }), key, {
     head: "attribute float wing;attribute vec2 beat;varying vec3 skin_;\n", fragmentHead: "varying vec3 skin_;\n",
     vertex: "skin_=position;\n" + vertex, fragment, dark: 0.8 }), room);

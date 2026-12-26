@@ -439,7 +439,8 @@ function draw(t = performance.now()) {
     scene.fog.color.lerp(murk.setRGB(0.012 + 0.052 * day.value, 0.018 + 0.066 * day.value, 0.021 + 0.06 * day.value), dread * 0.95);
   }
   // Highland air: thin, cold and pale about the village streets.
-  const { cold, near } = hogsmeade.update(dt, p, clock.value);
+  const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
+  for (const c of hogsmeade.beasts.calls.splice(0)) audio.voice(p, c, c.kind);
   if (near > 0.01 && p.y > 0) {
     // By the village the haze takes the colour of the sky behind the peaks.
     const dusk = skyPower.value;
@@ -475,6 +476,7 @@ if (import.meta.env.DEV)
     animateCreatures,
     dive,
     settled,
+    hogsmeade,
     quality,
     audio,
     clock,

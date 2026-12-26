@@ -8,6 +8,7 @@ import { leaves } from "../nature";
 import { villageKit } from "./VillageKit";
 import { villageAir } from "./VillageAir";
 import { villagers } from "./Villagers";
+import { villageLife } from "./VillageLife";
 import { highlands } from "./Highlands";
 import { KINDS, lots, inn, lamps, streets, bridges, brook, tarn, square, yard, terrace, centre, brookDistance, brookWidth, pavedDistance, lotDistance, winter, deckAt, vista } from "./VillageLand";
 
@@ -17,6 +18,8 @@ const POTS = {
   tall_townhouse: [[0.58, 12, 2.73], [0.51, 12, -2.75]], small_cottage: [[-0.2, 6, -2.1]], hillside_tower_house: [],
 };
 const STONES = [0xffffff, 0xefe9df, 0xdfe3ea, 0xf5e8d6, 0xe2dccf, 0xcfd3d8, 0xf0ddcb, 0xd9e0d6];
+// Level places where a cat or a small bird might settle.
+const tops = [];
 // From a plot's own frame (u along the front, v towards the street) to the world.
 export const inPlot = (l, u, v) => [l.x + u * cos(l.yaw) + v * sin(l.yaw), l.z - u * sin(l.yaw) + v * cos(l.yaw)];
 
@@ -129,6 +132,7 @@ function wall(kit, x, z, yaw, size = 1, clear = 0) {
   const a = height(ax, az), b = height(bx, bz), low = (a + b) / 2;
   if (abs(a - b) > 2.4) return;
   kit.put("stone_parapet", x, low - 0.08, z, yaw, [size * 1.02, 1.08, 1.15], { roll: Math.atan2(b - a, half * 2), tint: pick([0xffffff, 0xe6e6e6, 0xf1ebe0]) });
+  tops.push({ kind: "wall", x, y: low - 0.08 + 0.81 * 1.08, z, yaw, roll: Math.atan2(b - a, half * 2) });
   block(x, z, half * 2, 0.5, min(a, b) - 0.5, abs(a - b) / 2 + 1.35, yaw);
 }
 function wallAlong(kit, road, side, from, to, off = 0.45, test = () => true) {
@@ -159,7 +163,7 @@ function walls(kit) {
 }
 
 function furniture(kit) {
-  const seats = [], place = (name, l, u, v, turn = 0, size = 1, more) => { const [x, z] = inPlot(l, u, v); kit.put(name, x, height(x, z) - 0.02, z, l.yaw + turn, size, more); return [x, z]; };
+  const seats = [], place = (name, l, u, v, turn = 0, size = 1, more) => { const [x, z] = inPlot(l, u, v); kit.put(name, x, height(x, z) - 0.02, z, l.yaw + turn, size, more); if (name !== "outdoor_table") tops.push({ kind: name.slice(7), x, y: height(x, z) - 0.02 + (name === "wooden_bench" ? 0.44 : 0.83) * size, z, yaw: l.yaw + turn }); return [x, z]; };
   // The inn's terrace. Long tables, benches both sides, casks by the porch.
   for (const [u, v, turn] of [[-4.6, 9.3, 0.5], [-0.6, 9.9, 0.1], [3.4, 9, -0.35], [1.4, 13.2, 0.2]]) {
     const [x, z] = place("outdoor_table", inn, u, v, turn, 1.04), yaw = inn.yaw + turn;
@@ -180,7 +184,10 @@ function furniture(kit) {
     if (l.type === "narrow_shop" && n % 2) for (let i = 0; i < 1 + (n % 3); i++) place("wooden_barrel", l, e * (3 - i * 0.05) * l.size * (i === 1 ? 0.78 : 1), front + 0.45 + (i === 2 ? 0.55 : 0), n, range(0.72, 1), { tint: pick([0xffffff, 0xd8c8b8]) });
     if (l.type !== "narrow_shop" && n % 3 === 0) place("wooden_bench", l, (l.type === "small_cottage" ? -1.5 : 1.5) * e * l.size, front + 0.4, PI / 2, 1.05);
   });
-  for (const [x, z, yaw] of [[-843.6, -48.8, 0.9], [-884, -101.5, 1.2], [-893.8, -99.6, 0.2], [-986.5, -147.6, 0.5]]) if (brookDistance(x, z) > 4) kit.put("wooden_bench", x, height(x, z) - 0.02, z, yaw, 1.1);
+  for (const [x, z, yaw] of [[-843.6, -48.8, 0.9], [-884, -101.5, 1.2], [-893.8, -99.6, 0.2], [-986.5, -147.6, 0.5]]) if (brookDistance(x, z) > 4) {
+    kit.put("wooden_bench", x, height(x, z) - 0.02, z, yaw, 1.1);
+    tops.push({ kind: "bench", x, y: height(x, z) + 0.46, z, yaw });
+  }
   // Stacked logs against the cottages.
   for (const l of lots) if (l.type === "small_cottage" && !l.wing && l.seed > 0.45) {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 7 - i; j++) {
@@ -296,17 +303,19 @@ export function village(renderer) {
     const p = brook[floor((i / 34) * brook.length)], off = i % 3 ? 5 : 22 * sin(i * 2.4);
     return { x: p.x + off, y: p.y + 2.2 + (i % 4) * 0.5, z: p.z + 6 * sin(i * 1.7), phase: (i * 0.618) % 1, trait: [17 + 9 * ((i * 0.37) % 1), 0.1 + 0.05 * (i % 3), 0, 0] };
   });
-  const air = villageAir(chimneys, glows, mists), people = villagers(seats), peaks = highlands();
+  const air = villageAir(chimneys, glows, mists), people = villagers(seats), beasts = villageLife(tops), peaks = highlands();
   // The models arrive after the first picture is on the screen.
   setTimeout(() => kit.load().catch((error) => console.warn("Hogsmeade models unavailable", error)), 0);
   return {
     root: kit.root,
-    update(dt, p, t) {
+    beasts,
+    update(dt, p, t, speed = 0) {
       const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
       lampPower.value = 0.34 + 0.66 * (1 - day.value);
       kit.update(distance);
       air(distance, distance < 260 && p.weather !== "Rain" ? cold * (p.weather === "Mist" ? 0.8 : 0.55) : 0);
       people(dt, p, t);
+      beasts.update(dt, p, speed);
       peaks(smooth(620, 260, distance));
       return { cold, near: smooth(620, 260, distance) };
     },
