@@ -387,6 +387,8 @@ export function ambience() {
       for (let j = 0; j < 16; j++)
         puff((small ? 900 : 420) + Math.random() * 400, small ? 0.06 : 0.12, (small ? 0.3 : 0.5) * v, clamp(pan + Math.random() - 0.5, -1, 1), j * (small ? 0.085 : 0.07) + Math.random() * 0.06, 0.8, 0.02);
       if (small) for (let j = 0; j < 14; j++) note(5200 + Math.random() * 2600, 0.045, 0.02 * v, 0.72, Math.random() * 1.6, Math.random() * 2 - 1, 0.006);
+    } else if (kind === "tinkle") {
+      [1174.7, 1568, 1318.5, 2093, 1760].forEach((f, j) => { note(f, 1.1, 0.016 * v, 1, j * 0.11 + Math.random() * 0.05, pan, 0.008); note(f * 2.76, 0.4, 0.004 * v, 1, j * 0.11, pan, 0.005); });
     } else if (kind === "coo") {
       const f = 400 + Math.random() * 50;
       for (const [time, k, l] of [[0, 0.94, 0.22], [0.3, 1.12, 0.5], [0.88, 0.98, 0.3], [1.26, 0.94, 0.32]]) {

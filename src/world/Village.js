@@ -8,6 +8,7 @@ import { leaves } from "../nature";
 import { villageKit } from "./VillageKit";
 import { villageAir } from "./VillageAir";
 import { villagers } from "./Villagers";
+import { assignTrades, shopWindows } from "./ShopWindows";
 import { villageLife } from "./VillageLife";
 import { highlands } from "./Highlands";
 import { KINDS, lots, inn, lamps, streets, bridges, brook, tarn, square, yard, terrace, centre, brookDistance, brookWidth, pavedDistance, lotDistance, winter, deckAt, vista } from "./VillageLand";
@@ -80,6 +81,7 @@ function boulders(items) {
 }
 
 function buildings(kit, chimneys) {
+  assignTrades(lots);
   lots.forEach((l, n) => {
     const k = KINDS[l.type], s = l.size, flip = l.flip, turned = flip && k.front ? l.yaw - k.front : l.yaw + k.front;
     const tint = new T.Color(STONES[n % STONES.length]).lerp(new T.Color(0xffffff), l === inn ? 0.8 : 0.25);
@@ -103,7 +105,7 @@ function buildings(kit, chimneys) {
     // Emblems hang square to the wall, over the pavement.
     if (l.type === "narrow_shop" || (l.type === "tall_townhouse" && l.road === "High Street" && n % 3 === 0)) {
       const size = 1.5, wall = (l.type === "narrow_shop" ? 1.72 : 1.68) * s, [x, z] = inPlot(l, (flip ? -1 : 1) * (l.type === "narrow_shop" ? 0.5 : -1.1) * s, wall + 0.31 * size);
-      kit.put("hanging_shop_sign", x, l.y + 3.05 * s * l.rise, z, l.yaw - PI / 2, size, { cell: (n * 3 + (n >> 2)) % 8 });
+      kit.put("hanging_shop_sign", x, l.y + 3.05 * s * l.rise, z, l.yaw - PI / 2, size, { cell: l.sign ?? (n * 3 + (n >> 2)) % 8 });
     }
   });
 }
@@ -303,12 +305,13 @@ export function village(renderer) {
     const p = brook[floor((i / 34) * brook.length)], off = i % 3 ? 5 : 22 * sin(i * 2.4);
     return { x: p.x + off, y: p.y + 2.2 + (i % 4) * 0.5, z: p.z + 6 * sin(i * 1.7), phase: (i * 0.618) % 1, trait: [17 + 9 * ((i * 0.37) % 1), 0.1 + 0.05 * (i % 3), 0, 0] };
   });
-  const air = villageAir(chimneys, glows, mists), people = villagers(seats), beasts = villageLife(tops), peaks = highlands();
+  const air = villageAir(chimneys, glows, mists), people = villagers(seats), beasts = villageLife(tops), windows = shopWindows(lots.filter((l) => l.trade)), peaks = highlands();
   // The models arrive after the first picture is on the screen.
   setTimeout(() => kit.load().catch((error) => console.warn("Hogsmeade models unavailable", error)), 0);
   return {
     root: kit.root,
     beasts,
+    windows,
     update(dt, p, t, speed = 0) {
       const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
       lampPower.value = 0.34 + 0.66 * (1 - day.value);
@@ -316,6 +319,7 @@ export function village(renderer) {
       air(distance, distance < 260 && p.weather !== "Rain" ? cold * (p.weather === "Mist" ? 0.8 : 0.55) : 0);
       people(dt, p, t);
       beasts.update(dt, p, speed);
+      windows.update(dt, p);
       peaks(smooth(620, 260, distance));
       return { cold, near: smooth(620, 260, distance) };
     },

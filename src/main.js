@@ -440,7 +440,7 @@ function draw(t = performance.now()) {
   }
   // Highland air: thin, cold and pale about the village streets.
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
-  for (const c of hogsmeade.beasts.calls.splice(0)) audio.voice(p, c, c.kind);
+  for (const { calls } of [hogsmeade.beasts, hogsmeade.windows]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   if (near > 0.01 && p.y > 0) {
     // By the village the haze takes the colour of the sky behind the peaks.
     const dusk = skyPower.value;

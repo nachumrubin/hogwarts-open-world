@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import { scene, camera, lampPower, clock } from "../kit";
+import { glass, splitPanes } from "./ShopWindows";
 import { townPlan } from "./GroundCover";
 import { sheet } from "./VillageLand";
 
@@ -89,21 +90,32 @@ export function villageKit(renderer) {
     }
     parts.forEach((part, level) => {
       const g = flip ? mirrored(part.geometry) : part.geometry;
-      const mesh = new T.InstancedMesh(g, material, items.length);
+      const [frame, panes] = name === "narrow_shop" ? splitPanes(g, unit) : [g];
+      const mesh = new T.InstancedMesh(frame, material, items.length);
       mesh.name = key + " " + level;
       const look = new T.InstancedBufferAttribute(new Float32Array(items.length * 4), 4);
-      g.setAttribute("look", look);
+      frame.setAttribute("look", look);
       look.setUsage(T.DynamicDrawUsage);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.count = 0;
       root.add(mesh);
-      levels.push({ mesh, look, last: "", now: [] });
+      let window = null;
+      if (panes?.index.count) {
+        window = new T.InstancedMesh(panes, glass, items.length);
+        window.instanceMatrix = mesh.instanceMatrix;
+        window.name = "panes " + level;
+        window.frustumCulled = false;
+        window.renderOrder = 4;
+        window.count = 0;
+        root.add(window);
+      }
+      levels.push({ mesh, look, whole: g, window, last: "", now: [] });
     });
     // Light models stand in for the shadows, whatever is in view.
     if (!/sign|bench/.test(name)) {
-      const caster = new T.InstancedMesh(levels[Math.min(parts.length - 1, 2)].mesh.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), items.length);
+      const caster = new T.InstancedMesh(levels[Math.min(parts.length - 1, 2)].whole, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), items.length);
       caster.castShadow = true;
       caster.frustumCulled = false;
       caster.name = key + " shadow";
@@ -176,6 +188,7 @@ export function villageKit(renderer) {
         });
         l.mesh.count = l.now.length;
         l.mesh.visible = l.mesh.count > 0;
+        if (l.window) { l.window.count = l.mesh.count; l.window.visible = l.mesh.visible; }
         l.mesh.instanceMatrix.needsUpdate = l.look.needsUpdate = true;
       }
     }
