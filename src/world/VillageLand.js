@@ -272,6 +272,7 @@ lamps.push({ x: -859.5, z: -52.5 }, { x: -846.4, z: -70.6 }, { x: -847, z: -50.3
 
 // What the terrain shader is told: paving, water near by, trodden earth, lamplight.
 export const sheet = { x: -890, z: -60, size: 460, texels: 768 };
+export const lampShine = { r: 4.6, power: 0.5 };
 export function paintSheet() {
   const n = sheet.texels, out = new Uint8Array(n * n * 4), step = sheet.size / n;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -293,7 +294,7 @@ export function paintSheet() {
       out[k] = min(255, out[k] + 255 * power * exp(-d * d * 1.5) );
     }
   };
-  for (const l of lamps) shine(l.x, l.z, 4.6, 0.5);
+  // Street lamps come and go with the hour: VillageEvening.js adds theirs.
   for (const l of lots) if (!l.wing) shine(l.x + sin(l.yaw) * (l.d / 2 + 1.2), l.z + cos(l.yaw) * (l.d / 2 + 1.2), l.type === C ? 2.2 : l === inn ? 6 : 3.2, l.type === C ? 0.25 : 0.42);
   return out;
 }

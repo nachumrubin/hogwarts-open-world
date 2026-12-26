@@ -8,6 +8,7 @@ import { leaves } from "../nature";
 import { villageKit } from "./VillageKit";
 import { villageAir } from "./VillageAir";
 import { villagers } from "./Villagers";
+import { LIGHT, villageEvening } from "./VillageEvening";
 import { assignTrades, shopWindows } from "./ShopWindows";
 import { villageLife } from "./VillageLife";
 import { highlands } from "./Highlands";
@@ -289,7 +290,6 @@ export function village(renderer) {
     lamps.forEach((l, i) => {
       l.y = height(l.x, l.z);
       kit.put("street_lantern", l.x, l.y - 0.05, l.z, i * 0.9, 1.22);
-      cyl(lit, 0xffc46a, l.x, l.y + LIGHT, l.z, 0.075, 0.26, 0.8, 6);
       block(l.x, l.z, 0.3, 0.3, l.y - 1, 4);
     });
     const first = scene.children.length, small = planting();
@@ -298,20 +298,21 @@ export function village(renderer) {
     for (const o of scene.children.slice(first)) if (small.includes(o.material)) o.castShadow = false;
   });
   const glows = [
-    ...lamps.map((l) => ({ x: l.x, y: l.y + LIGHT, z: l.z, size: 2.6 })),
+    ...lamps.map((l) => ({ x: l.x, y: l.y + LIGHT, z: l.z, size: 2.6, lamp: true })),
     ...lots.filter((l) => l.type !== "small_cottage").map((l) => { const [x, z] = inPlot(l, 0, l.d / 2 + 0.2); return { x, y: l.y + 2, z, size: 3.4 }; }),
   ];
   const mists = Array.from({ length: 34 }, (_, i) => {
     const p = brook[floor((i / 34) * brook.length)], off = i % 3 ? 5 : 22 * sin(i * 2.4);
     return { x: p.x + off, y: p.y + 2.2 + (i % 4) * 0.5, z: p.z + 6 * sin(i * 1.7), phase: (i * 0.618) % 1, trait: [17 + 9 * ((i * 0.37) % 1), 0.1 + 0.05 * (i % 3), 0, 0] };
   });
-  const air = villageAir(chimneys, glows, mists), people = villagers(seats), beasts = villageLife(tops), windows = shopWindows(lots.filter((l) => l.trade)), peaks = highlands();
+  const air = villageAir(chimneys, glows, mists), people = villagers(seats), beasts = villageLife(tops), windows = shopWindows(lots.filter((l) => l.trade)), peaks = highlands(), evening = villageEvening(air.halo);
   // The models arrive after the first picture is on the screen.
   setTimeout(() => kit.load().catch((error) => console.warn("Hogsmeade models unavailable", error)), 0);
   return {
     root: kit.root,
     beasts,
     windows,
+    evening,
     update(dt, p, t, speed = 0) {
       const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
       lampPower.value = 0.34 + 0.66 * (1 - day.value);
@@ -320,9 +321,9 @@ export function village(renderer) {
       people(dt, p, t);
       beasts.update(dt, p, speed);
       windows.update(dt, p);
+      evening.update(dt, p, distance);
       peaks(smooth(620, 260, distance));
       return { cold, near: smooth(620, 260, distance) };
     },
   };
 }
-const LIGHT = 2.72;

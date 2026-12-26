@@ -49,10 +49,10 @@ export function villageAir(chimneys, lamps, mists) {
   parts.push(cards(mists, { map: puff, paint: lit + "gl_FragColor=vec4(col,t.a*fade*smoothstep(6.,26.,far));" }, `
  at.x+=6.*sin(clock*.017+home.w*6.);at.z+=7.*sin(clock*.013+home.w*9.);at.y+=.5*sin(clock*.05+home.w*4.);
  size=trait.x;spin=.25*sin(clock*.02+home.w*7.);fade=trait.y;`));
-  parts.push(cards(lamps.map((l, i) => ({ ...l, phase: i * 0.37, trait: [l.size, 0, 0, 0] })), {
+  parts.push(cards(lamps.map((l, i) => ({ ...l, phase: i * 0.37, trait: [l.size, 1, l.lamp ? 1 : 0, 0] })), {
     map: glowTexture(), blending: T.AdditiveBlending,
     paint: "gl_FragColor=vec4(vec3(1.,.55,.2)*t.a*fade*exp(-haze*far*.6),1.);",
-  }, "size=trait.x;fade=lampPower*.34*(1.+.05*sin(clock*7.+home.w*20.)*sin(clock*3.1+home.w*11.));"));
+  }, "size=trait.x*(.6+.4*trait.y);fade=trait.y*mix(lampPower,1.,.6*trait.z)*mix(.34,.5,trait.z)*(1.+.05*sin(clock*7.+home.w*20.)*sin(clock*3.1+home.w*11.));"));
 
   // Snow falls round the camera, in a box that wraps as it moves.
   const count = 3400, seeds = new Float32Array(count * 4);
@@ -78,10 +78,12 @@ export function villageAir(chimneys, lamps, mists) {
   flakes.frustumCulled = false;
   flakes.renderOrder = 7;
   scene.add(flakes);
-  return (distance, amount) => {
+  const update = (distance, amount) => {
     for (const p of parts) p.visible = distance < 900;
     fall.value = amount;
     flakes.visible = amount > 0.01;
     tall.value = innerHeight * 0.9;
   };
+  // The second trait of a halo is how brightly its lamp burns.
+  return Object.assign(update, { halo: parts[2].geometry.getAttribute("trait") });
 }

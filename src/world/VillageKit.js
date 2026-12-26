@@ -7,20 +7,20 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import { scene, camera, lampPower, clock } from "../kit";
 import { glass, splitPanes } from "./ShopWindows";
-import { townPlan } from "./GroundCover";
-import { sheet } from "./VillageLand";
+import { evening, townPlan } from "./GroundCover";
+import { inn, sheet } from "./VillageLand";
 
 // Snow on whatever faces the sky, lamplight from the plan, and lit panes.
 function weather(m, { panes = false, snow = 0.5, cells = false, ground = 1 } = {}) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { townPlan, lampPower, clock });
+    Object.assign(s.uniforms, { townPlan, lampPower, clock, evening });
     s.vertexShader = "attribute vec4 look;varying vec4 vLook;varying vec3 vPlace;varying float vSky,vFoot;\n" + s.vertexShader
       .replace("#include <uv_vertex>", `#include <uv_vertex>
  ${cells ? "vMapUv=(vMapUv+vec2(mod(look.a,4.),floor(look.a/4.)))/vec2(4.,2.);" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
  vLook=look;vPlace=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vFoot=vPlace.y-instanceMatrix[3].y;
  vSky=normalize(mat3(instanceMatrix)*normal).y;`);
-    s.fragmentShader = "uniform sampler2D townPlan;uniform float lampPower,clock;varying vec4 vLook;varying vec3 vPlace;varying float vSky,vFoot;float pane_=0.;\n" + s.fragmentShader
+    s.fragmentShader = "uniform sampler2D townPlan;uniform float lampPower,clock;uniform vec2 evening;varying vec4 vLook;varying vec3 vPlace;varying float vSky,vFoot;float pane_=0.;\n" + s.fragmentShader
       .replace("#include <map_fragment>", `
  vec4 skin=texture2D(map,vMapUv);${panes ? "pane_=skin.a;" : ""}
  float blot=.5+.25*sin(vPlace.x*2.3+1.7*sin(vPlace.z*1.9))+.25*sin(vPlace.z*2.7+vPlace.y*3.1);
@@ -41,7 +41,10 @@ function weather(m, { panes = false, snow = 0.5, cells = false, ground = 1 } = {
  totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.5,.17)*near_*lampPower*2.;
  ${panes ? `// Rooms are lit to different degrees, and a few not at all.
  float room=fract(sin(dot(floor(vPlace*vec3(.55,.4,.55)),vec3(12.99,78.23,37.72)))*4375.5);
- totalEmissiveRadiance+=skin.rgb*vec3(1.12,.86,.55)*pane_*lampPower*(room<.1?.18:.95+.75*room)*(1.+.04*sin(clock*3.+room*40.));` : ""}`);
+ // They light up in their own time, and most are dark by midnight, but not the inn.
+ float bed=fract(room*57.31),up=step(length(vPlace.xz-vec2(${inn.x.toFixed(1)},${inn.z.toFixed(1)})),11.);
+ float lamp_=mix(.34,1.+.7*up,smoothstep(room*.75,room*.75+.14,evening.x))*(1.-.94*(1.-up)*smoothstep(bed-.03,bed+.03,evening.y*.8));
+ totalEmissiveRadiance+=skin.rgb*vec3(1.12,.86,.55)*pane_*lamp_*(room<.1?.18:.95+.75*room)*(1.+.04*sin(clock*3.+room*40.));` : ""}`);
   };
   m.customProgramCacheKey = () => ["kit", panes, snow, cells, ground].join();
   return m;

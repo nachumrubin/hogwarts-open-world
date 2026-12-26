@@ -44,6 +44,8 @@ const plan = new T.DataTexture(paintSheet(), sheet.texels, sheet.texels);
 plan.magFilter = plan.minFilter = T.LinearFilter;
 plan.needsUpdate = true;
 export const townPlan = { value: plan };
+// How far lamplighting time has come, and how many houses have gone to bed.
+export const evening = { value: new T.Vector2() };
 export const groundUniforms = { layers: { value: layers }, laid, townPlan, lampPower };
 
 // The loading screen waits for these, like every other picture.

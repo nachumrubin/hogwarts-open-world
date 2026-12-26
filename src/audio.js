@@ -2,6 +2,7 @@ import { height, clamp, cos, sin, hypot, smooth, max } from "./land";
 import { brookDistance } from "./world/VillageLand";
 import { openness } from "./world/SanctuaryLand";
 import { gloom } from "./world/HollowLand";
+import { tavern } from "./tavern";
 import { canopy, wood as woodland } from "./world/WoodLand";
 const panFor = (p, x, z) =>
   clamp(
@@ -366,6 +367,14 @@ export function ambience() {
     for (const o of [src, rough]) { o.start(s); o.stop(s + d); }
     puff(1900, d, gain * 0.4, pan, delay, 1.4, 0.03);
   }
+  // The inn is heard down the street, muffled, and clears as you come to the door.
+  let pub;
+  function inn(p, at) {
+    if (!enabled) return;
+    const d = hypot(at.x - p.x, at.y - p.y, at.z - p.z), near = p.y < 0 ? 0 : smooth(78, 3, d);
+    if (!pub && near > 0 && ctx.state === "running") pub = tavern(ctx, out);
+    pub?.update(near, panFor(p, at.x, at.z) * smooth(1, 9, d) * 0.8, at.voices, at.music);
+  }
   // Animals of the forest, heard from much farther than the footfalls above.
   function voice(p, pos, kind) {
     if (!enabled) return;
@@ -387,6 +396,12 @@ export function ambience() {
       for (let j = 0; j < 16; j++)
         puff((small ? 900 : 420) + Math.random() * 400, small ? 0.06 : 0.12, (small ? 0.3 : 0.5) * v, clamp(pan + Math.random() - 0.5, -1, 1), j * (small ? 0.085 : 0.07) + Math.random() * 0.06, 0.8, 0.02);
       if (small) for (let j = 0; j < 14; j++) note(5200 + Math.random() * 2600, 0.045, 0.02 * v, 0.72, Math.random() * 1.6, Math.random() * 2 - 1, 0.006);
+    } else if (kind === "kindle") {
+      // A lamp catching: a soft breath of flame and a small bright ring.
+      puff(520, 0.34, 0.3 * v, pan, 0, 0.7, 0.05);
+      puff(1900, 0.16, 0.09 * v, pan, 0.02, 0.9, 0.02);
+      note(1568, 0.8, 0.02 * v, 1, 0.05, pan, 0.006);
+      note(2349, 0.6, 0.011 * v, 1, 0.11, pan, 0.006);
     } else if (kind === "tinkle") {
       [1174.7, 1568, 1318.5, 2093, 1760].forEach((f, j) => { note(f, 1.1, 0.016 * v, 1, j * 0.11 + Math.random() * 0.05, pan, 0.008); note(f * 2.76, 0.4, 0.004 * v, 1, j * 0.11, pan, 0.005); });
     } else if (kind === "coo") {
@@ -446,6 +461,7 @@ export function ambience() {
     event,
     creature,
     voice,
+    inn,
     level,
     get area() {
       return area;
