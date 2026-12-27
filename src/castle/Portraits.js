@@ -42,13 +42,13 @@ function sheet(names, w, h) {
 }
 export const loadPictures = () => { for (const s of sheets.values()) s.load?.(); };
 
-const VERT = `attribute vec4 home;attribute vec4 kind;varying vec2 q;varying vec3 vAt,vN;varying vec4 vKind;varying float side;uniform vec3 viewer;
+const VERT = `attribute vec4 home;attribute vec4 kind;varying vec2 q;varying vec3 vAt,vN;flat varying vec4 vKind;flat varying float side;uniform vec3 viewer;
 void main(){float c=cos(home.w),s=sin(home.w);vec2 p=position.xy*kind.xy;vec4 w=modelMatrix*vec4(home.xyz+vec3(c*p.x,p.y,-s*p.x),1.);
  mat3 M=mat3(modelMatrix);vN=M*vec3(s,0.,c);vec3 right=M*vec3(c,0.,-s);vec3 mid=(modelMatrix*vec4(home.xyz,1.)).xyz,to=viewer-mid;
  side=dot(to,right)*step(length(to),6.5)*step(0.,dot(to,vN));
  q=uv;vAt=w.xyz;vKind=kind;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp sampler3D;precision highp sampler2DArray;
-varying vec2 q;varying vec3 vAt,vN;varying vec4 vKind;varying float side;
+varying vec2 q;varying vec3 vAt,vN;flat varying vec4 vKind;flat varying float side;
 uniform sampler2DArray sheet;uniform sampler3D light;uniform vec3 lo,hi,skylight;uniform float clock;
 float h1(float n){return fract(sin(n*91.345)*47453.5453);}
 vec3 moment(float f,vec2 dx,vec2 dy){vec2 u=clamp(q,.012,.988);vec2 cell=vec2(mod(f,${COLS}.),${ROWS - 1}.-floor(f/${COLS}.));return textureGrad(sheet,vec3((cell+u)/vec2(${COLS}.,${ROWS}.),vKind.z),dx,dy).rgb;}

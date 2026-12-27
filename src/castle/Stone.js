@@ -153,7 +153,7 @@ const FLOAT = "vec3 h=home.xyz;h.y+=lift*sin(clock*.55+home.x*3.1+home.z*1.7)*.1
 const fire = new T.ShaderMaterial({
   transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { clock },
   vertexShader: `attribute vec4 home;attribute float lift;uniform float clock;varying vec2 q;varying float seed;
-void main(){${FLOAT}q=position.xy;seed=fract(home.x*7.3+home.z*3.9);vec4 v=viewMatrix*vec4(h,1.);v.xy+=q*home.w*7.;v.z+=home.w*.6;gl_Position=projectionMatrix*v;}`,
+void main(){${FLOAT}q=position.xy;seed=fract(home.x*7.3+home.z*3.9);vec4 v=viewMatrix*vec4(h,1.);float near=smoothstep(.35,1.5,-v.z);v.xy+=q*home.w*7.*near;v.z+=home.w*.6;gl_Position=projectionMatrix*v;}`,
   fragmentShader: `varying vec2 q;varying float seed;uniform float clock;
 void main(){float t=clock*(5.+2.*seed)+seed*40.;vec2 p=q*7.;p.x+=sin(p.y*3.5-t)*.09*(p.y+.4);p.y+=.06*sin(t*1.7);
  float y=clamp((p.y+.5)/1.5,0.,1.),w=.33*sqrt(y)*(1.-y)*2.1+.0001;float body=smoothstep(w,w*.35,abs(p.x))*step(-.5,p.y)*step(p.y,1.);

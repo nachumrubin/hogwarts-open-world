@@ -226,7 +226,8 @@ export function outside() {
     const a = GS.half + 1.6, { x, z } = GS, x0 = x - a, x1 = x + a, z0 = z - a, z1 = z + a, top = level(7) + GS.top + 1.4;
     const high = (y) => ({ from: y, floors: 6, bay: 7, w: 1.7, h: 4, buttress: 1.1, every: 4 });
     face([x1, z0], [x0, z0], B, top, { blind: true, buttress: 1.2, bay: 7, every: 4 }); face([x0, z0], [x0, z1], B, top, { blind: true, buttress: 1.2, bay: 7, every: 4 });
-    face([x0, z1], [x1, z1], B, top, { ...high(top - 14), buttress: 0 }); face([x1, z1], [x1, z0], B, top, { ...high(top - 9), buttress: 0 });
+    // Its south side starts above the Entrance Hall, whose stair comes in below.
+    face([x0, z1], [x1, z1], F + 15.2, top, { ...high(top - 14), buttress: 0 }); face([x1, z1], [x1, z0], B, top, { ...high(top - 9), buttress: 0 });
     for (let n = 2; n <= 7; n++) for (const s of [-1, 1]) { win(x + s * 10.7, level(n) + 0.9, z0, PI, 1.7, 4, 0.9); if (n > 4) win(x0, level(n) + 0.9, z + s * 10.7, -PI / 2, 1.7, 4, 0.9); }
     for (let n = 2; n <= 7; n += 1) quatre(x, level(n) + 3, z0 - 0.02, PI, 1.5);
     crown(x0, z1, x1, z1, top); crown(x1, z1, x1, z0, top); crown(x1, z0, x0, z0, top); crown(x0, z0, x0, z1, top);
