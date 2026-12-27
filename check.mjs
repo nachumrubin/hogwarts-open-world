@@ -57,7 +57,7 @@ async function check() {
       } else if (v === "compartment") {
         window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyR" }));
       } else if (v === "library") {
-        Object.assign(d.p, { x: -256, z: -143, y: 76.7, yaw: 0, pitch: 0.075 });
+        Object.assign(d.p, { x: -281, z: -195.5, y: 101.92, yaw: 1.5708, pitch: 0.075 });
       } else if (v === "twig") {
         Object.assign(d.p, {
           x: 139.17,
@@ -413,8 +413,9 @@ async function check() {
       dispatchEvent(new KeyboardEvent("keyup", { code }));
     };
     debug.travel(1);
-    walk("KeyW", 165);
-    const hall = debug.p.z;
+    // In at the front doors, up the marble staircase and out on the first floor.
+    walk("KeyW", 330);
+    const [hall, storey] = [debug.p.z, debug.p.y - 1.72];
     debug.travel(11);
     // Allow ten seconds to ascend from the 41 m Sunken Circle at 4.6 m/s.
     walk("Space", 200);
@@ -422,8 +423,9 @@ async function check() {
     walk("KeyC", 33);
     const deep = debug.p.y;
     debug.travel(1);
-    Object.assign(debug.p, { x: -256, z: -143, yaw: 0 });
-    walk("KeyW", 112);
+    // The mirror stands at the end of the Restricted Section, four floors up.
+    Object.assign(debug.p, { x: -243, z: -188, y: 101.92, yaw: 1.5708 });
+    walk("KeyW", 40);
     const portal = debug.p.x;
     // Follow the High Street round its bends, from the arrival point to the top.
     debug.travel(6);
@@ -469,7 +471,7 @@ async function check() {
     const cruise = flightDistance(false);
     const fast = flightDistance(true);
     return {
-      hall, surface, deep, portal, street, cruise, fast, landings, taken,
+      hall, storey, surface, deep, portal, street, cruise, fast, landings, taken,
       landed: boost.getAttribute("aria-pressed"),
     };
   });
@@ -489,6 +491,7 @@ async function check() {
   assert.ok(seen.shown && seen.back > 2, "The camera should stay behind the player " + JSON.stringify(seen));
   assert.ok(
     route.hall < -156 &&
+      route.storey > 81 &&
       route.surface > 0.1 &&
       route.deep < -4 &&
       route.portal < -800,

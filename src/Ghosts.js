@@ -4,6 +4,7 @@
 import * as T from "three";
 import { scene, clock } from "./kit";
 import { loadPerson } from "./people";
+import { level } from "./castle/Frame";
 
 const ASIDE = new T.Vector3(0.15, 0, 1).normalize(), tip = new T.Quaternion();
 const { sin, cos, PI, hypot, min, max, exp, atan2 } = Math;
@@ -94,7 +95,7 @@ export function ghost({ file, name, scale = 1, stout = 1, severed = false, blood
     const t = clock.value, awake = !hours || hours(p.hour), dist = hypot(p.x - at.x, p.z - at.z, p.y - at.y - 1.6);
     if (state === "away" && dist < 90 && t >= retry) {
       state = "called";
-      loadPerson(file).then((make) => { person = make(name.length, { house: "Ravenclaw", hair: 0, skin: 0, eyes: "grey", scale }); person.actor.name = name + "'s form"; group.add(person.actor); dress(); }).catch(() => { state = "away"; retry = t + 8; });
+      loadPerson(file).then((make) => { person = make(name.length, { house: "Ravenclaw", hair: 0, skin: 0, eyes: "grey", scale }); person.actor.name = name + "'s form"; group.add(person.actor); dress(); group.traverse((o) => o.layers.enable(1)); }).catch(() => { state = "away"; retry = t + 8; });
     }
     // Always on the move, seen or not.
     const goal = round[leg % round.length], step = min(0.1, dt);
@@ -128,15 +129,16 @@ export function ghost({ file, name, scale = 1, stout = 1, severed = false, blood
   };
 }
 
-// Who haunts where. Hall and court are at 75 m.
+// Who haunts where. The heights are those of the castle's floors.
 export function ghosts() {
-  const night = (h) => h > 19 || h < 6.5;
+  const night = (h) => h > 19 || h < 6.5, F = level(0), F4 = level(4), F7 = level(7);
   const all = [
-    ghost({ file: "ghost1", name: "Nearly Headless Nick", severed: true, round: [[-303, -166, 75.2, 7], [-303, -190, 75.2, 5], [-287, -186, 76, 0], [-284, -160, 75.1, 2], [-297, -140, 75.1, 8], [-300, -152, 75.2, 1]] }),
-    ghost({ file: "ghost1", name: "The Bloody Baron", blood: true, tone: 0.86, pace: 0.6, round: [[-296.6, -200, 75.2, 14], [-296.6, -172, 75.2, 9], [-311, -172, 76.5, 0], [-318, -190, 77, 3]] }),
-    ghost({ file: "ghost1", name: "The Fat Friar", scale: 0.93, stout: 1.38, tone: 1.06, pace: 0.9, round: [[-307, -158, 75.2, 6], [-292, -164, 76.1, 5], [-293, -196, 76.1, 5], [-307, -196, 75.2, 6]] }),
-    ghost({ file: "ghost2", name: "The Grey Lady", pace: 0.7, round: [[-309, -201, 75.4, 10], [-309, -153, 75.4, 6], [-319, -146, 75.2, 8], [-334, -128, 75.2, 6], [-318, -120, 75.2, 8]] }),
-    ghost({ file: "ghost2", name: "The Widow", scale: 0.96, tone: 0.92, pace: 1.1, hours: night, round: [[-283, -138, 75.2, 3], [-240, -126, 75.4, 2], [-262, -118, 75.2, 6]] }),
+    ghost({ file: "ghost1", name: "Nearly Headless Nick", severed: true, round: [[-266, -157.6, F, 8], [-283, -160, F, 3], [-298, -160, F, 8], [-309, -158, F, 5], [-290, -168, F + 1, 0]] }),
+    ghost({ file: "ghost1", name: "The Bloody Baron", blood: true, tone: 0.86, pace: 0.6, round: [[-240, -172, F, 14], [-262, -171.4, F, 9], [-279, -172, F, 8], [-262, -176.5, F + 0.4, 3]] }),
+    ghost({ file: "ghost1", name: "The Fat Friar", scale: 0.93, stout: 1.38, tone: 1.06, pace: 0.9, round: [[-276, -163.6, F, 6], [-250, -163.4, F, 7], [-236, -165, F, 5], [-258, -159.3, F + 0.9, 3]] }),
+    ghost({ file: "ghost2", name: "The Grey Lady", pace: 0.7, round: [[-272, -197, F4, 10], [-252, -195, F4, 6], [-262, -203, F4, 9], [-289.5, -201, F4, 5], [-300, -206.2, F4, 7], [-289.5, -190, F4, 4]] }),
+    ghost({ file: "ghost2", name: "The Widow", scale: 0.96, tone: 0.92, pace: 1.1, hours: night, round: [[-283, -138, 75.2, 3], [-262, -126, 75.4, 2], [-322, -128, 75.2, 6], [-334, -140, 75.4, 4]] }),
+    ghost({ file: "ghost2", name: "The Weeping Duchess", scale: 0.94, tone: 1.08, pace: 0.65, round: [[-322, -195, F7, 8], [-334, -196, F7, 5], [-310.5, -196, F7, 4], [-310.5, -186, F7, 6]] }),
   ];
   return (dt, p) => { for (const g of all) g(dt, p); };
 }

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { scene, camera, controls, render } from "../turntable";
-import { hall } from "../../src/castle";
+import { hall } from "./masonry";
 import {
   clock,
   texture,

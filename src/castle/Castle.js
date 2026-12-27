@@ -1,0 +1,86 @@
+// Hogwarts, inside and out. This file joins the rooms together: which of them are drawn,
+// how visitors are lit in them, and the names of the places.
+import * as T from "three";
+import { scene, camera, clock } from "../kit";
+import { locators, seeded } from "../land";
+import { rooms, roomAt, deckUnder, boxRoom, roundRoom } from "./Frame";
+import { daylight, fetchStone } from "./Stone";
+import { entranceHall } from "./EntranceHall";
+import { greatHall } from "./GreatHall";
+import { grandStaircase, swing, carry } from "./Staircases";
+import { corridor, commonRoom, spiralRoom, dormitory, lady } from "./Gryffindor";
+import { libraryHall } from "./Library";
+import { hang, portrait, finish, loadPictures, viewer } from "./Portraits";
+import { outside } from "./Outside";
+import { seat, patch } from "./Seated";
+
+export { carry };
+const INDOORS = 1;
+export function hogwarts() {
+  const shell = seeded(90125, outside);
+  scene.add(shell.group);
+  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang)], byName = new Map(all.map((r) => [r.name, r]));
+  for (const r of all) {
+    r.holds = r.round ? roundRoom(r.round.x, r.round.y, r.round.z + 0.7, r.lo.y - 0.6, r.hi.y) : boxRoom(r.lo.x - 0.75, r.hi.x + 0.75, r.lo.y - 0.6, r.hi.y, r.lo.z - 1, r.hi.z + (r.name === "Entrance Hall" ? 0 : 1));
+    rooms.push(r);
+  }
+  seat(byName.get("Great Hall"), (o) => o.traverse((c) => c.layers.enable(INDOORS)));
+  const footing = patch();
+  footing.layers.set(INDOORS);
+  scene.add(footing);
+  locators.push((x, y, z) => roomAt(x, y, z)?.place);
+  const waiting = [...all];
+  // A room is built when it is first wanted, or in a quiet frame while the castle is near.
+  function open(r) {
+    if (r.group) return;
+    waiting.splice(waiting.indexOf(r), 1);
+    r.raise();
+    r.ready?.(); finish(r); r.wear?.();
+    for (const f of r.after ?? []) f();
+    r.group.traverse((o) => o.layers.enable(INDOORS));
+    r.group.visible = false;
+    scene.add(r.group);
+  }
+  const warmth = new T.Color(), lamps = [];
+  let room, deep = false, light = 0, fetched = false;
+  return {
+    shell, all, open,
+    get room() { return room; },
+    get deep() { return deep; },
+    update(dt, p, say) {
+      const away = Math.hypot(p.x + 300, p.z + 185);
+      if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); } }
+      swing(clock.value);
+      viewer.value.set(p.x, p.y, p.z);
+      room = roomAt(p.x, p.y, p.z) ?? null;
+      if (room) open(room); else if (away < 160 && waiting.length && p.z > -152) open(waiting[0]);
+      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n))] : away < 230 && p.z > -160 && p.y < 110 ? [byName.get("Entrance Hall"), byName.get("Great Hall")] : []);
+      for (const r of seen) if (!r.group && (r === room || room || waiting[0] === r)) open(r);
+      for (const r of all) {
+        if (!r.group) continue;
+        r.group.visible = seen.has(r);
+        if (seen.has(r)) for (const f of r.updates) f(dt, p, clock.value);
+        if (r.say) { say(r.say); r.say = null; }
+      }
+      if (lady.say) { say(lady.say); lady.say = null; }
+      const shut = !!room && !room.open(p);
+      if (shut !== deep) { deep = shut; camera.layers.set(deep ? INDOORS : 0); if (!deep) camera.layers.enable(INDOORS); }
+      footing.visible = !!room;
+      if (room) { const y = deckUnder(p.x, p.z, p.y); footing.position.set(p.x, y + 0.025, p.z); footing.material.uniforms.k.value = Math.max(0, 1 - (p.y - 1.72 - y)); }
+      light += ((room ? 1 : 0) - light) * (1 - Math.exp(-dt * 5));
+      if (room && !lamps.length) scene.traverse((o) => { if (o.isLight) { lamps.push(o); o.layers.enable(INDOORS); } });
+    },
+    // Called after the sky has set the lights: indoors, people are lit by the room they are in.
+    lighting() {
+      daylight();
+      if (light < 0.01 || !room) return;
+      const { c } = room.lit(camera.position.x * 0.3 + viewer.value.x * 0.7, viewer.value.y, camera.position.z * 0.3 + viewer.value.z * 0.7), day = daylight.colour();
+      warmth.setRGB(c[0] + c[3] * day.r, c[1] + c[3] * day.g, c[2] + c[3] * day.b);
+      for (const l of lamps) {
+        if (l.isHemisphereLight) { l.color.lerp(warmth, light); l.groundColor.lerp(warmth.clone().multiplyScalar(0.34), light); l.intensity += (2.05 - l.intensity) * light; }
+        else if (l.isDirectionalLight) { l.color.lerp(warmth, light); l.intensity += (0.85 - l.intensity) * light; }
+      }
+      if (deep) scene.fog.density = 0;
+    },
+  };
+}

@@ -4,8 +4,12 @@ import { giantTop } from "../world/SanctuaryLand";
 import { canopy } from "../world/HollowLand";
 import { deckAt } from "../world/VillageLand";
 import { hit } from "../kit";
+import { deckUnder, roomAt, sound } from "../castle/Frame";
 import { ground, bridge, railDeck, height, onStationPlatform } from "../land";
 export function floorAt(x, z, y) {
+  // Inside the castle there are floors above floors.
+  const storey = deckUnder(x, z, y);
+  if (storey > -Infinity) return storey;
   if (railDeck(x, z) && y < 22) return height(x, z);
   // The sanctuary's fallen giant can be landed on. Lower down, you walk inside it.
   const bark = giantTop(x, z);
@@ -35,6 +39,9 @@ export function canStep(p, x, z) {
       !(t.type === "deadfall" && inDeadfall(p)))
   )
     return false;
+  // Nobody flies in at the front door.
+  if (p.fly && roomAt(x, p.y, z)) return false;
+  if (!p.fly && (deckUnder(x, z, p.y) > -Infinity || roomAt(p.x, p.y, p.z))) return sound(p, x, z);
   if (p.fly || (p.y < 1 && height(x, z) < p.y - 0.65)) return true;
   // Use the terrain gradient, allowing the hall threshold and bridge deck.
   if (bridge(x, z) && bridge(p.x, p.z) && p.y > 70) return true;

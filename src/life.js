@@ -287,6 +287,7 @@ function person(i) {
   foot.rotation.x = -PI / 2;
   foot.position.y = 0.1;
   group.add(foot);
+  foot.layers.enable(1);
   if(style){
     group.rotation.x=style.posture*PI/180;
   }
@@ -305,8 +306,11 @@ function person(i) {
           [238, 55],
         ].slice(0, i % 2 ? 8 : 4)
       : [
-          [-59, -15],
-          [-59, 19],
+          // Between the Great Hall and the court, by the front doors.
+          [-22, 15],
+          [-43, 15],
+          [-59, 15],
+          [-59, 20],
           [-59, 36],
           [-59, 47],
           [-39, 48],
@@ -325,9 +329,11 @@ function person(i) {
   return (dt, p, t) => {
     let morning =
       (p.hour > 7.8 && p.hour < 11.8) || (p.hour > 13.2 && p.hour < 16.5);
-    let gathering = !village && i < 23 && morning;
+    // They come together in the Great Hall, before the staff table, and go there by the doors.
+    if (!village && i < 23 && morning && j > 0) { dir = -1; rest = min(rest, 0); }
+    let gathering = !village && i < 23 && morning && j === 0;
     let [X, Z] = gathering
-      ? [-300 + ((i % 4) - 1.5) * 0.73, -187 + Math.floor(i / 4) * 1.7]
+      ? [-237 - Math.floor(i / 4) * 1.7, -165 + ((i % 4) - 1.5) * 0.73]
       : routes[j];
     let dist = hypot(X - x, Z - z),
       moving = rest <= 0 && dist > 0.16;
@@ -337,7 +343,7 @@ function person(i) {
       z += ((Z - z) * step) / dist;
       group.rotation.y = Math.atan2(X - x, Z - z);
     } else if (rest > 0) rest -= dt;
-    else if (gathering) group.rotation.y = prof ? 0 : PI;
+    else if (gathering) group.rotation.y = prof ? -PI / 2 : PI / 2;
     else {
       if (j === 0) dir = 1;
       if (j === routes.length - 1) dir = -1;
@@ -354,6 +360,7 @@ function person(i) {
           const number = i - 2 - Math.floor((i - 1) / 9);
           student = create(prof ? (i - 1) / 9 : number, style, prof);
           group.add(student.actor);
+          student.actor.traverse((o) => o.layers.enable(1));
         });
       }).catch(error => {
         requested = false;

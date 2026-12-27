@@ -178,6 +178,8 @@ export function rod(m, c, x, y, z, X, Y, Z, w, r = 1, n = 7) {
   );
 }
 export const solid = [];
+// Other things that can stand in the way: (x, y, z, r) => true if they do.
+export const barriers = [];
 // A turned box also keeps the cosine and sine of its angle.
 export function block(x, z, w, d, y, h, yaw = 0) {
   const bounds = { x, z, a: w / 2, b: d / 2, y, top: y + h };
@@ -197,6 +199,7 @@ export function hit(x, y, z, r = 0.29) {
       y < o.top + 1.6
     )
       return true;
+  for (const f of barriers) if (f(x, y, z, r)) return true;
   return false;
 }
 export function glowTexture() {

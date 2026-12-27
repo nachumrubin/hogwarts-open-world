@@ -12,7 +12,7 @@ import { houses } from "../../src/world/approved";
 import * as T from "three";
 import { human } from "../../src/life";
 import { house } from "../../src/region";
-import { tower } from "../../src/castle";
+import { tower } from "./masonry";
 import { solid, flush, brick, plain, stone, rock, scene } from "../../src/kit";
 import { seeded, rand } from "../../src/land";
 import { leaves, grass } from "../../src/nature";

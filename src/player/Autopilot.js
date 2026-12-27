@@ -2,7 +2,8 @@
 // flies there over whatever stands between, then sinks to the grass.
 import * as T from "three";
 import { hit } from "../kit";
-import { clamp, location, hypot } from "../land";
+import { deckUnder } from "../castle/Frame";
+import { clamp, hypot } from "../land";
 import { nearTree } from "../world/WorldPopulator";
 import { waterLevelAt } from "../world/layout";
 import { floorAt } from "./PlayerController";
@@ -25,7 +26,7 @@ function suits(x, z, y) {
   if (nearTree(x, z, (t, d) => d < (t.r + 1.3) ** 2)) return false;
   // Not on, under or against a roof or wall.
   for (let h = floor + 0.5; h < max(y, floor + 4) + 1; h += 1.2) if (hit(x, h, z, 1)) return false;
-  return !/Great Hall|Library/.test(location(x, floor + EYE, z));
+  return deckUnder(x, z, 999) === -Infinity;
 }
 export function chooseSpot(p, speed) {
   const up = max(0, p.y - EYE - floorAt(p.x, p.z, p.y)), lead = clamp(up * 0.55 + abs(speed) * 0.7, 3, 70);

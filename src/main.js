@@ -10,7 +10,9 @@ import { encounters } from "./encounters";
 import { depths } from "./depths";
 import { railway } from "./train";
 import { broom } from "./flight";
-import { mirror } from "./library";
+import { mirror, mirrors } from "./library";
+import { hogwarts, carry } from "./castle/Castle";
+import { roomAt } from "./castle/Frame";
 import { life } from "./life";
 import { ambience } from "./audio";
 import { region } from "./region";
@@ -31,6 +33,8 @@ import {
   min,
   bridge,
   height,
+  rand,
+  seeded,
 } from "./land";
 import { sky, terrain, lake, skyPower } from "./air";
 import { castle } from "./castle";
@@ -79,7 +83,11 @@ addEventListener("resize", () => quality());
 const air = sky(renderer),
   water = lake();
 terrain();
-landmark(castle,-241,37,-180);
+// The old castle took 5888 numbers from the world's sequence. The new one has its own, so
+// every tree and village after it stays where it was.
+const school = hogwarts();
+seeded(7936, () => { landmark(castle, -241, 37, -180); mirrors().forEach((g) => g.traverse((o) => o.layers.enable(1))); });
+for (let i = 0; i < 5888; i++) rand();
 nature();
 region();
 const hogsmeade = village(renderer);
@@ -131,6 +139,7 @@ function fly() {
     return;
   }
   setBoost(false);
+  if (!p.fly && roomAt(p.x, p.y, p.z)) return toast("No brooms indoors  ·  Mr Filch is watching");
   if (p.fly) return land("Landing  ·  Steer to take over");
   p.fly = true;
   {
@@ -226,6 +235,8 @@ function move(dt) {
     speed = side = 0;
     return;
   }
+  // A staircase that moves takes whoever stands on it along.
+  if (!p.fly) p.yaw -= carry(p);
   const boost = held("ShiftLeft") || held("ShiftRight") || (p.fly && touchBoost),
     sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
@@ -416,6 +427,8 @@ function draw(t = performance.now()) {
   rail(dt);
   move(dt);
   mount(p, side, speed, dt);
+  school.update(dt, p, toast);
+  school.shell.update(p.hour);
   population(dt, p);
   audio.update(dt, p, hypot(speed, side), moments.wild.stalker);
   moments.update(dt, hypot(speed, side));
@@ -424,6 +437,7 @@ function draw(t = performance.now()) {
   animateCreatures(p, dt, clock.value, q, audio);
   visibility(q);
   air(p.hour, p.weather);
+  school.lighting();
   // The canopy opens over the sanctuary, so the forest gloom lifts there.
   const density=(wood(p.x,p.z)*(.3+.45*bog(p.x,p.z))+.12*moor(p.x,p.z))*(1-.86*openness(p.x,p.z))
   mist+=(density-mist)*(1-Math.exp(-dt*2))
@@ -448,7 +462,7 @@ function draw(t = performance.now()) {
     scene.fog.density += cold * 0.0016;
     scene.fog.color.lerp(murk.setRGB(0.015 + day.value * (0.4 - 0.1 * dusk), 0.021 + day.value * (0.48 - 0.27 * dusk), 0.04 + day.value * (0.58 - 0.34 * dusk)), near * 0.8);
   }
-  water(renderer,squid);
+  if (school.deep) renderer.render(scene, camera); else water(renderer,squid);
 
   if (!ready) {
     ready = true;
@@ -478,6 +492,7 @@ if (import.meta.env.DEV)
     dive,
     settled,
     hogsmeade,
+    school,
     quality,
     audio,
     clock,

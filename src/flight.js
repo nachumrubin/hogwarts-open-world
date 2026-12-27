@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { scene, camera, clock, hit } from "./kit";
 import { sin, cos, clamp, smooth, height, onStationPlatform } from "./land";
 import { waterLevelAt } from "./world/layout";
+import { deckUnder, roomAt } from "./castle/Frame";
 import { floorAt } from "./player/PlayerController";
 import { student } from "./player/Student";
 import { nearTree } from "./world/WorldPopulator";
@@ -91,6 +92,7 @@ async function loadFlight() {
   const root = new T.Group();
   root.name = "Player";
   root.add(figure.body, wood);
+  root.traverse((o) => o.layers.enable(1));
   scene.add(root);
   return { root, figure, wood, probes, shaft };
 }
@@ -125,11 +127,12 @@ export function broom() {
   // ground lifts the camera instead of stopping it.
   function reach(p, offset, move) {
     boom.copy(offset).applyQuaternion(camera.quaternion);
-    const wet = p.swimming, n = 26;
+    const wet = p.swimming, n = 26, indoors = roomAt(p.x, p.y, p.z);
     let t = 0;
     for (let i = 1; i <= n; i++) {
       probe.copy(eye).addScaledVector(boom, i / n);
       const { x, z } = probe;
+      if (indoors && deckUnder(x, z, p.y) === -Infinity) break;
       let low = (p.fly ? Math.max(floorAt(x, z, p.y), waterLevelAt(x, z)) : floorAt(x, z, p.y)) + 0.28;
       if (wet) low = floorAt(x, z, p.y) + 0.28;
       if (probe.y < low) {

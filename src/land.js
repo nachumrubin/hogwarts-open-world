@@ -75,6 +75,8 @@ export function path(x, z) {
     }
   return Math.sqrt(dist);
 }
+// Other places can name themselves: (x, y, z) => name.
+export const locators = [];
 export const bridge = (x, z) => x >= -235 && x <= 5 && abs(z + 125) < 4.3;
 export const height = getHeightAt,
   river = streamX;
@@ -88,13 +90,16 @@ export function ground(x, z) {
   if (onStationPlatform(x, z)) return max(height(x, z), stationPlatform.top);
   if (railDeck(x, z)) return 23;
   if (bridge(x, z)) return 75;
-  if (abs(x + 300) < 12 && abs(z + 177) < 28) return 75.17;
+  // The entrance hall and the Great Hall stand a few steps above the court.
+  if (z > -181 && z < -147.4 && x > -314 && x < -286) return 76.2;
+  if (z >= -147.4 && z < -144.3 && abs(x + 300) < 5.6) return 75 + (1.2 * (-144.3 - z)) / 3.1;
+  if (z > -178 && z < -152 && x >= -286 && x < -222) return x > -233 ? 76.7 : 76.2;
   return max(height(x, z), deckAt(x, z));
 }
 export const places = [
   ["The Great Lake", -250, 673, 0, 0.11],
   ["Hogwarts Castle", -300, -127, 0, 0.24],
-  ["The Great Hall", -300, -154, 0, 0.08],
+  ["The Great Hall", -281, -165, PI / 2, 0.1],
   ["Hagrid’s Hut", 148, 74, -0.48, 0.04],
   ["Unicorn Glades", 503, -243, 1.35, -0.02],
   ["Quidditch Pitch", -580, 79, 0, 0.36],
@@ -113,6 +118,7 @@ export const places = [
   ["Whomping Willow", willow.x + 13, willow.z + 28, -0.433, 0.36],
 ];
 export function location(x, y, z) {
+  for (const name of locators) { const found = name(x, y, z); if (found) return found; }
   if (scorched(x, z, 4) && y < height(x, z) + 40) return "Dragon’s Lair";
   if (hypot(x - willow.x, z - willow.z) < 34) return "Whomping Willow";
   if (openness(x, z) > 0.45 && y < height(x, z) + 40) return "Unicorn Sanctuary";
@@ -134,9 +140,6 @@ export function location(x, y, z) {
   if (abs(x + 580) < 95 && abs(z - 50) < 53) return "Quidditch Pitch";
   if (hypot(x - 140, z - 60) < 50) return "Hagrid’s Hut";
   if (hypot(x + 320, z + 40) < 36) return "Boathouse Cove";
-  if (abs(x + 256) < 8 && abs(z + 150) < 9 && y < 84) return "The Library";
-  if (abs(x + 300) < 12 && z < -149 && z > -206 && y < 97)
-    return "The Great Hall";
   if (abs(x + 300) < 112 && abs(z + 180) < 75) return "Hogwarts Castle";
   if (hypot((x + 250) / 400, (z - 350) / 300) < 1.15) return "The Great Lake";
   // The forest names its own places by their borders, wherever those wander.
