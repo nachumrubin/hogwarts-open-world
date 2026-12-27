@@ -6,7 +6,9 @@ front view, in millimetres, along the painted lashes and between the lips.
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import spsolve
+from scipy.spatial import cKDTree
 
 ramp = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(v, float) - a) / (b - a), 0, 1))
 MM = 0.001
@@ -88,7 +90,7 @@ def face(who, F, P, N, UV, G, dye):
         l = near & (below >= -0.1 * MM) & (wide <= 0) & ~u; w = 1 - ramp(0, 6 * MM, below); y1 = y + 0.16 * gap * w; blink[l, 1] += (y1 - y)[l]; blink[l, 2] += (w * (e["ball"](x, y1) - e["ball"](x, y)))[l]
         edge = np.flatnonzero(near & (np.minimum(np.abs(above), np.abs(below)) < 0.09 * MM) & (x > e["x0"] - 0.3 * MM) & (x < e["x1"] + 0.3 * MM)); rims.append(edge)
     # ---- jaw: a smooth field between what the chin does and what stays put
-    W_ = np.unique(np.round(P * 1e6).astype(int), axis=0, return_inverse=True)[1].ravel(); W_[lower] = W_.max() + 1 + np.arange(len(lower)); W_ = np.unique(W_, return_inverse=True)[1].ravel(); c = W_.max() + 1; Q = np.zeros((c, 3)); Q[W_] = P; f = W_[F]
+    pairs = cKDTree(P).query_pairs(6e-6, output_type="ndarray"); W_ = connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), (len(P), len(P))), False)[1].astype(int); W_[lower] = W_.max() + 1 + np.arange(len(lower)); W_ = np.unique(W_, return_inverse=True)[1].ravel(); c = W_.max() + 1; Q = np.zeros((c, 3)); Q[W_] = P; f = W_[F]
     e_ = np.r_[f[:, :2], f[:, 1:], f[:, ::2]]; A = coo_matrix((np.ones(2 * len(e_)), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])), (c, c)).tocsr(); A.data[:] = 1; A = diags(1 / np.maximum(1, np.asarray(A.sum(1)).ravel())) @ A
     bow = lambda x: np.maximum(0, 1 - ((x - mx) / ((lx1 - lx0) / 2)) ** 2) ** 0.6; chin = who["chinline"] * MM; X, Y, Z = Q.T
     fix = np.zeros(c, bool); val = np.zeros(c); a = (Y > my + 17 * MM) | (Y < chin - 38 * MM) | (np.abs(X - mx) > 60 * MM) | (Z < front - 55 * MM); fix |= a
@@ -119,7 +121,7 @@ def face(who, F, P, N, UV, G, dye):
     T = dict(P=[], C=[], F=[], open=[], tongue=[]); n = 0; lipz = who["lipfront"] * MM
     def part(p, f, colour, jaw, lift=None):
         nonlocal n; T["P"].append(p); T["C"].append(np.broadcast_to(colour, (len(p), 3)).astype(float)); T["F"].append(f + n); T["open"].append(drop(p) * jaw); T["tongue"].append(np.zeros_like(p) if lift is None else lift); n += len(p)
-    def hollow(u, v): a, b = (u - 0.5) * np.pi, (v - 0.5) * np.pi; return np.c_[mx + 28.5 * MM * np.sin(a), my - 5 * MM + who.get("hollow", 17) * MM * np.sin(b) * np.maximum(0.25, np.cos(a)) ** 0.4, lipz - 10 * MM - 38 * MM * np.cos(a) * np.cos(b) - 7.5 * MM * np.sin(a) ** 2]
+    def hollow(u, v): a, b = (u - 0.5) * np.pi, (v - 0.5) * np.pi; return np.c_[mx + who.get("cavity", 28.5) * MM * np.sin(a), my - 5 * MM + who.get("hollow", 17) * MM * np.sin(b) * np.maximum(0.25, np.cos(a)) ** 0.4, lipz - 10 * MM - 38 * MM * np.cos(a) * np.cos(b) - 7.5 * MM * np.sin(a) ** 2]
     p, f = patch(16, 12, hollow); part(p, f, np.c_[0.13 - 0.1 * ramp(0, 30 * MM, lipz - 14 * MM - p[:, 2])] * [1, 0.24, 0.24], (1 - ramp(my - 14 * MM, my - 2 * MM, p[:, 1]))[:, None])
     arch = lambda x: lipz - 7.5 * MM - 30 * x ** 2
     for top in (True, False):

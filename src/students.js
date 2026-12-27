@@ -9,13 +9,21 @@ import { accessories, studentLook } from "../tools/lab/studentLooks";
 
 // Which of the four classmates somebody is, scattered so that neighbours differ.
 const slotOf = (number) => (number * 17) % 39;
-// All four classmates have been recast with new models. Only the faces of the
+// All four classmates and both teachers have been recast with new models. Only the faces of the
 // Quidditch players still come from the old ones.
 const RECAST = { 0: ["girl2", 1.65], 1: ["boy", 1.75], 2: ["girl", 1.65], 3: ["boy2", 1.75] };
+// The two teachers keep the hair and skin they were made with.
+const TEACHERS = [["teacher2", 1.8, "blue"], ["teacher1", 1.68, "green"]];
 export async function loadPeople() {
-  const [create, ...made] = await Promise.all([loadSchool(), ...Object.values(RECAST).map(([id]) => loadPerson(id))]);
+  const [create, teachers, ...made] = await Promise.all([loadSchool(), Promise.all(TEACHERS.map(([id]) => loadPerson(id))), ...Object.values(RECAST).map(([id]) => loadPerson(id))]);
   const recast = Object.fromEntries(Object.entries(RECAST).map(([slot, [, height]], i) => [slot, (number, style) => made[i](number, newLook(number, style, height))]));
-  return (number, style, professor = false) => ((!professor && recast[slotOf(number) % 4]) || create)(number, style, professor);
+  const teach = (number) => {
+    const who = Math.abs(number) % 2;
+    const made = teachers[who](number, { eyes: TEACHERS[who][2], house: "Gryffindor", hair: 0, skin: 0, scale: 1 });
+    made.actor.name = "Teacher " + number;
+    return made;
+  };
+  return (number, style, professor = false) => (professor ? teach(number) : (recast[slotOf(number) % 4] ?? create)(number, style));
 }
 
 // One shared set of source buffers, with independent skeletons and clocks.

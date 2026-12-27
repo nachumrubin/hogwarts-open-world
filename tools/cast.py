@@ -128,6 +128,7 @@ hips, s1, s2, chest, neck = stack(y, [(JY["Spine1"] - 0.02, 0.09), (JY["Spine2"]
 head = ramp(who["jaw"], who["jaw"] + 0.05, y + 0.55 * z) * (y > JY["Neck"] - 0.02)
 if "curls" in who:  # a bob hangs beside the neck, and turns with the head
     head = np.maximum(head, ramp(who["curls"], who["curls"] + 0.012, y) * ramp(0.075, 0.09, np.hypot(x, np.minimum(0, z + 0.0) * 1.15)) * (z < 0.06))
+head = np.where(np.isin(np.arange(count), weld[PART == 4]), 1.0, head)  # a bun
 collar = ramp(0.05, 0.17, side) * 0.5 * (y > JY["Chest"]) * (y < JY["Neck"] + 0.02)
 for name, w in (("Hips", hips), ("Spine1", s1), ("Spine2", s2), ("Neck", neck)): add(name, trunk * w * (1 - head))
 add("Chest", trunk * chest * (1 - collar) * (1 - head)); add("Clavicle", trunk * chest * collar * (1 - head), True); add("Head", trunk * head)
@@ -142,9 +143,12 @@ G[:, at["ThighL"]] += sway * share; G[:, at["ThighR"]] += sway * (1 - share); ad
 turn = lambda px, pz: np.arctan2(px, -np.asarray(pz)); drop = np.clip((LEVEL[0] - y) / (LEVEL[0] - LEVEL[3]), 0, 1)
 posts = np.array([turn(x0 + (x1 - x0) * drop, z0 + (z1 - z0) * drop) for _, x0, z0, x1, z1 in HANG]); posts[3] = 0; angle = turn(x, z)
 place = np.array([np.interp(angle[i], posts[:, i], np.arange(7)) if robe[i] else 0 for i in range(count)])
-i0 = np.minimum(5, place.astype(int)); kx = ramp(0, 1, place - i0); hang = ramp(waist, waist - 0.13, y) * robe
+i0 = np.minimum(5, place.astype(int)); kx = ramp(0, 1, place - i0); i1 = i0 + 1
+if who["robe"].get("closed"):  # a gown goes on across the front, from the last strip to the first
+    gap = 2 * np.pi + posts[0] - posts[6]; past_ = np.where(angle > 0, angle - posts[6], angle + 2 * np.pi - posts[6]) / gap; front = robe & (past_ > 0) & (past_ < 1); i0 = np.where(front, 6, i0); i1 = np.where(front, 0, i1); kx = np.where(front, ramp(0, 1, past_), kx)
+hang = ramp(waist, waist - 0.13, y) * robe
 for level, w in enumerate(stack(-y, [(-LEVEL[1], 0.09), (-LEVEL[2], 0.09)])):
-    for c in range(7): add(f"{HANG[c][0]}{level + 1}", w * hang * ((i0 == c) * (1 - kx) + (i0 + 1 == c) * kx))
+    for c in range(7): add(f"{HANG[c][0]}{level + 1}", w * hang * ((i0 == c) * (1 - kx) + (i1 == c) * kx))
 add("Hips", robe * (1 - hang))
 G /= np.maximum(1e-9, G.sum(1, keepdims=True))
 # Smooth every border, but keep hands, head and feet crisp.
@@ -159,6 +163,7 @@ tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] 
 crease = np.zeros(count, bool); np.logical_or.at(crease, weld, (even * N).sum(1) < 0.93); N = np.where((skull & ~crease[weld])[:, None], even, N); eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
 neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3) | (PART == 3)); hair = skull & ~eyes
 inner = robe[weld] & ((N[:, [0, 2]] * P[:, [0, 2]]).sum(1) < 0) | (PART == 2)
+if who.get("plain"): tie = tie & False; inner = inner & False  # no house colours on a teacher
 dye = (np.c_[tie, hair, skin, inner] * 255).astype("u1")
 
 # ---- a new sheet: skin and hair keep every pixel, plain cloth gives up its room
@@ -186,10 +191,14 @@ spots = pack(lo_); print("charts", len(charts), "scale", round(lo_, 2), {s: roun
 lift = who.get("lift", 0)
 def redraw(image, colour):
     image = image.resize((big, big)) if image.width != big else image
+    if colour and "specks" in who:  # pale flecks on dark cloth
+        from scipy.ndimage import median_filter
+        light = np.array(image.convert("L")).astype(int); calm = np.array(image.convert("L").resize((big // 4, big // 4), Image.BOX)); calm = np.repeat(np.repeat(median_filter(calm, 11), 4, 0), 4, 1).astype(int); fleck = (calm < 62) & (light > calm + who["specks"]) & (light < calm + 95)
+        fleck = np.array(Image.fromarray(fleck).convert("L").filter(ImageFilter.MaxFilter(5))) > 0; soft = np.stack([np.repeat(np.repeat(median_filter(np.array(c.resize((big // 4, big // 4), Image.BOX)), 11), 4, 0), 4, 1) for c in image.split()], -1); cleaned = Image.fromarray(np.where(fleck[..., None], soft, np.array(image)))
     out = np.zeros((SHEET, SHEET, 3), "f4"); full = np.zeros((SHEET, SHEET), bool)
     for i, v, f_, a, b, *_ in charts:
         X0, Y0, s = spots[i]; w, h_ = np.maximum(1, np.ceil((b - a) * s).astype(int))
-        got = np.array(image.crop((int(a[0]), int(a[1]), int(a[0] + round(w / s)), int(a[1] + round(h_ / s)))).resize((w, h_), Image.LANCZOS)); mask = Image.new("1", (int(w), int(h_)))
+        source_ = cleaned if colour and "specks" in who and not _[0] else image; got = np.array(source_.crop((int(a[0]), int(a[1]), int(a[0] + round(w / s)), int(a[1] + round(h_ / s)))).resize((w, h_), Image.LANCZOS)); mask = Image.new("1", (int(w), int(h_)))
         pen = ImageDraw.Draw(mask)
         for q in f_: pen.polygon([tuple((UV[n] * big - a) * s) for n in q], fill=1, outline=1)
         m = np.array(mask); out[Y0:Y0 + h_, X0:X0 + w][m] = got[m]; full[Y0:Y0 + h_, X0:X0 + w] |= m
@@ -316,6 +325,9 @@ def aim(quats, hips, name, child, goal, share):
     quats[name] = np.array(out)
 def stand(quats, hips):
     ground = feet(quats, hips); hips = hips.copy(); hips[:, 1] -= min(np.sort(v[..., 1].ravel())[5] for v in ground.values()); return hips
+def tread(quats, hips):
+    """The same for walking, where one foot or the other is always down."""
+    low = np.min([np.sort(v[..., 1], 1)[:, 3] for v in feet(quats, hips).values()], 0)[:-1]; low = sum(np.roll(low, k) * w for k, w in ((-1, 0.25), (0, 0.5), (1, 0.25))); hips = hips.copy(); hips[:, 1] -= np.r_[low, low[0]]; return hips
 done, facts = {}, {}
 times, quats, hips = retarget("Idle_Loop"); quats, hips = relax(quats, hips); ease_arms(quats, who["sleeves"]); done["Idle"] = (times, quats, stand(quats, hips)); facts["Idle"] = {}
 # Talking: the arms and head of the library's talker over his own easy stance.
@@ -323,12 +335,16 @@ times, talk, _ = retarget("Idle_Talking_Loop"); ease_arms(talk, who["sleeves"]);
 fade = np.minimum(1, np.minimum(times, times[-1] - times) / 0.5)[:, None]
 quats = {n: (lambda a, b: (lambda o: o / np.linalg.norm(o, axis=1, keepdims=True))(a + (np.where((a * b).sum(1, keepdims=True) < 0, -b, b) - a) * fade))(q, talk[n]) if n.rstrip("LR") in ("Clavicle", "Arm", "Forearm", "Hand", "Fingers", "Tips", "Thumb", "Neck", "Head") else q for n, q in idle.items()}
 done["Talk"] = (times, quats, still_); facts["Talk"] = {}
-times, quats, hips = retarget("Walk_Loop"); ease_arms(quats, who["sleeves"]); hips = stand(quats, hips); v = []
+times, quats, hips = retarget("Walk_Loop"); ease_arms(quats, who["sleeves"]); swing_ = lambda: np.mean([np.ptp(f_[:, :, 2].mean(1)) for f_ in feet(quats, stand(quats, hips)).values()]); stride = swing_()
+if "stride" in who:  # shorter steps under a long gown
+    for n in quats:
+        if n[:-1] in ("Thigh", "Shin", "Foot", "Toe"): a_ = done["Idle"][1][n][:1]; b_ = np.where((quats[n] * a_).sum(1, keepdims=True) < 0, -quats[n], quats[n]); b_ = a_ + (b_ - a_) * who["stride"]; quats[n] = b_ / np.linalg.norm(b_, axis=1, keepdims=True)
+short = swing_() / stride if "stride" in who else 1; hips = tread(quats, hips); v = []
 for f_ in feet(quats, hips).values():
     for i in range(len(times) - 1):
         j_ = f_[i, :, 1].argmin()
         if f_[i, j_, 1] < 0.03 and f_[i + 1, j_, 1] < 0.035: v.append((f_[i, j_, 2] - f_[i + 1, j_, 2]) / (times[1] - times[0]))
-done["Walk"] = (times, quats, hips); facts["Walk"] = {"speed": float(np.median(v))}
+done["Walk"] = (times, quats, hips); facts["Walk"] = {"speed": who["speed"] * short if "stride" in who else float(np.median(v))}
 def acted(length, build):
     times = np.linspace(0, length, int(length * FPS) + 1); n = len(times); src, h0 = done["Idle"][1], done["Idle"][2]; pick = np.arange(n) % (len(h0) - 1); quats = {a: q[pick].copy() for a, q in src.items()}; hips = h0[pick]; build(times, quats, hips); return times, quats, hips
 def wave(t, quats, hips):

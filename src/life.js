@@ -322,7 +322,8 @@ function person(i) {
     dz = range(-1.21, 1.21) * (village ? 0.4 : 1),
     rest = range(0, 8),
     stride = i;
-  const pace = range(0.92, 1.49);
+  // Teachers do not hurry.
+  const pace = range(0.92, 1.49) * (prof ? 0.65 : 1);
   return (dt, p, t) => {
     let morning =
       (p.hour > 7.8 && p.hour < 11.8) || (p.hour > 13.2 && p.hour < 16.5);
@@ -373,7 +374,7 @@ function person(i) {
     group.position.set(
       x + dx,
       ground(x + dx, z + dz) +
-        0.03 +
+        (student?.modern ? 0.004 : 0.03) +
         (student ? 0 : ghost
           ? 0.47 + 0.23 * sin(t)
           : moving
@@ -381,7 +382,7 @@ function person(i) {
             : 0.015 * sin(t * 2 + i)),
       z + dz,
     );
-    if (student) student.pose(dt, moving, gathering, t, pace);
+    if (student) student.pose(dt, moving, gathering, t, pace, prof && gathering && !moving && t % 15 < 9 ? "Talk" : undefined);
     else pose(moving, gathering, stride, t, style?.stride);
   };
 }
