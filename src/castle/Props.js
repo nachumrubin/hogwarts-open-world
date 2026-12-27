@@ -50,24 +50,10 @@ export function leaf(m, s, w, h, colour = 0xd8c8b8) {
   for (const y of [0.16, 0.5, 0.8]) for (let i = 0; i < 4; i++) m.ball("plain", 0x343032, -s * a * (0.12 + i * 0.23), h * y * 0.75, 0.09, 0.07, 0.07, 0.05, 5);
   m.lathe("plain", IRON, -s * a * 0.86, h * 0.3, 0.1, [[0.09, -0.02], [0.11, 0], [0.09, 0.02], [0.07, 0]], 10);
 }
-// An empty suit of armour with a halberd.
+// An empty suit of armour, leaning on its sword.
 export function armour(m, lean = 0) {
-  const S = 0x8f959c, D = 0x4b4f55;
-  m.box("trim", STONE, 0, 0.15, 0, 0.8, 0.3, 0.8);
-  m.at(0, 0.3, 0, lean, () => {
-    for (const s of [-1, 1]) {
-      m.lathe("gilt", S, s * 0.13, 0, 0, [[0.07, 0], [0.075, 0.1], [0.065, 0.16], [0.085, 0.36], [0.07, 0.48], [0.095, 0.52], [0.08, 0.57], [0.11, 0.85]], 8);
-      m.box("gilt", S, s * 0.13, 0.05, 0.09, 0.11, 0.09, 0.28);
-      m.ball("gilt", S, s * 0.29, 1.4, 0, 0.23, 0.2, 0.24);
-      m.beam("gilt", S, [s * 0.3, 1.34, 0], [s * 0.34, 1.05, 0.02], 0.1).beam("gilt", S, [s * 0.34, 1.05, 0.02], [s * 0.3, 0.92, 0.22], 0.085).ball("gilt", D, s * 0.3, 0.92, 0.24, 0.13);
-    }
-    m.lathe("gilt", S, 0, 0.78, 0, [[0.21, 0], [0.24, 0.05], [0.16, 0.18], [0.2, 0.34], [0.23, 0.5], [0.17, 0.66], [0.09, 0.7]], 12);
-    m.lathe("gilt", S, 0, 1.47, 0, [[0.085, 0], [0.12, 0.05], [0.125, 0.18], [0.1, 0.27], [0.03, 0.32]], 12);
-    m.box("plain", 0x050505, 0, 1.63, 0.115, 0.16, 0.022, 0.03);
-    m.beam("gilt", S, [0, 1.76, -0.09], [0, 1.72, 0.1], 0.02, 0.05);
-    m.beam("oak", WOOD, [0.31, 0, 0.27], [0.31, 2.1, 0.27], 0.035).beam("gilt", S, [0.31, 2.05, 0.27], [0.31, 2.45, 0.27], 0.03);
-    m.quad("gilt", S, V(0.33, 1.85, 0.27), V(0.55, 1.78, 0.27), V(0.55, 2.12, 0.27), V(0.33, 2.02, 0.27)).quad("gilt", S, V(0.55, 1.78, 0.265), V(0.33, 1.85, 0.265), V(0.33, 2.02, 0.265), V(0.55, 2.12, 0.265));
-  });
+  m.box("trim", STONE, 0, 0.15, 0, 0.9, 0.3, 0.8);
+  m.at(0, 0.3, 0, lean, () => m.stand("knight"));
 }
 // A hanging with a forked foot, a gold border and a plain device.
 export function banner(m, w, h, house, folds = 0.05) {
@@ -92,7 +78,7 @@ export function rail(m, w, mat = "marble", h = 1.02, posts = true) {
   for (let i = 0; i < n; i++) m.lathe(mat, STONE, ((i + 0.5) / n - 0.5) * w, 0.14, 0, [[0.06, 0], [0.05, 0.1], [0.105, 0.28], [0.045, 0.56], [0.065, h - 0.28]], 5);
   if (posts) for (const s of [-1, 1]) m.box(mat, STONE, (s * w) / 2, h * 0.55, 0, 0.42, h * 1.1, 0.42, "d").ball(mat, STONE, (s * w) / 2, h * 1.1 + 0.16, 0, 0.36);
 }
-export function bench(m, w) { m.box("oak", DARK, 0, 0.44, 0, w, 0.07, 0.36); for (const s of [-0.47, -0.16, 0.16, 0.47]) m.box("oak", DARK, s * w, 0.2, 0, 0.1, 0.41, 0.3); }
+export function bench(m, w, wood = "oak", tone = DARK) { m.box(wood, tone, 0, 0.44, 0, w, 0.07, 0.36); for (const s of [-0.47, -0.16, 0.16, 0.47]) m.box(wood, tone, s * w, 0.2, 0, 0.1, 0.41, 0.3); }
 export function chair(m, high = 1.15, colour = WOOD, seat = 0x5b1218) {
   m.box("oak", colour, 0, 0.45, 0, 0.56, 0.06, 0.52).box("cloth", seat, 0, 0.5, 0, 0.5, 0.07, 0.46);
   for (const x of [-1, 1]) { m.box("oak", colour, x * 0.25, 0.22, 0.22, 0.06, 0.44, 0.06).box("oak", colour, x * 0.25, high / 2, -0.24, 0.065, high, 0.06); m.ball("oak", colour, x * 0.25, high + 0.04, -0.24, 0.1); }

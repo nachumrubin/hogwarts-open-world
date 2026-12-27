@@ -34,22 +34,18 @@ void main(){vec3 d=normalize(at-cameraPosition);
  #include <colorspace_fragment>
 }`,
 });
-// Food that never goes cold, and gold to eat it from.
+// A cooked breakfast at every place, a gold cup beside it, and pancakes down the middle.
 function feast(m, length, seedling) {
   let n = seedling;
   const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
-  for (let u = -length / 2 + 0.5; u < length / 2 - 0.3; u += 0.78) {
+  for (let u = -length / 2 + 0.5, i = 0; u < length / 2 - 0.3; u += 0.78, i++) {
     for (const s of [-1, 1]) {
-      m.lathe("gilt", GOLD, u, 0.785, s * 0.42, [[0.02, 0.012], [0.1, 0.01], [0.15, 0.03], [0.145, 0.036], [0.09, 0.018], [0, 0.018]], 10);
-      m.lathe("gilt", GOLD, u + 0.24, 0.785, s * 0.36, [[0.045, 0], [0.015, 0.03], [0.015, 0.07], [0.045, 0.1], [0.05, 0.17], [0.04, 0.165], [0, 0.12]], 7);
+      const k = r();
+      m.at(u + (r() - 0.5) * 0.06, 0.79, s * 0.39, r() * 6.28, () => m.stand(k < 0.42 ? "platter" : k < 0.84 ? "breakfast" : "pancakes"));
+      m.lathe("gilt", GOLD, u + 0.31, 0.785, s * 0.33, [[0.045, 0], [0.015, 0.03], [0.015, 0.07], [0.045, 0.1], [0.05, 0.17], [0.04, 0.165], [0, 0.12]], 7);
     }
-    const k = r(), z = (r() - 0.5) * 0.2, x = u + r() * 0.2;
-    if (k < 0.2) { m.lathe("gilt", GOLD, x, 0.785, z, [[0.06, 0], [0.05, 0.1], [0.26, 0.14], [0.27, 0.16], [0, 0.15]], 12).ball("plain", 0x7a3d12, x, 1.04, z, 0.32, 0.2, 0.24).ball("plain", 0x8a4a18, x + 0.15, 1.02, z + 0.08, 0.13, 0.09, 0.09).ball("plain", 0x8a4a18, x + 0.15, 1.02, z - 0.08, 0.13, 0.09, 0.09); }
-    else if (k < 0.4) { m.lathe("plain", 0x9a6a32, x, 0.785, z, [[0.15, 0], [0.19, 0.09], [0.2, 0.1], [0, 0.14]], 12); }
-    else if (k < 0.6) { m.lathe("gilt", GOLD, x, 0.785, z, [[0.07, 0], [0.03, 0.08], [0.2, 0.17], [0.19, 0.18], [0, 0.13]], 12); for (let i = 0; i < 9; i++) { const a = i * 2.4; m.ball("plain", [0x8c1410, 0x6c8a1c, 0xb06a14, 0x3e1236][i % 4], x + Math.sin(a) * 0.1 * (i > 5 ? 0.4 : 1), 0.99 + (i > 5 ? 0.06 : 0), z + Math.cos(a) * 0.1 * (i > 5 ? 0.4 : 1), 0.095); } }
-    else if (k < 0.75) m.lathe("gilt", GOLD, x, 0.785, z, [[0.07, 0], [0.11, 0.08], [0.1, 0.16], [0.05, 0.24], [0.06, 0.32], [0.035, 0.31], [0, 0.2]], 10);
-    else if (k < 0.88) { for (let i = 0; i < 3; i++) m.at(x + (i - 1) * 0.12, 0.83, z, 0.5, () => m.ball("plain", 0xa0682c, 0, 0, 0, 0.1, 0.09, 0.3)); }
-    else { m.lathe("plain", 0x3c1c0e, x, 0.785, z, [[0.17, 0], [0.17, 0.1], [0.15, 0.11], [0, 0.11]], 12).lathe("plain", 0xd8c7a4, x, 0.895, z, [[0.165, 0], [0.1, 0.03], [0, 0.03]], 12); }
+    if (i % 4 === 1) m.at(u + 0.39, 0.79, 0, r() * 6.28, () => m.stand("pancakes"), 1.12);
+    if (i % 4 === 3) m.lathe("gilt", GOLD, u + 0.39, 0.785, 0, [[0.07, 0], [0.11, 0.08], [0.1, 0.16], [0.05, 0.24], [0.06, 0.32], [0.035, 0.31], [0, 0.2]], 10);
   }
 }
 export function greatHall() {
@@ -100,11 +96,10 @@ export function greatHall() {
   const long = 42, X = -259.5;
   TABLES.forEach(([house, z], i) => {
     m.at(X, F, z, 0, () => {
-      m.box("oak", 0xd9c9b8, 0, 0.74, 0, long, 0.09, 1.25).box("oak", DARK, 0, 0.62, 0, long - 0.6, 0.14, 0.9);
-      for (let u = -long / 2 + 0.8; u < long / 2; u += 4.04) m.box("oak", DARK, u, 0.31, 0, 0.22, 0.62, 0.9).box("oak", DARK, u, 0.06, 0, 0.3, 0.12, 1.1);
-      m.box("cloth", HOUSE[house][0], 0, 0.79, 0, long - 0.4, 0.012, 0.42, "d");
+      m.box("timber", STONE, 0, 0.74, 0, long, 0.09, 1.25).box("timber", 0xb0a090, 0, 0.62, 0, long - 0.6, 0.14, 0.9);
+      for (let u = -long / 2 + 0.8; u < long / 2; u += 4.04) m.box("timber", 0xb0a090, u, 0.31, 0, 0.22, 0.62, 0.9).box("timber", 0xb0a090, u, 0.06, 0, 0.3, 0.12, 1.1);
       feast(m, long, 331 + i * 77);
-      for (const s of [-1, 1]) m.at(0, 0, s * 1.02, 0, () => bench(m, long));
+      for (const s of [-1, 1]) m.at(0, 0, s * 1.02, 0, () => bench(m, long, "timber", 0xd8ccc0));
     });
     solidAt(X, F, z, long, 0.75, 1.1);
     for (const s of [-1, 1]) wall(X, z + s * 1.02, long, 0.34, F, F + 0.44);
@@ -118,7 +113,7 @@ export function greatHall() {
   for (let i = 0; i < 3; i++) m.slab("floor", STONE, dais + i * 0.36, x1, F, F + ((i + 1) * D) / 3, z0, z1, "dbfr");
   flat(dais, x1, z0, z1, F + D);
   m.at(-227.2, F + D, mid, Math.PI / 2, () => {
-    m.box("oak", 0xd9c9b8, 0, 0.76, 0, 17, 0.1, 1.2).box("panel", STONE, 0, 0.4, -0.42, 16.6, 0.72, 0.1).box("cloth", 0x40101a, 0, 0.815, 0, 16.8, 0.012, 0.7, "d");
+    m.box("timber", STONE, 0, 0.74, 0, 17, 0.09, 1.2).box("panel", STONE, 0, 0.4, -0.42, 16.6, 0.72, 0.1);
     feast(m, 16, 905);
   });
   solidAt(-227.2, F + D, mid, 1.2, 0.75, 17);

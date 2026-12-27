@@ -2,6 +2,7 @@
 import * as T from "three";
 import { Mason } from "./Mason";
 import { SCALE, interior, flames } from "./Stone";
+import { serve } from "./Served";
 
 export const WARM = [1, 0.6, 0.28], FIRE = [1, 0.46, 0.16], PALE = [1, 0.8, 0.55];
 export const list = [];
@@ -36,6 +37,7 @@ export class Room {
     const mats = (this.mats = interior(this)), group = (this.group = new T.Group());
     group.name = this.name;
     group.add(this.m.build(mats), ...flames(this.fires), ...this.extras);
+    for (const [kind, spots] of Object.entries(this.m.stands ?? {})) serve(this, kind, spots);
     this.m = null;
     return group;
   }

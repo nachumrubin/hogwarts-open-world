@@ -18,7 +18,7 @@ export const STAFF = {
   larkspur: { name: "Professor Rufus Larkspur", file: "teacher2", scale: 1.04, coat: 0x26305e, skin: 2, eyes: "brown", hat: [0x7d899c, [0.156, 0.004, 1.02, 0.1]], says: ["“Look up. It is the only homework I set.”", "“The comet is late again. So are you.”"] },
   vesper: { name: "Professor Sabine Vesper", file: "teacher1", scale: 0.97, coat: 0x6d4a7a, skin: 5, eyes: "hazel", says: ["“I knew you would come. I wrote it down.”", "“The tea leaves say: more tea.”"] },
   galloway: { name: "Coach Fern Galloway", file: "player2", scale: 1.03, eyes: "green", says: ["“Heels down, chin up, and ask the broom nicely!”", "“Three hoops, then you may show off.”"] },
-  grubb: { name: "Mr Silas Grubb, the caretaker", file: "shopkeeper", scale: 0.95, coat: 0x4c443a, eyes: "grey", says: ["“Wipe your feet. Then wipe them again.”", "“If you see Clatter, tell him I want my bucket back.”"] },
+  grubb: { name: "Mr Silas Grubb, the caretaker", file: "shopkeeper", scale: 0.95, coat: 0x4c443a, eyes: "grey", says: ["“Wipe your feet. Then wipe them again.”", "“If you see Clatter, tell him I want my spoons back.”"] },
   inkpen: { name: "Miss Dorothea Inkpen, the librarian", file: "villager", scale: 0.98, coat: 0x3a4a3c, eyes: "blue", says: ["“Whisper. Some of the books are asleep.”", "“Due back on Thursday. Which Thursday is on the card.”"] },
 };
 

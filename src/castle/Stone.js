@@ -7,10 +7,10 @@ import { bookSpines } from "./Props";
 
 const { max, min, sqrt, ceil } = Math;
 // How many metres one repeat of each texture covers.
-export const SCALE = { wall: 3.4, rubble: 3.2, floor: 3, marble: 3.2, planks: 2.6, oak: 2.2, panel: 3, slates: 4, trim: 3.4, plain: 1, cloth: 0.35, books: 2.4 };
-const ART = { wall: "ashlar", trim: "ashlar", rubble: "rubble", floor: "flags", marble: "marble", planks: "planks", oak: "oak", panel: "panel", slates: "slates" };
+export const SCALE = { wall: 3.4, rubble: 3.2, floor: 3, marble: 3.2, planks: 2.6, oak: 2.2, timber: 1.7, panel: 3, slates: 4, trim: 3.4, plain: 1, cloth: 0.35, books: 2.4 };
+const ART = { wall: "ashlar", trim: "ashlar", rubble: "rubble", floor: "flags", marble: "marble", planks: "planks", oak: "oak", timber: "timber", panel: "panel", slates: "slates" };
 // How strongly the relief shows, and how light the stone is.
-const LOOK = { wall: [1.1, 1.75], trim: [0.35, 2.05], rubble: [1.1, 1.5], floor: [0.8, 1.35], marble: [0.4, 1.35], planks: [0.8, 1.6], oak: [0.7, 1.35], panel: [1, 2.3] };
+const LOOK = { wall: [1.1, 1.75], trim: [0.35, 2.05], rubble: [1.1, 1.5], floor: [0.8, 1.35], marble: [0.4, 1.35], planks: [0.8, 1.6], oak: [0.7, 1.35], timber: [1, 2.1], panel: [1, 2.3] };
 const bumps = new Map();
 export function relief(name) {
   if (!bumps.has(name)) {
@@ -105,7 +105,7 @@ export function interior(cell) {
     mats[name] = new T.ShaderMaterial({
       name: "Castle " + name,
       defines: { ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }) },
-      uniforms: { ...own, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }) },
+      uniforms: { ...own, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }) },
       vertexShader: VERT, fragmentShader: FRAG, side: name === "cloth" ? T.DoubleSide : T.FrontSide,
     });
   }

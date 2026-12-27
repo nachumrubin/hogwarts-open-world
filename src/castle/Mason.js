@@ -21,6 +21,8 @@ export function lancet(w, h, foot = true) {
 export const square = (w, h) => [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]];
 
 export class Mason {
+  // Notes a place for one of the modelled things in Served.js, standing at the origin.
+  stand(kind) { ((this.stands ??= {})[kind] ??= []).push(this.m.clone()); return this; }
   constructor(scales) { this.scales = scales; this.bins = {}; this.m = new T.Matrix4(); this.n = new T.Matrix3(); this.stack = []; }
   bin(mat) { return (this.bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }); }
   // Everything `draw` makes is placed at x, y, z and turned by yaw.
