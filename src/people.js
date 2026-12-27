@@ -43,6 +43,8 @@ function dyed(material, look, build) {
  // Fine hair over skin is neither, so on the face anything light takes the tint.
  flesh=max(flesh,max(smoothstep(.05,.16,l_),step(vDye.g,.5))*step(lips_.y-.012,vRest.y));
  c_=mix(c_,c_*skin_,flesh*step(.5,vDye.b));
+ // Skin shows warm through the hairline, and a strong tint would set it alight.
+ c_=mix(c_,vec3(l_)*vec3(1.27,1.,.84),(1.-flesh)*step(.5,vDye.g)*smoothstep(1.1,1.7,hair_.r)*.85);
  c_=mix(c_,c_*hair_,(1.-flesh)*smoothstep(.12,.05,l_)*step(.5,vDye.g));
  float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(cut_.x,vRest.y)*step(abs(vRest.x),cut_.y);
  float band_=smoothstep(.3,.36,abs(fract((vRest.y+vRest.x*.9)*21.)-.5));

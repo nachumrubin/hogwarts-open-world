@@ -155,7 +155,8 @@ order = np.argsort(-G, 1)[:, :4]; weight = np.take_along_axis(G, order, 1); weig
 # ---- what can be dyed: tie, hair, skin, and the lining of the robe
 tone = np.array(base.resize((2048, 2048), Image.BOX)).astype(float); px = (UV % 1 * 2047).astype(int); r_, g_, b_ = tone[px[:, 1], px[:, 0]].T
 Y, X_, Z = P[:, 1], np.abs(P[:, 0]), P[:, 2]; lum = (r_ + g_ + b_) / 3; T_ = who["tie"]; E_ = who["eyes"]
-tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] > 0.5; N = np.where(skull[:, None], (Nw / np.maximum(1e-9, np.linalg.norm(Nw, axis=1, keepdims=True)))[weld], N); eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
+tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] > 0.5; even = (Nw / np.maximum(1e-9, np.linalg.norm(Nw, axis=1, keepdims=True)))[weld]
+crease = np.zeros(count, bool); np.logical_or.at(crease, weld, (even * N).sum(1) < 0.93); N = np.where((skull & ~crease[weld])[:, None], even, N); eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
 neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3) | (PART == 3)); hair = skull & ~eyes
 inner = robe[weld] & ((N[:, [0, 2]] * P[:, [0, 2]]).sum(1) < 0) | (PART == 2)
 dye = (np.c_[tie, hair, skin, inner] * 255).astype("u1")

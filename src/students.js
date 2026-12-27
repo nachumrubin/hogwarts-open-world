@@ -9,10 +9,9 @@ import { accessories, studentLook } from "../tools/lab/studentLooks";
 
 // Which of the four classmates somebody is, scattered so that neighbours differ.
 const slotOf = (number) => (number * 17) % 39;
-// Classmates who have been recast with a new model, by which of the four they
-// are. Crowds that are baked into one mesh, the match and the dining car still
-// use the old ones.
-const RECAST = { 0: ["girl2", 1.65], 1: ["boy", 1.75], 2: ["girl", 1.65] };
+// All four classmates have been recast with new models. Crowds that are baked
+// into one mesh, the match and the dining car still use the old ones.
+const RECAST = { 0: ["girl2", 1.65], 1: ["boy", 1.75], 2: ["girl", 1.65], 3: ["boy2", 1.75] };
 export async function loadPeople() {
   const [create, ...made] = await Promise.all([loadSchool(), ...Object.values(RECAST).map(([id]) => loadPerson(id))]);
   const recast = Object.fromEntries(Object.entries(RECAST).map(([slot, [, height]], i) => [slot, (number, style) => made[i](number, newLook(number, style, height))]));
