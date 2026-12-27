@@ -6,7 +6,7 @@ import { Room, PALE } from "./Room";
 import { Mason } from "./Mason";
 import { SCALE } from "./Stone";
 import { level, flat, wall, slab, deck } from "./Frame";
-import { STONE, torch, door, rail, chandelier, armour, solidAt } from "./Props";
+import { STONE, torch, door, banner, rail, chandelier, armour, solidAt } from "./Props";
 import { clock } from "../kit";
 
 const { sin, cos, PI, floor, abs, hypot, atan2 } = Math;
@@ -61,7 +61,9 @@ function flightGeometry() {
   return m;
 }
 
-// `doors`: openings to other rooms, as { floor, side, w, h }. Everything else gets a shut door or pictures.
+// The classrooms' doors, by the side of the tower they are on, and three that are not what they seem.
+const CLASS = { w: [2, 3, 4, 5, 6], e: [2, 3, 6] }, open_ = (side, n) => CLASS[side]?.includes(n);
+const ODD = { "1w": "tapestry", "6s": "tapestry", "5n": "door" };
 export function grandStaircase(hang) {
   const { x, z, well: W, half: H } = GS, F0 = level(0), F1 = level(1), top = level(LAST) + GS.top, V = (a, b, c) => new T.Vector3(a, b, c);
   const x0 = x - H, x1 = x + H, z0 = z - H, z1 = z + H;
@@ -72,8 +74,8 @@ export function grandStaircase(hang) {
   for (let n = 2; n <= LAST; n++) for (const s of [-1, 1]) { north.push(light(n, x + s * 10.7)); windows.push([x + s * 10.7, n, z0, 0]); if (n > 4) { west.push(light(n, z + s * 10.7)); windows.push([z + s * 10.7, n, x0, 1]); } }
   m.chamber("wall", STONE, x0, x1, z0, z1, F0, top, {
     s: [{ at: x, y: F1, w: 6.4, h: 7.6, deep: 0 }],
-    e: [{ at: z, y: level(4), w: 2.4, h: 4, deep: 2 }],
-    w: [...west, { at: z, y: level(7), w: 2.4, h: 4, deep: 1.5 }],
+    e: [4, ...CLASS.e].map((n) => ({ at: z, y: level(n), w: 2.4, h: 4, deep: 2 })),
+    w: [...west, ...[7, ...CLASS.w].map((n) => ({ at: z, y: level(n), w: 2.4, h: 4, deep: 1.5 }))],
     n: north,
   });
   for (const [u, n, side, way] of windows) {
@@ -113,11 +115,12 @@ export function grandStaircase(hang) {
     // Torches, and what hangs or stands along the four walls.
     for (const [side, yaw] of [["s", PI], ["e", -PI / 2], ["n", 0], ["w", PI / 2]]) {
       const P = (u, out = 0) => (side === "s" ? [x - u, z1 - out] : side === "n" ? [x + u, z0 + out] : side === "e" ? [x1 - out, z + u] : [x0 + out, z - u]);
-      const way = (side === "s" && n <= 2) || (side === "e" && n === 4) || (side === "w" && n === 7);
+      const way = (side === "s" && n <= 2) || (side === "e" && n === 4) || (side === "w" && n === 7) || open_(side, n), odd = ODD[n + side];
       const lit = (side === "n" && n > 1) || (side === "w" && n > 4);
       for (const u of [-8.2, 8.2]) { const [a, b] = P(u); if ((n + (u > 0 ? 1 : 0)) % 2 || way) torch(room, a, y + 2.5, b, yaw, 8.5); }
       const [dx, dz] = P(0);
-      if (side === "e" && n === 4 || side === "w" && n === 7) m.at(dx, y, dz, yaw, () => m.frame("trim", STONE, 2.4, 4, 0.34, 0.16, true, false));
+      if (odd) m.at(dx, y, dz, yaw, () => { if (odd === "door") door(m, 2.1, 3.5, { colour: 0x8fb0b0 }); else m.at(0, 3.75, 0.12, 0, () => banner(m, 2.5, 3.9, [0x1f5a56, 0xd8a04a], 0.09)); });
+      else if (side !== "s" && way) m.at(dx, y, dz, yaw, () => m.frame("trim", STONE, 2.4, 4, 0.34, 0.16, true, false));
       else if (!way && (n * 3 + side.charCodeAt(0)) % 5 < 2) m.at(dx, y, dz, yaw, () => door(m, 2.1, 3.5));
       else if (!way) hang(room, dx, y + 2.6, dz, yaw, 2.5, 3.2);
       if (!way && (n + side.charCodeAt(0)) % 3 === 0) for (const u of [-1.9, 1.9]) { const [a, b] = P(u, 0.6); m.at(a, y, b, yaw, () => armour(m)); solidAt(a, y, b, 0.7, 2, 0.7); }
@@ -161,10 +164,11 @@ export function grandStaircase(hang) {
     const put = (u, w, p, q) => (a ? wall(x + u, c, w, 1.5, p, q) : wall(c, z + u, 1.5, w, p, q));
     if (!gap) return put(0, long, y0, y1);
     put(-(long / 2 + gap) / 2, long / 2 - gap, y0, y1); put((long / 2 + gap) / 2, long / 2 - gap, y0, y1);
+    if (Array.isArray(lo)) { let from = y0; for (const n of lo) { put(0, gap * 2, from, level(n) - 1.7); from = level(n) + 3.9; } return put(0, gap * 2, from, y1); }
     if (lo > y0) put(0, gap * 2, y0, lo - 1.7);
     put(0, gap * 2, hi, y1);
   };
-  out("n", F0, top); out("s", F0, top, 3.2, F1, F1 + 7.4); out("e", F0, top, 1.2, level(4), level(4) + 3.9); out("w", F0, top, 1.2, level(7), level(7) + 3.9);
+  out("n", F0, top); out("s", F0, top, 3.2, F1, F1 + 7.4); out("e", F0, top, 1.2, [2, 3, 4, 6]); out("w", F0, top, 1.2, [2, 3, 4, 5, 6, 7]);
   slab(x0, x1, z0, z1, top - 1.4, top);
   return room;
 }

@@ -4,6 +4,7 @@ import { clock } from "../kit";
 import { loadPeople } from "../students";
 import { level } from "./Frame";
 import { TABLES } from "./GreatHall";
+import { post } from "./Staff";
 
 const { PI, sin } = Math, F = level(0);
 const seats = {
@@ -12,13 +13,15 @@ const seats = {
     const list = [], at = { Gryffindor: [-242, -243.3, -254], Hufflepuff: [-248, -262.4], Ravenclaw: [-244.4, -256, -257.2], Slytherin: [-250, -240.6] };
     let id = 40;
     TABLES.forEach(([house, z]) => at[house].forEach((x, i) => { for (const s of i % 2 ? [1] : [-1, 1]) list.push({ id: id += 3, house, x: x + s * 0.12, y: F, z: z + s * 1.0, yaw: s < 0 ? 0 : PI }); }));
-    [[-3, 1], [-1, 10], [2, 19], [4, 28]].forEach(([i, n]) => list.push({ id: n, prof: true, x: -225.72, y: F + 0.55, z: -165 + i * 1.5, yaw: -PI / 2 }));
     return list;
   },
 };
+// The high table: the headmistress in the middle, the staff on either side.
+const HIGH = ["larkspur", "mossop", "brandt", "ashgrove", "marrowby", "wrenfield", "thackery", "penhallow", "okonjo"];
+export function highTable(room) { HIGH.forEach((id, i) => post(room, id, { x: -225.72, y: F + 0.55, z: -165 + (i - 4) * 1.5, yaw: -PI / 2, sit: 0.475, reach: 4 })); }
 export function seat(room, admit) {
-  const list = seats[room.name]?.();
-  if (!list) return;
+  const list = seats[room.name]?.() ?? room.sit;
+  if (!list?.length) return;
   let asked = false, retry = 0;
   const poses = [];
   room.updates.push((dt) => {

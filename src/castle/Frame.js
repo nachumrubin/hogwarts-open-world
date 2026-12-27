@@ -48,7 +48,9 @@ export function spiral(cx, cz, r0, r1, a0, dir, y0, rise, turns, rest = 0) {
 }
 
 // Walls stop a body whose eye is at y. `slim` ones, such as ceilings, only count where they are.
-const add = (o, b) => file(walls, o, b);
+// What the outside of the castle is made of does not count in rooms marked `free`, which lie within it.
+export const outer = { on: false };
+const add = (o, b) => { o.outer = outer.on; return file(walls, o, b); };
 export function wall(x, z, w, d, y0, y1, yaw = 0, slim = false) {
   const c = Math.cos(yaw), s = Math.sin(yaw), a = w / 2, b = d / 2, u = abs(a * c) + abs(b * s), v = abs(a * s) + abs(b * c);
   return add({ y0, y1: slim ? y1 : y1 + 1.6, hit: (X, Z, r) => { const p = X - x, q = Z - z; return abs(p * c - q * s) < a + r && abs(p * s + q * c) < b + r; } }, [x - u, x + u, z - v, z + v]);
@@ -73,7 +75,8 @@ export const gate = (o) => { o.open = false; const was = o.hit; o.hit = (...a) =
 function blocked(x, y, z, r) {
   if (!within(x, z)) return false;
   const list = walls.get(key(x, z));
-  if (list) for (const o of list) if (y > o.y0 && y < o.y1 && o.hit(x, z, r, y)) return true;
+  let free;
+  if (list) for (const o of list) if (y > o.y0 && y < o.y1 && o.hit(x, z, r, y) && !(o.outer && (free ??= !!roomAt(x, y, z)?.free))) return true;
   return false;
 }
 barriers.push(blocked);
@@ -99,4 +102,15 @@ export function sound(p, x, z) {
   if (there === -Infinity) return !roomAt(p.x, p.y, p.z);
   const edge = deckUnder(p.x, p.z, p.y);
   return edge === -Infinity || abs(there - max(here, edge)) < STEP || abs(there - edge) < STEP;
+}
+
+// The four walls of a square room, `thick` metres deep. Ways through are [side, middle, half width, height].
+export function shell(x0, x1, z0, z1, y0, y1, ways = [], thick = 1.4) {
+  for (const side of "nsew") {
+    const a = side === "n" || side === "s", c = { n: z0 - thick / 2, s: z1 + thick / 2, w: x0 - thick / 2, e: x1 + thick / 2 }[side], lo = (a ? x0 : z0) - thick, hi = (a ? x1 : z1) + thick;
+    const put = (p, q, b, t) => q > p && (a ? wall((p + q) / 2, c, q - p, thick, b, t) : wall(c, (p + q) / 2, thick, q - p, b, t));
+    let from = lo;
+    for (const [, at, half, h] of ways.filter((w) => w[0] === side).sort((p, q) => p[1] - q[1])) { put(from, at - half, y0 - 0.5, y1); put(at - half, at + half, y0 + h - 0.1, y1); from = at + half; }
+    put(from, hi, y0 - 0.5, y1);
+  }
 }

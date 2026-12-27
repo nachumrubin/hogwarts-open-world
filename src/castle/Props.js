@@ -36,17 +36,19 @@ export function chandelier(room, x, y, z, r, drop, count = 12) {
 // A pair of oak doors, or one, studded and strapped with iron. `ajar` swings the leaves inwards.
 export function door(m, w, h, { ajar = 0, frame = true, colour = 0xd8c8b8 } = {}) {
   if (frame) m.frame("trim", STONE, w, h, 0.34, 0.16, true, false);
-  for (const s of [-1, 1]) m.at((s * w) / 2, 0, -0.12, s * ajar, () => {
-    // The top of each leaf follows the arch.
-    const n = 7, a = w / 2;
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) / n, x = -s * a * u, k = 1 - (1 - u) ** 2, top = h - 0.86 * w * (1 - Math.sqrt(k)) - 0.03;
-      m.box("oak", i % 2 ? colour : 0xc4b2a0, x, top / 2, 0, a / n - 0.012, top, 0.13);
-    }
-    for (const y of [0.16, 0.5, 0.8]) m.box("plain", IRON, -s * a * 0.46, h * y * 0.75, 0, a * 0.88, 0.1, 0.17);
-    for (const y of [0.16, 0.5, 0.8]) for (let i = 0; i < 4; i++) m.ball("plain", 0x343032, -s * a * (0.12 + i * 0.23), h * y * 0.75, 0.09, 0.07, 0.07, 0.05, 5);
-    m.lathe("plain", IRON, -s * a * 0.86, h * 0.3, 0.1, [[0.09, -0.02], [0.11, 0], [0.09, 0.02], [0.07, 0]], 10);
-  });
+  for (const s of [-1, 1]) m.at((s * w) / 2, 0, -0.12, s * ajar, () => leaf(m, s, w, h, colour));
+}
+// One leaf, hung from its hinge at the origin.
+export function leaf(m, s, w, h, colour = 0xd8c8b8) {
+  // The top of each leaf follows the arch.
+  const n = 7, a = w / 2;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n, x = -s * a * u, k = 1 - (1 - u) ** 2, top = h - 0.86 * w * (1 - Math.sqrt(k)) - 0.03;
+    m.box("oak", i % 2 ? colour : 0xc4b2a0, x, top / 2, 0, a / n - 0.012, top, 0.13);
+  }
+  for (const y of [0.16, 0.5, 0.8]) m.box("plain", IRON, -s * a * 0.46, h * y * 0.75, 0, a * 0.88, 0.1, 0.17);
+  for (const y of [0.16, 0.5, 0.8]) for (let i = 0; i < 4; i++) m.ball("plain", 0x343032, -s * a * (0.12 + i * 0.23), h * y * 0.75, 0.09, 0.07, 0.07, 0.05, 5);
+  m.lathe("plain", IRON, -s * a * 0.86, h * 0.3, 0.1, [[0.09, -0.02], [0.11, 0], [0.09, 0.02], [0.07, 0]], 10);
 }
 // An empty suit of armour with a halberd.
 export function armour(m, lean = 0) {

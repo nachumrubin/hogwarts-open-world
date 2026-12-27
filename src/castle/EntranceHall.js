@@ -8,7 +8,7 @@ import { STONE, HOUSE, torch, door, armour, banner, rail, chandelier, solidAt } 
 export const EH = { x0: -314, x1: -286, z0: -181, z1: -149 };
 export function entranceHall() {
   const { x0, x1, z0, z1 } = EH, H = 8.4, RISE = 6.4, U = F + STOREY;
-  const room = new Room("Entrance Hall", { place: "The Entrance Hall", lo: [x0, F, z0], hi: [x1, F + H + RISE, z1], sees: ["Great Hall", "Grand Staircase"], open: () => true });
+  const room = new Room("Entrance Hall", { place: "The Entrance Hall", lo: [x0, F, z0], hi: [x1, F + H + RISE, z1], sees: ["Great Hall", "Grand Staircase", "Undercroft Stair"], open: () => true });
   const { m } = room;
   m.slab("floor", STONE, x0 - 1, x1 + 1, F - 0.3, F, z0, z1 + 1.6, "dlrbf");
   // Doors: the grounds to the south, the Great Hall to the east, and the stair to the north.
@@ -17,7 +17,7 @@ export function entranceHall() {
     s: [{ at: -300, y: F, w: 5, h: 7.2, deep: 1.6 }, ...high],
     n: [{ at: -300, y: U, w: 6.4, h: 7.6, deep: 2 }],
     e: [{ at: -165, y: F, w: 4.6, h: 6.8, deep: 1.5 }],
-    w: [{ at: -165, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }, { at: -173.5, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }, { at: -156.5, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }],
+    w: [{ at: -173.5, y: F, w: 2.4, h: 4, deep: 1.5 }, { at: -165, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }, { at: -173.5, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }, { at: -156.5, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }],
   });
   for (const o of high) { m.at(o.at, o.y, z1 + 0.6, Math.PI, () => m.pane("glass", 0xffffff, o.w, o.h)); room.sun(o.at, o.y + 3, z1 - 2.5, 16); }
   for (const z of [-165, -173.5, -156.5]) { m.at(x0 - 0.6, F + 5.4, z, Math.PI / 2, () => m.pane("glass", 0xffffff, 2.6, 7)); room.sun(x0 + 2.5, F + 8.5, z, 16); }
@@ -81,7 +81,8 @@ export function entranceHall() {
     solidAt(x, F, z0 + 1.1, 2, 5, 1.7);
   });
   // Closed doors to parts of the castle that are still shut, and the way down.
-  for (const z of [-173.5, -156.5]) m.at(x0 + 0.05, F, z, Math.PI / 2, () => door(m, 2.6, 4.2));
+  m.at(x0, F, -173.5, Math.PI / 2, () => m.frame("trim", STONE, 2.4, 4, 0.3, 0.14, true, false));
+  for (const z of [-156.5]) m.at(x0 + 0.05, F, z, Math.PI / 2, () => door(m, 2.6, 4.2));
   for (const [x, z, yaw] of [[x0 + 0.9, -169.2, 1.57], [x0 + 0.9, -160.8, 1.57], [x1 - 0.9, -160, -1.57], [x1 - 0.9, -170, -1.57]]) { m.at(x, F, z, yaw, () => armour(m)); solidAt(x, F, z, 0.8, 2, 0.8); }
   ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"].forEach((h, i) => m.at([-304.67, -295.33][i % 2], F + 7.6, [-157, -173][i >> 1] + 0.68, 0, () => banner(m, 1.15, 3.1, h)));
   for (const [x, z] of [[-309.3, -153], [-290.7, -153], [-309.3, -177], [-290.7, -177]]) chandelier(room, x, F + 7.2, z, 0.95, 5.5, 10);
@@ -93,7 +94,8 @@ export function entranceHall() {
   const T1 = F + H + RISE, side = (a, b, z, w = 1.6) => wall((a + b) / 2, z, b - a, w, F - 1, T1);
   side(x0 - 1.5, -302.5, z1 + 0.8); side(-297.5, x1 + 1.5, z1 + 0.8); wall(-300, z1 + 0.8, 5, 1.6, F + 7.1, T1);
   side(x0 - 1.5, -303.2, z0 - 0.9); side(-296.8, x1 + 1.5, z0 - 0.9); wall(-300, z0 - 0.9, 7, 1.6, U + 7.5, T1);
-  wall(x0 - 0.75, -165, 1.5, 34, F - 1, T1);
+  wall(x0 - 0.75, -161.3, 1.5, 22, F - 1, T1); wall(x0 - 0.75, -178.35, 1.5, 7.3, F - 1, T1); wall(x0 - 0.75, -173.5, 1.5, 2.6, F + 3.9, T1);
+  flat(x0 - 1.6, x0, -174.7, -172.3, F);
   wall(x1 + 0.75, -174.2, 1.5, 13.8, F - 1, T1); wall(x1 + 0.75, -155.7, 1.5, 14, F - 1, T1); wall(x1 + 0.75, -165, 1.5, 5, F + 6.8, T1);
   slab(x0, x1, z0, z1, F + H + 4.4, T1);
   return room;

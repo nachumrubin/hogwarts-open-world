@@ -3,28 +3,54 @@
 import * as T from "three";
 import { scene, camera, clock } from "../kit";
 import { locators, seeded } from "../land";
-import { rooms, roomAt, deckUnder, boxRoom, roundRoom } from "./Frame";
+import { rooms, roomAt, deckUnder, boxRoom, roundRoom, outer, level } from "./Frame";
 import { daylight, fetchStone } from "./Stone";
 import { entranceHall } from "./EntranceHall";
 import { greatHall } from "./GreatHall";
-import { grandStaircase, swing, carry } from "./Staircases";
+import { grandStaircase, swing, carry, flights, GS } from "./Staircases";
 import { corridor, commonRoom, spiralRoom, dormitory, lady } from "./Gryffindor";
 import { libraryHall } from "./Library";
 import { hang, portrait, finish, loadPictures, viewer } from "./Portraits";
 import { outside } from "./Outside";
-import { seat, patch } from "./Seated";
+import { seat, patch, highTable } from "./Seated";
+import { classrooms, doors } from "./Classrooms";
+import { undercroft, geodeRoom, orchardCellar, potions, ENTRY, DEEP } from "./Undercroft";
+import { orreryLoft, LOFT } from "./Loft";
+import { doorway, warp, stepThrough } from "./Doorway";
+import { enliven, hurry } from "./Climb";
+import { clatter } from "./Clatter";
+import { flyingLesson } from "./FlyingLesson";
+import { post } from "./Staff";
 
-export { carry };
+export { carry, stepThrough, hurry };
 const INDOORS = 1;
 export function hogwarts() {
+  // Walls of the outside give way to the rooms that lie within them.
+  outer.on = true;
   const shell = seeded(90125, outside);
+  outer.on = false;
   scene.add(shell.group);
-  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang)], byName = new Map(all.map((r) => [r.name, r]));
+  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
+  const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
+  for (const [r, n, side] of doors) { well.sees.push(r.name); doorway(well, r, GS.x + (side === "w" ? -GS.half : GS.half), level(n), GS.z, side === "w" ? Math.PI / 2 : -Math.PI / 2); }
+  doorway(hall, byName.get("Undercroft Stair"), ENTRY.x, level(0), ENTRY.z, Math.PI / 2);
+  doorway(under, byName.get("Geode Room"), -350, DEEP, -176.2, 0, 2.4, 4, 0xa890c0);
+  doorway(under, byName.get("Orchard Cellar"), -350, DEEP, -170.8, Math.PI, 2.4, 4, 0xe0a878);
+  doorway(under, byName.get("Potions"), -366, DEEP, -173.5, Math.PI / 2);
+  // A hanging that is quicker than six flights of stairs, and a north door that opens in the west.
+  warp([GS.x - GS.half + 0.75, level(1), GS.z, Math.PI / 2], [GS.x, level(6), GS.z + GS.half - 0.75, Math.PI], "Behind the hanging, a very short passage  ·  Sixth floor", "Behind the hanging, a very short passage  ·  First floor");
+  warp([GS.x, level(5), GS.z - GS.half + 0.75, 0], [LOFT.x + Math.sin(LOFT.door) * (LOFT.r - 0.85), LOFT.y, LOFT.z + Math.cos(LOFT.door) * (LOFT.r - 0.85), LOFT.door + Math.PI], "The north door opens on the west tower", "Back on the fifth floor, more or less");
+  enliven(well, flights);
+  post(byName.get("Library"), "inkpen", { x: -282.7, y: level(4), z: -200.6, yaw: Math.PI / 2 });
+  post(hall, "grubb", { x: -309.6, y: level(0), z: -166.6, yaw: 1.2 });
   for (const r of all) {
     r.holds = r.round ? roundRoom(r.round.x, r.round.y, r.round.z + 0.7, r.lo.y - 0.6, r.hi.y) : boxRoom(r.lo.x - 0.75, r.hi.x + 0.75, r.lo.y - 0.6, r.hi.y, r.lo.z - 1, r.hi.z + (r.name === "Entrance Hall" ? 0 : 1));
     rooms.push(r);
   }
-  seat(byName.get("Great Hall"), (o) => o.traverse((c) => c.layers.enable(INDOORS)));
+  const admit = (o) => o.traverse((c) => c.layers.enable(INDOORS));
+  for (const r of all) { r.admit = admit; seat(r, admit); }
+  highTable(byName.get("Great Hall"));
+  const nuisance = clatter(), lesson = flyingLesson();
   const footing = patch();
   footing.layers.set(INDOORS);
   scene.add(footing);
@@ -42,9 +68,10 @@ export function hogwarts() {
     scene.add(r.group);
   }
   const warmth = new T.Color(), lamps = [];
+  let quiet = 0;
   let room, deep = false, light = 0, fetched = false;
   return {
-    shell, all, open,
+    shell, all, open, nuisance,
     get room() { return room; },
     get deep() { return deep; },
     update(dt, p, say) {
@@ -54,7 +81,8 @@ export function hogwarts() {
       viewer.value.set(p.x, p.y, p.z);
       room = roomAt(p.x, p.y, p.z) ?? null;
       if (room) open(room); else if (away < 160 && waiting.length && p.z > -152) open(waiting[0]);
-      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n))] : away < 230 && p.z > -160 && p.y < 110 ? [byName.get("Entrance Hall"), byName.get("Great Hall")] : []);
+      if (room && waiting.length && (quiet += dt) > 1.2) { quiet = 0; open(waiting[0]); }
+      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < 110 ? [byName.get("Entrance Hall"), byName.get("Great Hall")] : []);
       for (const r of seen) if (!r.group && (r === room || room || waiting[0] === r)) open(r);
       for (const r of all) {
         if (!r.group) continue;
@@ -62,6 +90,7 @@ export function hogwarts() {
         if (seen.has(r)) for (const f of r.updates) f(dt, p, clock.value);
         if (r.say) { say(r.say); r.say = null; }
       }
+      nuisance.update(dt, p, say); lesson(dt, p, say);
       if (lady.say) { say(lady.say); lady.say = null; }
       const shut = !!room && !room.open(p);
       if (shut !== deep) { deep = shut; camera.layers.set(deep ? INDOORS : 0); if (!deep) camera.layers.enable(INDOORS); }

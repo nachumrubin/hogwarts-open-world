@@ -402,6 +402,12 @@ export function ambience() {
       puff(1900, 0.16, 0.09 * v, pan, 0.02, 0.9, 0.02);
       note(1568, 0.8, 0.02 * v, 1, 0.05, pan, 0.006);
       note(2349, 0.6, 0.011 * v, 1, 0.11, pan, 0.006);
+    } else if (kind === "cackle") {
+      // A tinny giggle that climbs and trips over itself.
+      for (let j = 0; j < 8; j++) { const f = 520 + 70 * (j % 4) + 26 * j; note(f, 0.09, 0.07 * v, 0.8, j * 0.115, pan, 0.006); puff(f * 2.4, 0.07, 0.13 * v, pan, j * 0.115, 5, 0.006); }
+    } else if (kind === "clang") {
+      for (const [f, k] of [[410, 1], [1133, 0.6], [1790, 0.35]]) note(f + Math.random() * 40, 0.45, 0.05 * k * v, 0.98, 0, pan, 0.002);
+      puff(1500, 0.05, 0.25 * v, pan, 0, 1.4, 0.002);
     } else if (kind === "tinkle") {
       [1174.7, 1568, 1318.5, 2093, 1760].forEach((f, j) => { note(f, 1.1, 0.016 * v, 1, j * 0.11 + Math.random() * 0.05, pan, 0.008); note(f * 2.76, 0.4, 0.004 * v, 1, j * 0.11, pan, 0.005); });
     } else if (kind === "coo") {

@@ -11,7 +11,7 @@ import { depths } from "./depths";
 import { railway } from "./train";
 import { broom } from "./flight";
 import { mirror, mirrors } from "./library";
-import { hogwarts, carry } from "./castle/Castle";
+import { hogwarts, carry, stepThrough, hurry } from "./castle/Castle";
 import { roomAt } from "./castle/Frame";
 import { life } from "./life";
 import { ambience } from "./audio";
@@ -303,6 +303,7 @@ function move(dt) {
     if (canStep(p,x,p.z)) p.x = x;
     if (canStep(p,p.x,z)) p.z = z;
   }
+  if (!p.fly && p.y > 80) hurry(p, p.x - wasX, p.z - wasZ, dt, (x, z) => canStep(p, x, z));
   if (auto) {
     const moved = hypot(p.x - wasX, p.z - wasZ), wanted = hypot(auto.dx, auto.dz);
     if (auto.d > 1.4 && wanted > 0.01 && moved < wanted * 0.35) p.landing.stuck += dt;
@@ -354,6 +355,11 @@ function move(dt) {
     side = speed = 0;
     toast("Through the looking glass");
   }
+  const through = stepThrough(p);
+  if (through) {
+    side = speed = 0;
+    toast(through);
+  }
   if (tree.update(p, dt)) {
     recoil.set(p.x - willow.x, p.z - willow.z);
     if (!recoil.lengthSq()) recoil.set(0, 1);
@@ -375,7 +381,7 @@ function move(dt) {
         : sub ? .035*sin(clock.value*2.2)*min(1,abs(p.y)*4) : sin(bob) * 0.033 * min(1, hypot(speed, side))),
     p.z,
   );
-  camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
+  if (!roomAt(p.x,p.y,p.z)) camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
   camera.rotation.set(p.pitch, -p.yaw, p.fly ? -p.flightBank * 0.15 : 0, "YXZ");
   if (shake) camera.rotateZ(0.19 * shake * sin(shake * 58));
   const f =
@@ -455,6 +461,7 @@ function draw(t = performance.now()) {
   // Highland air: thin, cold and pale about the village streets.
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+  for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
   audio.inn(p, hogsmeade.evening.tavern);
   if (near > 0.01 && p.y > 0) {
     // By the village the haze takes the colour of the sky behind the peaks.
