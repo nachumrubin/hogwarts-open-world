@@ -14,7 +14,7 @@ import {
   rod,
 } from "./kit";
 import { cos, sin, tau, seeded, range } from "./land";
-import { loadSchool } from "./students";
+import { loadPeople } from "./students";
 
 const gold = 0xd89742,
   walnut = 0x461f19,
@@ -203,7 +203,7 @@ function table(x, z, side) {
 function seat(x, z, dir, velvet) {
   const back = z - dir * 0.32;
   add(round, plain, walnut, x, 0.27, z - dir * 0.115, 1.02, 0.39, 0.5);
-  add(round, plain, wine, x, 0.472, z, 0.98, 0.15, 0.77);
+  add(round, plain, wine, x, 0.43, z, 0.98, 0.15, 0.77);
   add(round, plain, walnut, x, 0.898, back, 1.04, 1.03, 0.175);
   add(round, plain, gold, x, 0.934, back + dir * 0.04, 1.01, 0.975, 0.128);
   add(round, velvet, 0xffffff, x, 0.934, back + dir * 0.09, 0.98, 0.955, 0.158);
@@ -498,29 +498,11 @@ function passengers(car, create) {
     [-1, -4, 1, 17],
   ].map(([s, z, dir, id]) => {
     const { actor, pose } = create(id, { height: 1.58 + 0.035 * (id % 4) });
-    const pelvis = actor.getObjectByName("Pelvis");
-    actor.position.set(
-      s * 1.02,
-      0.61 - pelvis.position.y * actor.scale.y,
-      z - dir * 1.03,
-    );
+    // They sit 0.455 m high, and sink into the cushion a little.
+    actor.position.set(s * 1.02, 0.482 - 0.455 * actor.scale.y, z - dir * 0.97);
     actor.rotation.y = dir === 1 ? 0 : Math.PI;
     car.add(actor);
-    const legs = ["L", "R"].map((side) => ({
-      thigh: actor.getObjectByName("Thigh" + side),
-      knee: actor.getObjectByName("Knee" + side),
-      drape: actor.getObjectByName("Drape" + side),
-      elbow: actor.getObjectByName("Elbow" + side),
-    }));
-    return (dt) => {
-      pose(dt, false, false, clock.value, 1, "Idle");
-      for (const { thigh, knee, drape, elbow } of legs) {
-        thigh.rotation.x = -1.48;
-        knee.rotation.x = 1.55;
-        if (drape) drape.rotation.x = -1.35;
-        elbow.rotation.set(-1.04, -Math.sign(elbow.position.x) * 0.41, 0);
-      }
-    };
+    return (dt) => pose(dt, false, false, clock.value, 1, (clock.value + id * 5) % 17 < 8 ? "Sit talk" : "Sit");
   });
 }
 
@@ -547,7 +529,7 @@ export function diningCar(train) {
     if (!near) return;
     if (!updates && !loading && clock.value >= retry) {
       loading = true;
-      loadSchool()
+      loadPeople()
         .then((create) => {
           updates = passengers(car, create);
         })

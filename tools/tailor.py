@@ -144,6 +144,8 @@ for i in range(pleats):
         g = np.array(grid); du = np.gradient(g, axis=1); dv = np.gradient(g, axis=0); nr = np.cross(dv, du); nr /= np.linalg.norm(nr, axis=-1, keepdims=True); p.append(g.reshape(-1, 3)); nn.append(nr.reshape(-1, 3)); c_ = len(cols)
         for r_ in range(rows - 1):
             for q_ in range(c_ - 1): a = k0 + r_ * c_ + q_; f += [(a, a + c_, a + c_ + 1), (a, a + c_ + 1, a + 1)]
+# A panel closes the skirt from inside, a little above the hem.
+k0 = sum(map(len, p)); a = np.linspace(0, 2 * np.pi, 32, endpoint=False); q = np.r_[[oval(b, 0.93, -0.012) for b in a], [oval(0.0, 0.93, 0) * [0, 1, 0]]]; p.append(q); nn.append(np.tile([0.0, -1, 0], (33, 1))); uv.append(np.tile([big + 20 + 350.0, 900.0], (33, 1))); f += [(k0 + i, k0 + 32, k0 + (i + 1) % 32) for i in range(32)]
 k = more(np.concatenate(p), np.concatenate(nn), np.concatenate(uv) / big, 1); F = np.r_[F, np.array(f) + k]; UV = UV * big / full; print("skirt", len(f), "facing out", float((np.concatenate(nn)[:, [0, 2]] * np.concatenate(p)[:, [0, 2]]).sum(1).mean().round(3)))
 
 # ---- write only what is used

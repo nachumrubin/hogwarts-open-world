@@ -3,7 +3,7 @@
 import * as T from "three";
 import { scene } from "../kit";
 import { seeded, range, hypot, max, sin, cos, PI, ground, smooth } from "../land";
-import { loadPeople, loadSchool } from "../students";
+import { loadPeople } from "../students";
 import { approved } from "./approved";
 import { walk, square, yard } from "./VillageLand";
 
@@ -16,15 +16,15 @@ const KNOTS = [[square.x - 4, square.z + 5, 3], [-866.5, -111, 2], [yard.x + 1, 
 // A heavy winter cloak, open in front, with a hood and a house scarf.
 const wool = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), CLOTH = [0x15161c, 0x1c1a22, 0x201a17, 0x171d1b, 0x23181b, 0x191b26], SCARF = [[0x7a1c1f, 0xb98a35], [0x1d4a33, 0x9aa3a6], [0x22355f, 0x8d6a3c], [0xb48a2c, 0x26211c]];
 const shapes = {};
-function cloak(id, style, seated = false) {
-  const shape = (shapes[(id % 12) + (seated ? "s" : "")] ??= sew(CLOTH[id % 6], SCARF[id % 4], seated)), mesh = new T.Mesh(shape, wool), size = (style?.height ?? 1.7) / 1.73;
+function cloak(id, style) {
+  const shape = (shapes[id % 12] ??= sew(CLOTH[id % 6], SCARF[id % 4])), mesh = new T.Mesh(shape, wool), size = (style?.height ?? 1.7) / 1.73;
   mesh.scale.setScalar(size);
   mesh.castShadow = true;
   return mesh;
 }
 // Hangs the cloak from the shoulders of whoever wears it, so it leans with them.
-export function wear(actor, id, seated) {
-  const chest = actor.getObjectByName("Chest"), neck = actor.getObjectByName("Neck"), home = actor.parent, mesh = cloak(id, null, seated);
+export function wear(actor, id) {
+  const chest = actor.getObjectByName("Chest"), neck = actor.getObjectByName("Neck"), home = actor.parent, mesh = cloak(id, null);
   home.updateWorldMatrix(true, true);
   const at = home.worldToLocal(neck.getWorldPosition(new T.Vector3())), feet = actor.position.y;
   mesh.scale.setScalar((at.y - feet) / 1.42);
@@ -33,7 +33,7 @@ export function wear(actor, id, seated) {
   mesh.updateWorldMatrix(true, false);
   chest.attach(mesh);
 }
-function sew(cloth, [plainWool, stripe], seated) {
+function sew(cloth, [plainWool, stripe]) {
   const xyz = [], rgb = [], index = [], c = new T.Color();
   const sheet = (rows, n, open, folds, colour) => {
     const first = xyz.length / 3;
@@ -47,8 +47,7 @@ function sew(cloth, [plainWool, stripe], seated) {
       }
     });
   };
-  const hem = seated ? 0.86 : 0.34;
-  sheet([[1.45, 0.075, 0.075, -0.02], [1.41, 0.15, 0.115, -0.02], [1.34, 0.235, 0.15, -0.02], [1.2, 0.285, 0.185, -0.02], [0.95, 0.315, 0.225, -0.03], ...(seated ? [] : [[0.65, 0.335, 0.28, -0.04]]), [hem, seated ? 0.33 : 0.35, seated ? 0.24 : 0.33, -0.05]], 40, 0.42, 0.075, () => cloth);
+  sheet([[1.45, 0.075, 0.075, -0.02], [1.41, 0.15, 0.115, -0.02], [1.34, 0.235, 0.15, -0.02], [1.2, 0.285, 0.185, -0.02], [0.95, 0.315, 0.225, -0.03], [0.65, 0.335, 0.28, -0.04], [0.34, 0.35, 0.33, -0.05]], 40, 0.42, 0.075, () => cloth);
   // The hood lies back on the shoulders.
   sheet([[1.5, 0.1, 0.085, -0.045], [1.47, 0.15, 0.13, -0.075], [1.38, 0.165, 0.15, -0.09], [1.31, 0.1, 0.12, -0.1]], 18, 1.15, 0, () => cloth);
   const wrap = (i) => (Math.floor(i / 2) % 2 ? stripe : plainWool);
@@ -70,12 +69,12 @@ function sew(cloth, [plainWool, stripe], seated) {
 export function villagers(seats) {
   const people = [];
   let number = 60;
-  const join = (spot, act, seated = false) => {
+  const join = (spot, act) => {
     const id = number++, style = approved("student", id);
     const group = new T.Group();
     group.visible = false;
     scene.add(group);
-    people.push({ seated, id, style, group, act, spot, state: "away", retry: 0 });
+    people.push({ id, style, group, act, spot, state: "away", retry: 0 });
   };
   seeded(4471, () => {
     for (const [name, a, b, off, count] of WALKS) {
@@ -107,18 +106,8 @@ export function villagers(seats) {
         join({ x: x + sin(a) * r, z: z + cos(a) * r, yaw: a + PI, want: a + PI }, (t) => ({ moving: false, clip: (t + phase) % 41 < 3.4 ? "Greet" : "Idle" }));
       }
     // Two thirds of the seats are taken.
-    seats.forEach((s, i) => { if (i % 3 !== 2) join({ ...s, want: s.yaw }, () => ({ moving: false, seated: true, clip: "Idle" }), true); });
+    seats.forEach((s, i) => { if (i % 3 !== 2) join({ ...s, want: s.yaw }, () => ({ moving: false, seated: true })); });
   });
-  const sit = (person, seated) => {
-    if (!seated) return;
-    person.legs ??= ["L", "R"].map((e) => ["Thigh", "Knee", "Drape", "Elbow"].map((b) => person.student.actor.getObjectByName(b + e)));
-    for (const [thigh, knee, drape, elbow] of person.legs) {
-      thigh.rotation.x = -1.48;
-      knee.rotation.x = 1.55;
-      if (drape) drape.rotation.x = -1.35;
-      elbow.rotation.set(-1.04, -Math.sign(elbow.position.x) * 0.41, 0);
-    }
-  };
   // No more than this many join in one frame, so an approach never stutters.
   return (dt, p, t) => {
     let admitted = 0;
@@ -129,18 +118,16 @@ export function villagers(seats) {
       const d = hypot(spot.x - p.x, spot.z - p.z, max(0, p.y - 40));
       if (person.state === "away" && d < 120 && t >= person.retry) {
         person.state = "called";
-        (person.seated ? loadSchool : loadPeople)().then((create) => { person.create = create; }).catch(() => { person.state = "away"; person.retry = t + 8; });
+        loadPeople().then((create) => { person.create = create; }).catch(() => { person.state = "away"; person.retry = t + 8; });
       }
       if (person.create && !person.student && !admitted) {
         admitted++;
         person.student = person.create(id, style, false);
         group.add(person.student.actor);
         person.student.pose(0, false, false, 0, 1, "Idle");
-        if (!person.student.modern) wear(person.student.actor, id, now.seated);
-        if (now.seated) {
-          const pelvis = person.student.actor.getObjectByName("Pelvis");
-          person.drop = 0.57 - pelvis.position.y * person.student.actor.scale.y;
-        }
+        if (!person.student.modern) wear(person.student.actor, id);
+        // They are taught to sit 0.455 m high. The inn's benches are a hair lower.
+        if (now.seated) person.drop = 0.449 - 0.455 * person.student.actor.scale.y;
       }
       group.visible = !!person.student && d < (now.seated ? 60 : 85) && !(late && id % 4);
       if (!group.visible) continue;
@@ -149,8 +136,8 @@ export function villagers(seats) {
       spot.yaw += turn * Math.min(1, dt * 5);
       group.position.set(spot.x, ground(spot.x, spot.z) + (person.student.modern ? 0.004 : 0.02) + (person.drop ?? 0), spot.z);
       group.rotation.y = spot.yaw;
-      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, person.student.modern && now.clip === "Idle" && (t + id * 5) % 17 < 8 ? "Talk" : now.clip);
-      sit(person, now.seated);
+      const chat = (t + id * 5) % 17 < 8;
+      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, now.seated ? (chat ? "Sit talk" : "Sit") : person.student.modern && now.clip === "Idle" && chat ? "Talk" : now.clip);
     }
   };
 }

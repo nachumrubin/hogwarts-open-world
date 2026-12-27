@@ -1,5 +1,6 @@
 import * as T from "three";
 import { camera, clock, paint, glowTexture } from "./kit";
+import { dyeing, tints } from "./people";
 import { rand, seeded, sin, cos, tau, mix } from "./land";
 
 import locations from "./standSeats.json";
@@ -53,12 +54,13 @@ function banner(house) {
   });
 }
 
-// Hold the staff at the rig's grip socket. Cloth and pole rotate about
+// Hold the staff in the right fist. Cloth and pole rotate about
 // the same elbow as the hand, even on the reduced detail mesh.
 function flag(actor) {
-  const hand = actor
-    .getObjectByName("WandSocket")
-    .getWorldPosition(new T.Vector3());
+  const fingers = actor.getObjectByName("FingersR");
+  const hand = fingers.localToWorld(
+    actor.getObjectByName("TipsR").position.clone().multiplyScalar(0.9),
+  );
   const pole = new T.CylinderGeometry(0.013, 0.016, 1.13, 7).translate(
     0,
     0.42,
@@ -87,8 +89,8 @@ function flag(actor) {
 
 function raise(actor, side, angle, gripping) {
   const arm = actor.getObjectByName("Arm" + side),
-    elbow = actor.getObjectByName("Elbow" + side);
-  const wrist = actor.getObjectByName("Wrist" + side);
+    elbow = actor.getObjectByName("Forearm" + side);
+  const wrist = actor.getObjectByName("Hand" + side);
   const s = side === "R" ? -1 : 1;
   function aim(joint, child, x, y, z) {
     const q = joint.parent.getWorldQuaternion(new T.Quaternion()).invert();
@@ -101,10 +103,10 @@ function raise(actor, side, angle, gripping) {
   aim(arm, elbow, s * 0.48, angle, 0.68);
   aim(elbow, wrist, -s * 0.12, 1, 0.22);
   if (gripping) {
-    const wand = actor.getObjectByName("WandSocket").children[0];
-    const axis = new T.Vector3(-1, 0.079, 0)
+    // The way a wand lies in the closed fist.
+    const axis = new T.Vector3(0.15, -0.35, 0.92)
       .normalize()
-      .applyQuaternion(wand.quaternion)
+      .applyQuaternion(actor.getObjectByName("FingersR").quaternion)
       .applyQuaternion(wrist.quaternion);
     const up = new T.Vector3(-0.12, 1, 0)
       .normalize()
@@ -115,11 +117,11 @@ function raise(actor, side, angle, gripping) {
   } else wrist.quaternion.identity();
 }
 
-// Construct the cloth in the student's bind units. Each pair of rows is a
+// A knitted scarf, in units of the wearer's neck and head. Each pair of rows is a
 // fabric strip, with duplicated edges at colour changes for crisp knit bands.
-function fanWear(actor, house, variant, wool) {
+function scarf(actor, house, variant) {
   const neck = actor.getObjectByName("Neck").getWorldPosition(new T.Vector3());
-  const unit = (actor.getObjectByName("Skull").position.y * actor.scale.y) / 36;
+  const unit = (0.036 * actor.scale.y) / 36;
   const main = new T.Color(house.color),
     trim = new T.Color(house.trim);
   const pos = [],
@@ -140,27 +142,6 @@ function fanWear(actor, house, variant, wool) {
     }
   }
 
-  // Open robe with overlapping shoulder folds, piped edges and a flared hem.
-  fabric(
-    14,
-    32,
-    (u, t) => {
-      // Concentrate the rows over the shoulders and narrow the piping.
-      t *= t;
-      u = u === 0 || u === 1 ? u : 0.009 + ((u * 32 - 1) * 0.982) / 30;
-      const a = mix(0.46, 0.71, t) + u * (tau - 2 * mix(0.46, 0.71, t));
-      const flare = 1 - Math.exp(-t * 23);
-      const sleeve = Math.exp(-((t - 0.33) ** 2) / 0.05) * sin(a) ** 6;
-      const fold =
-        1 + 0.044 * sin(13 * a + 0.8 * t) + 0.024 * cos(21 * a - 2 * t);
-      return [
-        (73 + flare * 89 + 30 * t - 59 * sleeve) * sin(a) * fold,
-        6 - 631 * t + 7 * sin(7 * a) * t,
-        (76 + flare * 60 + 28 * t) * cos(a) * fold - 28 * t,
-      ];
-    },
-    (i, j) => (i === 0 || i >= 31 ? trim : wool),
-  );
   // Rolled collar and two loose, uneven scarf ends.
   fabric(
     12,
@@ -205,107 +186,163 @@ function fanWear(actor, house, variant, wool) {
   return g;
 }
 
-// Bake the actual uniform and rig pose once per look. Spectators share the
+// Bake the uniform and pose once per look. Spectators share the
 // resulting meshes instead of advancing hundreds of identical skeletons.
-function poseStudent(create, n, house, variant) {
-  const { actor, pose } = create(n, { house: house.name });
+function poseStudent(create, n, house, variant, pixels) {
+  const { actor, pose, look, build } = create(n, { house: house.name });
   const carrying = variant === 0;
-  pose(0, false, false, 8, 1, carrying ? "Hold wand" : "Idle");
-  if ([0, 1, 3, 5].includes(variant))
-    raise(actor, "R", variant === 3 ? 0.7 : 0.28, carrying);
-  if ([3, 4, 7].includes(variant))
-    raise(actor, "L", variant === 4 ? 0.1 : 0.56, false);
+  const right = [0, 1, 3, 5].includes(variant),
+    left = [3, 4, 7].includes(variant);
+  pose(0, false, false, 8, 1, carrying ? "Wave wand" : "Idle");
+  if (right) raise(actor, "R", variant === 3 ? 0.7 : 0.28, carrying);
+  if (left) raise(actor, "L", variant === 4 ? 0.1 : 0.56, false);
   actor.updateMatrixWorld(true);
-  const parts = [];
   const wool = new T.Color(house.color).multiplyScalar(
     n % 3 === 1 ? 0.21 : 0.43,
   );
-  const v = new T.Vector3();
-  actor.traverse((o) => {
-    if (!o.isMesh || o.parent.name === "WandSocket") return;
-    const source = o.geometry,
-      g = new T.BufferGeometry();
-    const p = source.attributes.position.clone();
-    for (let i = 0; i < p.count; i++) {
-      o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
-      p.setXYZ(i, v.x, v.y, v.z);
-    }
-    const motion = new T.BufferAttribute(new Float32Array(p.count * 3), 3);
-    if (o.isSkinnedMesh) {
-      const { skinIndex, skinWeight } = source.attributes;
-      const influence = o.skeleton.bones.map((b) => {
-        for (; b; b = b.parent) {
-          if (b.name === "ElbowR" && [0, 1, 3, 5].includes(variant)) return -1;
-          if (b.name === "ElbowL" && [3, 4, 7].includes(variant)) return 1;
-        }
-        return 0;
-      });
-      for (let j = 0; j < p.count; j++) {
-        let weight = 0;
-        for (let k = 0; k < 4; k++)
-          weight +=
-            influence[skinIndex.getComponent(j, k)] *
-            skinWeight.getComponent(j, k);
-        motion.setXYZ(j, weight, carrying ? 1 : 0, 0);
-      }
-    }
-    g.setAttribute("salute", motion);
-    g.setAttribute("position", p);
-    g.setAttribute("uv", source.attributes.uv);
-    g.setIndex(source.index);
-    g.computeVertexNormals();
-    // Use the existing sleeve weights so the robe follows raised arms.
-    if (o.name === actor.userData.student.outfit) {
-      const { skinWeight, skinIndex } = source.attributes;
-      const sleeves = o.skeleton.bones.map((b) =>
-        /^(Arm|Elbow|Wrist)/.test(b.name),
-      );
-      const color = new T.BufferAttribute(new Float32Array(3 * p.count), 3);
-      const dye = new T.Color();
-      for (let j = 0; j < p.count; j++) {
-        let weight = 0;
-        for (let k = 0; k < 4; k++)
-          if (sleeves[skinIndex.getComponent(j, k)])
-            weight += skinWeight.getComponent(j, k);
-        dye.setScalar(1).lerp(wool, Math.min(1, weight * 2));
-        color.setXYZ(j, dye.r, dye.g, dye.b);
-      }
-      g.setAttribute("color", color);
-    }
-    parts.push([g, o.material.map]);
-  });
-  parts.push([fanWear(actor, house, n, wool), null]);
-  const robe = parts.at(-1)[0];
-  robe.setAttribute(
+  const wear = scarf(actor, house, n);
+  wear.setAttribute(
     "salute",
     new T.BufferAttribute(
-      new Float32Array(robe.attributes.position.count * 3),
+      new Float32Array(wear.attributes.position.count * 3),
       3,
     ),
   );
-  return { parts, staff: carrying ? flag(actor) : null };
+  // One level of detail, with only the points it uses.
+  function bake(level) {
+    const body = actor.getObjectByName("Body" + level),
+      source = body.geometry,
+      from = [],
+      at = new Map();
+    const index = Array.from(source.index.array, (i) => {
+      if (!at.has(i)) at.set(i, from.push(i) - 1);
+      return at.get(i);
+    });
+    const influence = body.skeleton.bones.map((b) => {
+      for (; b; b = b.parent) {
+        if (b.name === "ForearmR" && right) return -1;
+        if (b.name === "ForearmL" && left) return 1;
+      }
+      return 0;
+    });
+    const g = new T.BufferGeometry(),
+      v = new T.Vector3(),
+      { skinIndex, skinWeight, position, uv, _dye } = source.attributes;
+    const salute = [],
+      posed = [],
+      rest = [],
+      map = [],
+      dye = [];
+    for (const i of from) {
+      body.getVertexPosition(i, v).applyMatrix4(body.matrixWorld);
+      posed.push(v.x, v.y, v.z);
+      rest.push(position.getX(i), position.getY(i), position.getZ(i));
+      map.push(uv.getX(i), uv.getY(i));
+      dye.push(_dye.getX(i), _dye.getY(i), _dye.getZ(i), _dye.getW(i));
+      let weight = 0;
+      for (let k = 0; k < 4; k++)
+        weight +=
+          influence[skinIndex.getComponent(i, k)] *
+          skinWeight.getComponent(i, k);
+      salute.push(weight, carrying ? 1 : 0, 0);
+    }
+    g.setIndex(index);
+    g.setAttribute("position", new T.Float32BufferAttribute(posed, 3));
+    g.setAttribute("salute", new T.Float32BufferAttribute(salute, 3));
+    g.setAttribute("rest", new T.Float32BufferAttribute(rest, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(map, 2));
+    g.setAttribute("_dye", new T.Float32BufferAttribute(dye, 4));
+    // The skin is cut along its texture seams, so smooth across them.
+    const sums = new Map(),
+      key = (i) => rest.slice(3 * i, 3 * i + 3).map((x) => Math.round(x * 2e4)).join();
+    g.computeVertexNormals();
+    const normal = g.attributes.normal;
+    from.forEach((_, i) => {
+      const k = key(i);
+      if (!sums.has(k)) sums.set(k, new T.Vector3());
+      sums.get(k).add(v.fromBufferAttribute(normal, i));
+    });
+    from.forEach((_, i) => {
+      const sum = v.copy(sums.get(key(i)));
+      if (sum.length() > 0.5) normal.setXYZ(i, ...sum.normalize().toArray());
+    });
+    return g;
+  }
+  const texture = actor.getObjectByName("Body0").material.map;
+  const distant = bake(2);
+  shade(distant, texture, pixels, look, build, wool);
+  return {
+    body: bake(1),
+    texture,
+    dyes: dyeing(look, build, "rest", wool),
+    wear,
+    distant: [distant, wear],
+    staff: carrying ? flag(actor) : null,
+  };
 }
 
-// At distance cluster vertices in 6 cm cells, sampling the same GLB textures.
-// Keep separate cells for adjacent garments so shoes, faces and hair stay distinct.
-function simplify(parts, pixels) {
+// What the dyes in people.js come to at each point, for the far crowd.
+function shade(g, texture, pixels, look, build, wool) {
+  const size = 512;
+  if (!pixels.has(texture)) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(texture.image, 0, 0, size, size);
+    pixels.set(texture, ctx.getImageData(0, 0, size, size).data);
+  }
+  const data = pixels.get(texture),
+    { uv, _dye, rest } = g.attributes,
+    colors = [],
+    kinds = [],
+    c = new T.Color();
+  const { hair, skin, main } = tints(look);
+  for (let i = 0; i < uv.count; i++) {
+    const at =
+      4 *
+      ((Math.floor(size * uv.getX(i)) & (size - 1)) +
+        size * (Math.floor(size * uv.getY(i)) & (size - 1)));
+    c.setRGB(
+      data[at] / 255,
+      data[at + 1] / 255,
+      data[at + 2] / 255,
+      T.SRGBColorSpace,
+    );
+    const light = (c.r + c.g + c.b) / 3,
+      y = rest.getY(i);
+    const flesh = c.r - c.b > 0.12 && c.r > 0.14;
+    let kind = light > 0.3 ? 5 : light > 0.05 ? 6 : 7;
+    if (_dye.getX(i) > 0.5 && light < 0.06 && y > build.tie[0]) c.copy(main);
+    else if (_dye.getW(i) > 0.5) c.copy(main).multiplyScalar(0.4);
+    else if (_dye.getY(i) > 0.5 && !flesh) {
+      c.multiply(hair);
+      kind = 1;
+    } else if (_dye.getZ(i) > 0.5 && flesh) {
+      c.multiply(skin);
+      kind = 2;
+    } else if (light < 0.028 && y > 0.18) {
+      c.copy(wool).multiplyScalar(0.45 + light * 22);
+      kind = 3;
+    }
+    kinds.push(kind);
+    colors.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.userData.kinds = kinds;
+}
+
+// At distance cluster vertices in 6 cm cells. Robe, skin and hair
+// keep cells of their own, so that their edges stay distinct.
+function simplify(parts) {
   const pos = [],
     colors = [],
     motion = [],
     indices = [];
   const c = new T.Color();
-  for (const [g, map] of parts) {
-    if (map && !pixels.has(map)) {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 256;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(map.image, 0, 0, 256, 256);
-      pixels.set(map, ctx.getImageData(0, 0, 256, 256).data);
-    }
-    const { position: p, uv, color } = g.attributes;
+  for (const g of parts) {
+    const { position: p, color } = g.attributes;
     const cells = new Map(),
       ids = [];
-    const data = pixels.get(map);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         y = p.getY(i),
@@ -313,7 +350,8 @@ function simplify(parts, pixels) {
       const key =
         Math.round(x * 16) +
         128 * Math.round(y * 16) +
-        16384 * Math.round(z * 16);
+        16384 * Math.round(z * 16) +
+        2097152 * (g.userData.kinds?.[i] ?? 0);
       let cell = cells.get(key);
       if (!cell) {
         cell = {
@@ -329,24 +367,7 @@ function simplify(parts, pixels) {
         };
         cells.set(key, cell);
       }
-      if (map) {
-        const offset =
-          4 *
-          ((Math.floor(256 * uv.getX(i)) & 255) +
-            256 * (Math.floor(256 * uv.getY(i)) & 255));
-        c.setRGB(
-          data[offset] / 255,
-          data[offset + 1] / 255,
-          data[offset + 2] / 255,
-          T.SRGBColorSpace,
-        );
-        if (color)
-          c.setRGB(
-            c.r * color.getX(i),
-            c.g * color.getY(i),
-            c.b * color.getZ(i),
-          );
-      } else c.fromBufferAttribute(color, i);
+      c.fromBufferAttribute(color, i);
       cell.n++;
       cell.x += x;
       cell.y += y;
@@ -385,14 +406,17 @@ export function fillStands(pitch, create, houses) {
   const cheer = { value: 0 },
     pixels = new Map(),
     fabrics = new Map();
-  function material(map, colors) {
-    if (fabrics.has(map)) return fabrics.get(map);
+  function material(map, dyes) {
+    const key = dyes ?? map;
+    if (fabrics.has(key)) return fabrics.get(key);
     const m = new T.MeshLambertMaterial({
       map,
-      vertexColors: colors,
+      vertexColors: !map,
       side: T.DoubleSide,
     });
+    m.customProgramCacheKey = () => (dyes ? "dyed supporter" : "supporter");
     m.onBeforeCompile = (shader) => {
+      dyes?.(shader);
       Object.assign(shader.uniforms, { matchTime: clock, cheer });
       shader.vertexShader =
         "attribute vec3 salute; uniform float matchTime, cheer;\n" +
@@ -414,17 +438,23 @@ export function fillStands(pitch, create, houses) {
 `,
         );
     };
-    fabrics.set(map, m);
+    fabrics.set(key, m);
     return m;
   }
   const looks = [0, 1, 2, 5, 8, 9, 12, 10, 3, 4, 7, 8, 11, 13, 14, 15];
   const batches = seats().map((places, i) => {
     const house = houses[+(i >= 8)];
-    const { parts, staff } = poseStudent(create, looks[i], house, i % 8);
-    function batch(g, map) {
+    const { body, texture, dyes, wear, distant, staff } = poseStudent(
+      create,
+      looks[i],
+      house,
+      i % 8,
+      pixels,
+    );
+    function batch(g, map, dyes) {
       const mesh = new T.InstancedMesh(
         g,
-        material(map, !!g.attributes.color),
+        material(map, dyes),
         places.length,
       );
       mesh.name = house.name + " supporters";
@@ -432,8 +462,8 @@ export function fillStands(pitch, create, houses) {
       root.add(mesh);
       return mesh;
     }
-    const close = parts.map(([g, map]) => batch(g, map));
-    const far = batch(simplify(parts, pixels), null);
+    const close = [batch(body, texture, dyes), batch(wear, null)];
+    const far = batch(simplify(distant), null);
     const flags = staff ? batch(staff, banner(house)) : null;
     if (flags) flags.name = house.name + " flags";
     return { places, close, far, flags };

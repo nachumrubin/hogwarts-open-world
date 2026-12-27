@@ -202,7 +202,7 @@ async function check() {
         () =>
           debug.scene
             .getObjectByName("Express dining saloon")
-            .children.filter((c) => c.userData.student).length === 6,
+            .children.filter((c) => /^Person /.test(c.name)).length === 6,
       );
       assert.ok(
         await p.evaluate(() => {

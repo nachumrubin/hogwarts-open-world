@@ -289,9 +289,12 @@ def relax(quats, hips):
     """The library's idle is a fighter's stance. Stand him square, at ease."""
     q = quats["Hips"]; yaw = np.arctan2(*(rot(q, [0, 0, 1.0]).mean(0)[[0, 2]])); back = np.array([0, np.sin(-yaw / 2), 0, np.cos(yaw / 2)]); quats["Hips"] = mul(back, q)
     hips = (hips - hips.mean(0)) * [0.6, 0.6, 0.6] + X[0] - [0, 0.012, 0]
+    return plant(quats, hips, lambda sign, c: c + [-sign * 0.035, 0, 0.03 * sign], 0.16)
+def plant(quats, hips, where, splay):
+    """Put both feet flat where asked, and bend the knees to suit."""
     for s, sign in (("L", 1), ("R", -1)):
-        a, b, c = (X[at[n + s]] for n in ("Thigh", "Shin", "Foot")); l1, l2 = np.linalg.norm(b - a), np.linalg.norm(c - b); out = sign * 0.16
-        hip = hips + rot(quats["Hips"], a - X[0]); goal = c + [-sign * 0.035, 0, 0.03 * sign]; d = goal - hip; D = np.minimum(np.linalg.norm(d, axis=1, keepdims=True), (l1 + l2) * 0.9995); d /= np.linalg.norm(d, axis=1, keepdims=True)
+        a, b, c = (X[at[n + s]] for n in ("Thigh", "Shin", "Foot")); l1, l2 = np.linalg.norm(b - a), np.linalg.norm(c - b); out = sign * splay
+        hip = hips + rot(quats["Hips"], a - X[0]); goal = where(sign, c); d = goal - hip; D = np.minimum(np.linalg.norm(d, axis=1, keepdims=True), (l1 + l2) * 0.9995); d /= np.linalg.norm(d, axis=1, keepdims=True)
         side = np.array([np.cos(out), 0, -np.sin(out)]); fore = np.cross(side, -d); fore /= np.linalg.norm(fore, axis=1, keepdims=True); fore *= np.sign(fore[:, 2:])
         along = (l1 ** 2 + D ** 2 - l2 ** 2) / (2 * D); u1 = d * along + fore * np.sqrt(np.maximum(0, l1 ** 2 - along ** 2)); u2 = d * D - u1
         side = np.repeat(side[None], len(d), 0); ex = np.array([[1.0, 0, 0]])
@@ -339,6 +342,31 @@ def cast(t, quats, hips):
     for n, a_ in (("FingersR", 1.0), ("TipsR", 1.2)):
         axis = np.cross(X[at["FingersR"]] - X[at["HandR"]], [0, 0, 1.0]); quats[n] = np.array([mul(quats[n][i], about(axis, who["grip"] * a_ * up[i])) for i in range(len(t))])
 done["Greet"] = acted(3.4, wave); done["Wave wand"] = acted(2.8, cast); facts["Greet"] = facts["Wave wand"] = {}
+# ---- sitting: on a bench 0.455 m high, knees together, the robe tucked under and laid over the knees
+UNIT = SIZE / np.ptp(P[:, 1]); BENCH = 0.455
+def grasp(quats, hips, s, goal, out_):
+    """Reach for a point with the wrist. The elbow goes towards `out_`."""
+    _, wp = forward(quats, hips); a = wp["Arm" + s]; l1, l2 = (np.linalg.norm(X[at[q + s]] - X[at[p + s]]) for p, q in (("Arm", "Forearm"), ("Forearm", "Hand")))
+    d = goal - a; D = np.minimum(np.linalg.norm(d, axis=1, keepdims=True), (l1 + l2) * 0.998); d /= np.linalg.norm(d, axis=1, keepdims=True); side = np.array(out_, float) - d * (d @ np.array(out_, float))[:, None]; side /= np.linalg.norm(side, axis=1, keepdims=True)
+    along = (l1 ** 2 + D ** 2 - l2 ** 2) / (2 * D); elbow = a + d * along + side * np.sqrt(np.maximum(0, l1 ** 2 - along ** 2)); full = np.ones(len(a))
+    aim(quats, hips, "Arm" + s, "Forearm" + s, elbow - a, full); aim(quats, hips, "Forearm" + s, "Hand" + s, a + d * D - elbow, full)
+def seated(quats, hips, lap):
+    hips = (hips - hips.mean(0)) * 0.5 + [0, BENCH + 0.112 * UNIT + X[0][1] - X[at["ThighL"]][1], X[0][2] - 0.02]; long = X[at["ThighL"]][1] - X[at["ShinL"]][1]
+    quats["Hips"] = np.repeat([about((1, 0, 0), -0.05)], len(hips), 0); quats, hips = plant(quats, hips, lambda sign, c: np.array([sign * 0.085, c[1], X[0][2] + long - 0.03]), 0.05)
+    for s, e in (("L", 1), ("R", -1)):
+        if lap: grasp(quats, hips, s, np.array([e * 0.085, BENCH + 0.245 * UNIT, long * 0.62 + 0.02 * e]), (e * 0.8, -0.5, -0.45)); aim(quats, hips, "Hand" + s, "Fingers" + s, (-e * 0.35, -0.42, 1), np.ones(len(hips)))
+    # The robe, in the model's own units from the waist: where each strip bends and ends.
+    dip = (BENCH / UNIT + 0.112 - (X[at["ShinL"]][1] / UNIT)); on = lambda z: 0.105 - dip * z / 0.43
+    lap_x = 0.125 if skirt.any() else 0.19  # over a skirt the two fronts nearly meet
+    path = {"Back": [(0, -0.09, -0.19), (0, -0.1, 0.04), (0, -0.1, 0.3)], "BackL": [(0.17, -0.09, -0.16), (0.17, -0.1, 0.07), (0.165, -0.105, 0.3)], "SideL": [(0.25, -0.07, 0.1), (0.225, -0.06, 0.3), (0.205, -0.2, 0.45)], "FrontL": [(lap_x, on(0.3), 0.32), (lap_x, on(0.5) - 0.02, 0.53), (lap_x, -0.4, 0.56)]}
+    path |= {n.replace("L", "R"): [(-a, b, c) for a, b, c in v] for n, v in path.items() if n != "Back"}
+    for n, x0, z0, x1, z1 in HANG:
+        rest = [np.array([x0 + (x1 - x0) * k, l, z0 + (z1 - z0) * k]) for l in LEVEL for k in [(LEVEL[0] - l) / (LEVEL[0] - LEVEL[3])]]; here = rest[0]; above = np.array([0, 0, 0, 1.0])
+        for i in range(3):
+            step = rest[i + 1] - rest[i]; goal = unit(np.array(path[n][i]) - here); q = between(step, goal); quats[f"{n}{i + 1}"] = np.repeat([mul(inv(above), q)], len(hips), 0); above = q; here = here + goal * np.linalg.norm(step)
+    return quats, hips
+times, quats, hips = acted(5.0, lambda *a: None); done["Sit"] = (times, *seated(quats, hips, True))
+times, quats, hips = done["Talk"]; done["Sit talk"] = (times, *seated({n: q.copy() for n, q in quats.items()}, hips, False)); facts["Sit"] = facts["Sit talk"] = {}
 print({n: (round(float(c[0][-1]), 2), facts[n]) for n, c in done.items()}, "ratio", round(ratio, 3))
 
 # ---- levels of detail: shorter lists of triangles over the same points

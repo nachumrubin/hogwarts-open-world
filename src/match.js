@@ -4,7 +4,7 @@ import { fieldTeams } from "./roster";
 import { scene, clock, camera } from "./kit";
 import { cos, sin, PI, clamp, hypot, abs, smooth, mix } from "./land";
 import { houses, loadRider } from "./skyLife";
-import { loadSchool } from "./students";
+import { loadPeople, loadSchool } from "./students";
 import { fillStands } from "./supporters";
 import { group, halo, V } from "./sculpt";
 import { wingBeat } from "./quidditch";
@@ -200,10 +200,11 @@ function loadAssets() {
     }),
     loadRider(),
     loadSchool(),
+    loadPeople(),
   ]);
 }
 
-function setup(pitch, [stadium, quaffle, iron, snitch, template, create]) {
+function setup(pitch, [stadium, quaffle, iron, snitch, template, create, people]) {
   stadium.rotation.y = -PI / 2;
   pitch.add(stadium, quaffle, snitch);
   const squads = fieldTeams(pitch, template, create);
@@ -229,7 +230,7 @@ function setup(pitch, [stadium, quaffle, iron, snitch, template, create]) {
   pitch.add(track);
   pitch.updateMatrixWorld();
   return {
-    supporters: fillStands(pitch, create, houses),
+    supporters: fillStands(pitch, people, houses),
     squads,
     quaffle,
     snitch,

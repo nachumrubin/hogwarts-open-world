@@ -16,6 +16,10 @@ const SKIN = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0x9e8571, 0xeccdb6].map((c
 // Distances at which the simpler shapes take over.
 const NEAR = 13, FAR = 38, CLOTH = 45;
 
+export function tints(look) {
+  return { hair: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]), skin: SKIN[look.skin], main: new T.Color(HOUSE[look.house][0]) };
+}
+
 const cast = new Map();
 export function loadPerson(id) {
   if (!cast.has(id)) {
@@ -28,12 +32,21 @@ export function loadPerson(id) {
 // Where the mouth and tie are, in metres on the standing model. Each file can say so itself.
 const BUILD = { lips: [0, 1.537, 0.034, 0.0125], tie: [1.316, 0.029], mouth: 1.48 };
 function dyed(material, look, build) {
-  const m = material.clone(), [main, stripe] = HOUSE[look.house].map((c) => new T.Color(c));
+  const m = material.clone();
+  m.onBeforeCompile = dyeing(look, build);
+  m.customProgramCacheKey = () => "person";
+  return m;
+}
+// The same dyes for any material. A mesh that was baked in a pose keeps its standing shape in `rest`.
+// A supporter's robe is dyed too, in the colour `wool`.
+export function dyeing(look, build, rest = "position", wool = null) {
+  const [main, stripe] = HOUSE[look.house].map((c) => new T.Color(c));
   const own = { house_: { value: main }, stripe_: { value: stripe }, hair_: { value: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]) }, skin_: { value: SKIN[look.skin] }, lips_: { value: new T.Vector4(...build.lips) }, cut_: { value: new T.Vector3(...build.tie, build.mouth) } };
-  m.onBeforeCompile = (s) => {
+  if (wool) own.wool_ = { value: wool };
+  return (s) => {
     Object.assign(s.uniforms, own);
-    s.vertexShader = "attribute vec4 _dye;varying vec4 vDye;varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vDye=_dye;vRest=position;");
-    s.fragmentShader = "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    s.vertexShader = (rest === "position" ? "" : `attribute vec3 ${rest};`) + "attribute vec4 _dye;varying vec4 vDye;varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n vDye=_dye;vRest=${rest};`);
+    s.fragmentShader = (wool ? "uniform vec3 wool_;" : "") + "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
  vec3 c_=diffuseColor.rgb;float l_=dot(c_,vec3(.333)),warm_=c_.r-c_.b;
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
  // Calm the painted blush, but leave the lips their colour.
@@ -49,15 +62,16 @@ function dyed(material, look, build) {
  float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(cut_.x,vRest.y)*step(abs(vRest.x),cut_.y);
  float band_=smoothstep(.3,.36,abs(fract((vRest.y+vRest.x*.9)*21.)-.5));
  c_=mix(c_,mix(house_,stripe_,band_)*(.35+l_*17.),tie_);
+${wool ? ROBE : ""}
  // The robe is lined in the house colour.
- c_=mix(c_,house_*(.3+l_*14.),smoothstep(.4,.6,vDye.a)*.85);
+ c_=mix(c_,house_*(.3+l_*14.),smoothstep(.4,.6,vDye.a)*(gl_FrontFacing?.85:0.));
  // Inside the mouth, and the inner side of the cheeks behind it.
  c_=mix(c_,vec3(.07,.012,.012),max(smoothstep(.02,.45,min(vDye.r,vDye.a)),gl_FrontFacing?0.:step(.5,vDye.b)*step(cut_.z,vRest.y)*step(distance(vRest.xy,lips_.xy),.036)));
  diffuseColor.rgb=c_;`);
   };
-  m.customProgramCacheKey = () => "person";
-  return m;
 }
+// Only the robe is near black below the neck, apart from shoes and hair.
+const ROBE = " c_=mix(c_,wool_*(.45+l_*22.),smoothstep(.034,.02,l_)*smoothstep(.16,.2,vRest.y)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*step(lips_.y-.09,vRest.y))*(1.-tie_));";
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
 
 function prepare({ scene: model, animations }) {
@@ -93,7 +107,7 @@ function prepare({ scene: model, animations }) {
     const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let playing, slack = 0;
     return {
-      actor, modern: true,
+      actor, modern: true, look, build,
       pose(dt, moving, gathering, t, pace, override) {
         const moment = (t + number * 7.7) % 36;
         const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? acts.Idle;
@@ -109,7 +123,9 @@ function prepare({ scene: model, animations }) {
         mixer.update(dt);
         const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
         levels.forEach((m, i) => { m.visible = i === level; });
-        live(dt, t, level === 0, name === "Talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
+        live(dt, t, level === 0, name === "Talk" || name === "Sit talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
+        // Seated, the clip itself lays the robe over the knees.
+        if (name.startsWith("Sit")) return;
         if (d < CLOTH) { hang(dt, slack > 0.5); slack = 0; } else slack += dt;
       },
     };
