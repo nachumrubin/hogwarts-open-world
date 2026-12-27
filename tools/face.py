@@ -119,7 +119,7 @@ def face(who, F, P, N, UV, G, dye):
     T = dict(P=[], C=[], F=[], open=[], tongue=[]); n = 0; lipz = who["lipfront"] * MM
     def part(p, f, colour, jaw, lift=None):
         nonlocal n; T["P"].append(p); T["C"].append(np.broadcast_to(colour, (len(p), 3)).astype(float)); T["F"].append(f + n); T["open"].append(drop(p) * jaw); T["tongue"].append(np.zeros_like(p) if lift is None else lift); n += len(p)
-    def hollow(u, v): a, b = (u - 0.5) * np.pi, (v - 0.5) * np.pi; return np.c_[mx + 28.5 * MM * np.sin(a), my - 5 * MM + 17 * MM * np.sin(b) * np.maximum(0.25, np.cos(a)) ** 0.4, lipz - 10 * MM - 38 * MM * np.cos(a) * np.cos(b) - 7.5 * MM * np.sin(a) ** 2]
+    def hollow(u, v): a, b = (u - 0.5) * np.pi, (v - 0.5) * np.pi; return np.c_[mx + 28.5 * MM * np.sin(a), my - 5 * MM + who.get("hollow", 17) * MM * np.sin(b) * np.maximum(0.25, np.cos(a)) ** 0.4, lipz - 10 * MM - 38 * MM * np.cos(a) * np.cos(b) - 7.5 * MM * np.sin(a) ** 2]
     p, f = patch(16, 12, hollow); part(p, f, np.c_[0.13 - 0.1 * ramp(0, 30 * MM, lipz - 14 * MM - p[:, 2])] * [1, 0.24, 0.24], (1 - ramp(my - 14 * MM, my - 2 * MM, p[:, 1]))[:, None])
     arch = lambda x: lipz - 7.5 * MM - 30 * x ** 2
     for top in (True, False):

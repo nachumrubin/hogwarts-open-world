@@ -12,7 +12,7 @@ const slotOf = (number) => (number * 17) % 39;
 // Classmates who have been recast with a new model, by which of the four they
 // are. Crowds that are baked into one mesh, the match and the dining car still
 // use the old ones.
-const RECAST = { 1: ["boy", 1.75], 2: ["girl", 1.65] };
+const RECAST = { 0: ["girl2", 1.65], 1: ["boy", 1.75], 2: ["girl", 1.65] };
 export async function loadPeople() {
   const [create, ...made] = await Promise.all([loadSchool(), ...Object.values(RECAST).map(([id]) => loadPerson(id))]);
   const recast = Object.fromEntries(Object.entries(RECAST).map(([slot, [, height]], i) => [slot, (number, style) => made[i](number, newLook(number, style, height))]));

@@ -126,6 +126,8 @@ trunk = (1 - arm) * ~leg * ~robe * ~skirt; JY = {n: who["joints"][n][1] for n in
 hips, s1, s2, chest, neck = stack(y, [(JY["Spine1"] - 0.02, 0.09), (JY["Spine2"] - 0.01, 0.07), (JY["Chest"] - 0.01, 0.07), (JY["Neck"] + 0.015, 0.03)])
 # The jaw goes with the head, so the neck gives way along a slope.
 head = ramp(who["jaw"], who["jaw"] + 0.05, y + 0.55 * z) * (y > JY["Neck"] - 0.02)
+if "curls" in who:  # a bob hangs beside the neck, and turns with the head
+    head = np.maximum(head, ramp(who["curls"], who["curls"] + 0.012, y) * ramp(0.075, 0.09, np.hypot(x, np.minimum(0, z + 0.0) * 1.15)) * (z < 0.06))
 collar = ramp(0.05, 0.17, side) * 0.5 * (y > JY["Chest"]) * (y < JY["Neck"] + 0.02)
 for name, w in (("Hips", hips), ("Spine1", s1), ("Spine2", s2), ("Neck", neck)): add(name, trunk * w * (1 - head))
 add("Chest", trunk * chest * (1 - collar) * (1 - head)); add("Clavicle", trunk * chest * collar * (1 - head), True); add("Head", trunk * head)

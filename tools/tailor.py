@@ -52,8 +52,8 @@ def rim(F):
     W = weld[F]; a = np.r_[W[:, 0], W[:, 1], W[:, 2]]; b = np.r_[W[:, 1], W[:, 2], W[:, 0]]; own = np.r_[F[:, 0], F[:, 1], F[:, 2]], np.r_[F[:, 1], F[:, 2], F[:, 0]]; M = weld.max() + 1; lone = ~np.isin(a * M + b, b * M + a) & (a != b); return np.c_[own[0][lone], own[1][lone]]
 
 # ---- loose hairs: follow each from its tip until it stops being a thread
-lo, hi, back_ = cut["hairs"]
-for _ in range(14):
+lo, hi, back_ = cut.get("hairs", (0, 0, 0))
+for _ in range(14 if "hairs" in cut else 0):
     W = weld[F]; c = weld.max() + 1; Q = np.zeros((c, 3)); Q[weld] = P; e = np.r_[W[:, :2], W[:, 1:], W[:, ::2]]; d = np.linalg.norm(Q[e[:, 0]] - Q[e[:, 1]], axis=1) + 1e-9
     used = np.unique(W); used = used[(Q[used, 1] > lo) & (Q[used, 1] < hi) & (Q[used, 2] > back_) & (Q[used, 2] < 0.05) & (np.abs(Q[used, 0]) > 0.04)]; near_ = coo_matrix((np.ones(len(d)), (e[:, 0], e[:, 1])), (c, c)).tocsr(); near_.data[:] = 1; i_, j_ = near_.nonzero(); near_ = coo_matrix((np.linalg.norm(Q[i_] - Q[j_], axis=1) + 1e-9, (i_, j_)), (c, c)).tocsr()
     head_ = W[(np.abs(Q[W].mean(1)[:, 1] - (lo + hi) / 2) < (hi - lo) / 2 + 0.06)]
@@ -72,6 +72,17 @@ for _ in range(14):
     ink_ = ink[np.minimum(big - 1, (UV[r[:, 0]] % 1 * big).astype(int))[:, 1], np.minimum(big - 1, (UV[r[:, 0]] % 1 * big).astype(int))[:, 0]].sum(1); same = UV[r[np.argsort(ink_)[len(r) // 2], 0]]
     k = more(np.r_[P[r[:, 0]], P[r[:, 1]], mid[None]], np.r_[N[r[:, 0]], N[r[:, 1]], face[None]], np.repeat(same[None], 2 * len(r) + 1, 0)); weld[k:k + len(r)] = weld[r[:, 0]]; weld[k + len(r):k + 2 * len(r)] = weld[r[:, 1]]
     i = np.arange(len(r)); F = np.r_[F, np.c_[k + len(r) + i, k + i, np.full(len(r), k + 2 * len(r))]]; print("hair trimmed", Q[start].round(3), steps[stop - 1].round(3), "girth", g[:stop + 1].round(3), "ring", len(r))
+
+# ---- skin colour that was painted on the collar by mistake: white again
+if "collar" in cut:
+    ex, ey, slope, up = cut["collar"]; m = P[F].mean(1); wiped = 0
+    for t in F[(m[:, 1] > ey - 0.02) & (m[:, 1] < up + 0.02) & (m[:, 2] > 0) & (np.abs(m[:, 0]) < 0.08)]:
+        uv = UV[t] % 1 * big; a, b, c = uv; det = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(det) < 1e-6: continue
+        gx, gy = np.meshgrid(np.arange(int(uv[:, 0].min()) - 1, int(uv[:, 0].max()) + 3), np.arange(int(uv[:, 1].min()) - 1, int(uv[:, 1].max()) + 3)); gx = np.clip(gx, 0, big - 1); gy = np.clip(gy, 0, big - 1)
+        w1 = ((gx - a[0]) * (c[1] - a[1]) - (gy - a[1]) * (c[0] - a[0])) / det; w2 = ((b[0] - a[0]) * (gy - a[1]) - (b[1] - a[1]) * (gx - a[0])) / det; p = P[t[0]] + w1[..., None] * (P[t[1]] - P[t[0]]) + w2[..., None] * (P[t[2]] - P[t[0]]); e = 2 / max(4, abs(det) ** 0.5)
+        ok = (w1 > -e) & (w2 > -e) & (w1 + w2 < 1 + e) & (p[..., 1] > ey) & (p[..., 1] < up) & (np.abs(p[..., 0]) > ex + (p[..., 1] - ey) * slope + 0.003); q = ink[gy, gx].astype(int); ok &= (q[..., 0] - q[..., 2] > 9) & (q.sum(-1) > 200); ink[gy[ok], gx[ok]] = (247, 246, 247); wiped += ok.sum()
+    base = Image.fromarray(ink); print("collar wiped", wiped)
 
 # ---- take out the front of the skirt, and whatever closes the bell from below
 top, hem, open_ = cut["waistband"], cut["hem"], cut["legs"]; half = cut["front"]
@@ -102,7 +113,7 @@ for s in (1, -1):
     q = r[P[r[:, 0], 0] * s > 0]; mid = P[q[:, 0]].mean(0); last = None; flesh = np.array([[full - 80 + 30, 130]]) / big
     for h in np.linspace(cut["sock"], cut["thigh"], 7):
         t = (h - cut["sock"]) / (cut["thigh"] - cut["sock"]); at = np.array([mid[0] + (s * cut["hipwidth"] - mid[0]) * t, h, mid[2] + (0.0 - mid[2]) * t]); new = []
-        for v in (q[:, 0], q[:, 1]): d = (P[v] - mid) * [1, 0, 1]; new.append((at + d * (0.95 - 0.24 * min(1, 2 * t)), d / np.maximum(1e-9, np.linalg.norm(d, axis=1, keepdims=True)), np.repeat(flesh, len(v), 0)))
+        for v in (q[:, 0], q[:, 1]): d = (P[v] - mid) * [1, 0, 1]; new.append((at + d * (0.95 - cut.get("taper", 0.24) * min(1, 2 * t)), d / np.maximum(1e-9, np.linalg.norm(d, axis=1, keepdims=True)), np.repeat(flesh, len(v), 0)))
         k = more(np.r_[new[0][0], new[1][0]], np.r_[new[0][1], new[1][1]], np.r_[new[0][2], new[1][2]], 3); i = np.arange(len(q)); a, b = k + i, k + len(q) + i
         if last: F = np.r_[F, np.c_[last[1], last[0], a], np.c_[last[1], a, b]]
         last = (a, b)
