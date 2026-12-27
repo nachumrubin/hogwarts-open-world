@@ -12,6 +12,9 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from face import face
+
 FPS = 30
 COMPONENT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 TYPE = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}
@@ -145,7 +148,7 @@ order = np.argsort(-G, 1)[:, :4]; weight = np.take_along_axis(G, order, 1); weig
 tone = np.array(base.resize((2048, 2048), Image.BOX)).astype(float); px = (UV % 1 * 2047).astype(int); r_, g_, b_ = tone[px[:, 1], px[:, 0]].T
 Y, X_, Z = P[:, 1], np.abs(P[:, 0]), P[:, 2]; lum = (r_ + g_ + b_) / 3; T_ = who["tie"]; E_ = who["eyes"]
 tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] > 0.5; eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
-skin = (skull | ((h * arm)[weld] > 0.3)); hair = skull & ~eyes
+neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3)); hair = skull & ~eyes
 inner = robe[weld] & ((N[:, [0, 2]] * P[:, [0, 2]]).sum(1) < 0)
 dye = (np.c_[tie, hair, skin, inner] * 255).astype("u1")
 
@@ -196,6 +199,10 @@ UV = fresh
 
 # ---- metres, standing on the ground
 k = SIZE / (P[:, 1].max() - P[:, 1].min()); floor_ = P[:, 1].min(); place_ = lambda v: (v - [0, floor_, 0]) * k; V = place_(P); X = place_(pos)
+
+# ---- a face that moves, for when he is near
+look = face(who["face"], F, V.copy(), N, UV, G[weld], dye.astype(float)); count_ = len(V); V, N, UV, full = look["P"], look["N"], look["UV"], look["G"]; N = N / np.maximum(1e-6, np.linalg.norm(N, axis=1, keepdims=True)); dye = np.round(look["dye"]).astype("u1")
+order_ = np.argsort(-full, 1)[:, :4]; weight_ = np.take_along_axis(full, order_, 1); weight_ /= weight_.sum(1, keepdims=True)
 
 # ---- clips
 folder = os.path.dirname(library); lib = json.load(open(library)); lread = reader(lib, open(os.path.join(folder, lib["buffers"][0]["uri"]), "rb").read())
@@ -326,9 +333,9 @@ print({n: (round(float(c[0][-1]), 2), facts[n]) for n, c in done.items()}, "rati
 
 # ---- levels of detail: shorter lists of triangles over the same points
 with tempfile.TemporaryDirectory() as d:
-    for n, a in (("p", V.astype("<f4")), ("a", np.c_[N, UV].astype("<f4")), ("i", F.astype("<u4"))): a.tofile(os.path.join(d, n))
+    for n, a in (("p", V[:count_].astype("<f4")), ("a", np.c_[N, UV][:count_].astype("<f4")), ("i", F.astype("<u4"))): a.tofile(os.path.join(d, n))
     subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lods.mjs"), d, *map(str, who["levels"])], check=True)
-    LOD = [F] + [np.fromfile(os.path.join(d, f"o{i}"), "<u4").reshape(-1, 3) for i in range(len(who["levels"]))]
+    LOD = [look["F"]] + [np.fromfile(os.path.join(d, f"o{i}"), "<u4").reshape(-1, 3) for i in range(len(who["levels"]))]
 print("triangles", [len(l) for l in LOD])
 
 # ---- write
@@ -342,13 +349,24 @@ def put(a, kind, target_=None, bounds=False, normalized=False):
 f32 = lambda a: np.asarray(a, "f4")
 def jpeg(im, size, quality):
     b = io.BytesIO(); im.resize((size, size), Image.LANCZOS).save(b, "JPEG", quality=quality, subsampling=0); return view(b.getvalue())
-w8 = np.floor(weight[weld] * 255 + 0.5).astype(int); w8[:, 0] += 255 - w8.sum(1)
+w8 = np.floor(weight_ * 255 + 0.5).astype(int); w8[:, 0] += 255 - w8.sum(1)
 attributes = {"POSITION": put(f32(V), "VEC3", 34962, True), "NORMAL": put(np.c_[np.round(N * 127), np.zeros(len(N))].astype("i1"), "VEC3", 34962, normalized=True), "TEXCOORD_0": put(np.round(UV * 65535).astype("u2"), "VEC2", 34962, normalized=True),
-              "JOINTS_0": put(order[weld].astype("u1"), "VEC4", 34962), "WEIGHTS_0": put(w8.astype("u1"), "VEC4", 34962, normalized=True), "_DYE": put(dye, "VEC4", 34962, normalized=True)}
+              "JOINTS_0": put(order_.astype("u1"), "VEC4", 34962), "WEIGHTS_0": put(w8.astype("u1"), "VEC4", 34962, normalized=True), "_DYE": put(dye, "VEC4", 34962, normalized=True)}
 bind = np.repeat(np.eye(4, dtype="f4")[None], len(names), 0); bind[:, 3, :3] = -X
 accessors_bind = put(bind.reshape(-1, 16), "MAT4")
 gnodes = [{"name": n, "translation": (X[i] - (X[parent[i]] if parent[i] >= 0 else 0)).tolist()} | ({"children": [k for k in range(len(names)) if parent[k] == i]} if i in parent else {}) for i, n in enumerate(names)]
-gnodes += [{"name": "Body" + str(i), "mesh": i, "skin": 0} for i in range(len(LOD))]
+def sparse(d):
+    """Only the points that move are written."""
+    hit = np.flatnonzero(np.abs(d).max(1) > 2e-5); accessors.append({"componentType": 5126, "count": len(d), "type": "VEC3", "min": np.minimum(0, d[hit].min(0)).tolist(), "max": np.maximum(0, d[hit].max(0)).tolist(),
+        "sparse": {"count": len(hit), "indices": {"bufferView": view(hit.astype("u2").tobytes()), "componentType": 5123}, "values": {"bufferView": view(f32(d[hit]).tobytes())}}}); return len(accessors) - 1
+faces_ = [{"POSITION": sparse(look["blink"])}, {"POSITION": sparse(look["open"])}]
+# Eyes and mouth ride on the head bone.
+def shade(P, F): n = np.zeros_like(P); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); [np.add.at(n, F[:, k], c) for k in range(3)]; return n / np.maximum(1e-12, np.linalg.norm(n, axis=1, keepdims=True))
+E_, M_ = look["eyes"], look["mouth"]; skull_ = X[at["Head"]]; tri = lambda F: put(F.ravel().astype("u2"), "SCALAR", 34963)
+inner_ = [{"name": "Eyes", "primitives": [{"attributes": {"POSITION": put(f32(E_["P"] - skull_), "VEC3", 34962, True), "NORMAL": put(f32(shade(E_["P"], E_["F"])), "VEC3", 34962), "TEXCOORD_0": put(f32(E_["UV"]), "VEC2", 34962), "COLOR_0": put(f32(np.repeat(E_["C"][:, None], 3, 1)), "VEC3", 34962)}, "indices": tri(E_["F"]), "material": 1}]},
+          {"name": "Mouth", "primitives": [{"attributes": {"POSITION": put(f32(M_["P"] - skull_), "VEC3", 34962, True), "NORMAL": put(f32(shade(M_["P"], M_["F"])), "VEC3", 34962), "COLOR_0": put(f32(M_["C"]), "VEC3", 34962)}, "indices": tri(M_["F"]), "material": 2, "targets": [{"POSITION": put(f32(M_[k]), "VEC3", None, True)} for k in ("open", "tongue")]}], "extras": {"targetNames": ["open", "tongue"]}}]
+gnodes += [{"name": "Body" + str(i), "mesh": i, "skin": 0} for i in range(len(LOD))] + [{"name": "Eyes", "mesh": len(LOD)}, {"name": "Mouth", "mesh": len(LOD) + 1}]
+gnodes[at["Head"]].setdefault("children", []).extend([len(gnodes) - 2, len(gnodes) - 1])
 animations = []
 for name, (times, quats, hips) in done.items():
     s, c = [], []; clock = put(f32(times), "SCALAR", bounds=True)
@@ -357,8 +375,8 @@ for name, (times, quats, hips) in done.items():
     animations.append({"name": name, "samplers": s, "channels": c, "extras": {k: v for k, v in facts[name].items() if k == "speed"}})
 images = [{"bufferView": jpeg(base, SHEET, 90), "mimeType": "image/jpeg"}, {"bufferView": jpeg(normal, SHEET, 86), "mimeType": "image/jpeg"}]
 out = {"asset": {"version": "2.0", "generator": "tools/cast.py", "extras": {"animation": "Quaternius Universal Animation Library, CC0"}}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": [0] + [len(names) + i for i in range(len(LOD))]}], "nodes": gnodes,
-       "meshes": [{"primitives": [{"attributes": attributes, "indices": put(l.ravel().astype("u2"), "SCALAR", 34963), "material": 0}]} for l in LOD], "skins": [{"joints": list(range(len(names))), "inverseBindMatrices": accessors_bind, "skeleton": 0}],
-       "materials": [{"name": "Person", "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 0.84}, "normalTexture": {"index": 1}}],
+       "meshes": [{"primitives": [{"attributes": attributes, "indices": put(l.ravel().astype("u2"), "SCALAR", 34963), "material": 0} | ({"targets": faces_} if i == 0 else {})]} | ({"extras": {"targetNames": ["blink", "open"]}} if i == 0 else {}) for i, l in enumerate(LOD)] + inner_, "skins": [{"joints": list(range(len(names))), "inverseBindMatrices": accessors_bind, "skeleton": 0}],
+       "materials": [{"name": "Person", "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 0.84}, "normalTexture": {"index": 1}}, {"name": "Eyes", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.12}}, {"name": "Mouth", "doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.85}}],
        "textures": [{"source": 0}, {"source": 1}], "images": images, "animations": animations, "accessors": accessors, "bufferViews": views}
 while len(buffer) % 4: buffer.append(0)
 out["buffers"] = [{"byteLength": len(buffer)}]; text = json.dumps(out, separators=(",", ":")).encode(); text += b" " * (-len(text) % 4)

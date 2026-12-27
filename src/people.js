@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { camera } from "./kit";
 import { robe } from "./player/Student";
+import { eyeMaterial, face } from "./face";
 
 const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1c], Ravenclaw: [0x1b3a78, 0x9a7a4c], Slytherin: [0x17573a, 0xa9b1b5] };
 const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c) => new T.Color(c));
@@ -40,6 +41,8 @@ function dyed(material, look) {
  c_=mix(c_,mix(house_,stripe_,band_)*(.35+l_*17.),tie_);
  // The robe is lined in the house colour.
  c_=mix(c_,house_*(.3+l_*14.),smoothstep(.4,.6,vDye.a)*.85);
+ // Inside the mouth, and the inner side of the cheeks behind it.
+ c_=mix(c_,vec3(.07,.012,.012),max(smoothstep(.02,.45,min(vDye.r,vDye.a)),gl_FrontFacing?0.:step(.5,vDye.b)*step(1.48,vRest.y)));
  diffuseColor.rgb=c_;`);
   };
   m.customProgramCacheKey = () => "person";
@@ -50,15 +53,18 @@ const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshS
 function prepare({ scene: model, animations }) {
   const materials = new Map();
   let material;
-  model.traverse((o) => { if (o.isMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
+  model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
   const speed = animations.find((c) => c.name === "Walk").userData?.speed ?? 1.02;
   return (number, look) => {
     const key = [look.house, look.hair, look.skin].join();
     if (!materials.has(key)) materials.set(key, dyed(material, look));
-    const actor = clone(model), bones = {}, levels = [];
+    const actor = clone(model), bones = {}, levels = [], gaze = eyeMaterial();
+    let eyes, mouth;
     actor.traverse((o) => {
       if (o.isBone) bones[o.name] = o;
-      if (!o.isMesh) return;
+      if (o.name === "Eyes") { eyes = o; o.material = gaze; }
+      if (o.name === "Mouth") mouth = o;
+      if (!o.isSkinnedMesh) return;
       o.material = materials.get(key);
       o.castShadow = o.receiveShadow = true;
       o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.3);
@@ -74,7 +80,7 @@ function prepare({ scene: model, animations }) {
     wand.translateY(0.1);
     wand.visible = false;
     bones.FingersR.add(wand);
-    const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3();
+    const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let playing, slack = 0;
     return {
       actor, modern: true,
@@ -93,6 +99,7 @@ function prepare({ scene: model, animations }) {
         mixer.update(dt);
         const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
         levels.forEach((m, i) => { m.visible = i === level; });
+        live(dt, t, level === 0, name === "Talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
         if (d < CLOTH) { hang(dt, slack > 0.5); slack = 0; } else slack += dt;
       },
     };
