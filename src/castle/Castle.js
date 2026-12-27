@@ -5,6 +5,7 @@ import { scene, camera, clock } from "../kit";
 import { locators, seeded } from "../land";
 import { rooms, roomAt, deckUnder, boxRoom, roundRoom, outer, level } from "./Frame";
 import { daylight, fetchStone } from "./Stone";
+import { fetchFurniture } from "./Served";
 import { entranceHall } from "./EntranceHall";
 import { greatHall } from "./GreatHall";
 import { grandStaircase, swing, carry, flights, GS } from "./Staircases";
@@ -76,7 +77,7 @@ export function hogwarts() {
     get deep() { return deep; },
     update(dt, p, say) {
       const away = Math.hypot(p.x + 300, p.z + 185);
-      if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); } }
+      if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); } }
       swing(clock.value);
       viewer.value.set(p.x, p.y, p.z);
       room = roomAt(p.x, p.y, p.z) ?? null;

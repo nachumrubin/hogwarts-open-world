@@ -5,6 +5,7 @@ import { Room, PALE, FIRE } from "./Room";
 import { level, flat, shell } from "./Frame";
 import { STONE, WOOD, DARK, GOLD, BRASS, IRON, torch, bench, table, chair, bookcase, chandelier, solidAt, rug, armour } from "./Props";
 import { post } from "./Staff";
+import { figure } from "./Served";
 
 const { sin, cos, PI, abs, floor, hypot } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
 const MID = -195.5, LONG = 17.6, HALF = 7.3;
@@ -46,7 +47,7 @@ function classroom({ name, place, n, side, wall = "wall", tone = STONE, gloom = 
   room.sit = [];
   if (desks) for (const [i, u] of [4.6, 7.4, 10.2].entries()) for (const s of [-1, 1]) {
     const z = MID + s * 3.3;
-    m.at(X(u), F, z, ahead, () => { table(m, 3.6, 0.75, 0.78, 0xd8c0a4); m.at(0, 0, -0.85, 0, () => bench(m, 3.4)); });
+    m.at(X(u), F, z, ahead, () => { table(m, 3.6, 0.75); m.at(0, 0, -0.85, 0, () => bench(m, 3.4)); });
     solidAt(X(u), F, z, 0.75, 0.75, 3.6); solidAt(X(u - 0.85), F, z, 0.4, 0.45, 3.4);
     for (const k of [-1, 1]) {
       const seat = z + k * (0.75 + 0.15 * ((i + n) % 3));
@@ -115,13 +116,8 @@ export function classrooms(hang) {
       chalk(c, [curl(-1.5, 0, 0.7, 1, 0, 6), curl(-1.5, 0, 0.35), scrawl(0, 0.45, 2), scrawl(0, 0.05, 1.7, 1.4), scrawl(0, -0.35, 1.9, 0.7)], 0xe0c890);
       m.at(X(7.6), F, MID, 0, () => { rug(m, 8.6, 5.4, 0x233c54, 0xc0742c); });
       for (const [i, [u, v]] of [[4.6, -4.4], [8, 4.4], [10.9, -4.4]].entries()) {
-        const g = new T.Group(), straw = lambert(0xb7913f), sack = lambert(0x8a6f4a), wood = lambert(0x4a3220), red = lambert(0xa13a22);
-        const put = (geo, mat, x, y, z, rx = 0, rz = 0) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); g.add(o); };
-        put(new T.CylinderGeometry(0.06, 0.08, 2, 8), wood, 0, 1, 0); put(new T.CylinderGeometry(0.27, 0.22, 0.75, 12), sack, 0, 1.25, 0); put(new T.SphereGeometry(0.2, 12, 9), sack, 0, 1.86, 0);
-        put(new T.CylinderGeometry(0.045, 0.045, 1.7, 8), wood, 0, 1.5, 0, 0, PI / 2); for (const s of [-1, 1]) { put(new T.ConeGeometry(0.13, 0.3, 8), straw, s * 0.86, 1.5, 0, 0, s * PI / 2); }
-        put(new T.ConeGeometry(0.3, 0.3, 10), straw, 0, 0.82, 0); put(new T.TorusGeometry(0.13, 0.025, 6, 18), red, 0, 1.3, 0.25);
-        g.position.set(X(u), F, MID + v); room.extras.push(g);
-        room.updates.push((dt, p, t) => { const near = hypot(p.x - g.position.x, p.z - g.position.z) < 2.4; g.rotation.y += dt * (near ? 7 : (t + i * 5) % 9 < 1.6 ? 5 : 0.3); });
+        const g = figure(room, "dummy", X(u), F, MID + v, 0.42), at = V(X(u), F, MID + v);
+        room.updates.push((dt, p, t) => { const near = hypot(p.x - at.x, p.z - at.z) < 2.4; g.rotation.y += dt * (near ? 7 : (t + i * 5) % 9 < 1.6 ? 5 : 0.3); });
         solidAt(X(u), F, MID + v, 0.6, 1.8, 0.6);
       }
       for (const [u, s] of [[1.5, -1], [1.5, 1], [12.4, 1]]) { m.at(X(u), F, s < 0 ? z0 + 0.6 : z1 - 0.6, s < 0 ? 0 : PI, () => armour(m)); solidAt(X(u), F, s < 0 ? z0 + 0.6 : z1 - 0.6, 0.7, 2, 0.7); }
@@ -134,7 +130,7 @@ export function classrooms(hang) {
       const { room, m, F, X, z0, z1, back } = c;
       chalk(c, [...[0, 1, 2, 3, 4].map((i) => scrawl(-2.3, 0.65 - i * 0.32, 2.1, 0.7 + i * 0.2)), [[0.3, -0.55], [2.3, -0.55]], ...[0, 1, 2, 3, 4].map((i) => [[0.5 + i * 0.4, -0.55], [0.5 + i * 0.4, -0.3 + 0.2 * (i % 3)]])]);
       for (const s of [-1, 1]) for (const u of [1.5, 5.8, 10.6]) hang(room, X(u), F + (u === 1.5 ? 2.2 : 4), s < 0 ? z0 : z1, s < 0 ? 0 : PI, u === 1.5 ? 1.3 : 0.9, u === 1.5 ? 1.7 : 1.1);
-      for (const s of [-1, 1]) { m.at(X(16.9), F, MID + s * 5.9, back, () => bookcase(m, 2, 3.8)); m.lathe("marble", STONE, X(12.9), F, MID + s * 5.6, [[0.3, 0], [0.3, 0.1], [0.2, 0.2], [0.2, 1], [0.28, 1.1]], 12).lathe("marble", STONE, X(12.9), F + 1.1, MID + s * 5.6, [[0.16, 0], [0.26, 0.16], [0.09, 0.28], [0.15, 0.44], [0.14, 0.58], [0.02, 0.7]], 12); solidAt(X(12.9), F, MID + s * 5.6, 0.6, 1.8, 0.6); }
+      for (const s of [-1, 1]) { m.at(X(16.9), F, MID + s * 5.9, back, () => bookcase(m, 2, 3.8)); m.lathe("marble", STONE, X(12.9), F, MID + s * 5.6, [[0.3, 0], [0.3, 0.1], [0.2, 0.2], [0.2, 1], [0.28, 1.1]], 12).at(X(12.9), F + 1.1, MID + s * 5.6, s < 0 ? 0 : PI, () => m.stand("bust")); solidAt(X(12.9), F, MID + s * 5.6, 0.6, 1.8, 0.6); }
       for (let i = 0; i < 9; i++) m.box("plain", 0xd9c79c, X(12.6 - i * 0.7), F + 0.02 + 0.015 * (i % 2), MID + 0.12 * sin(i), 0.72, 0.012, 0.7);
       m.at(X(13), F + 0.12, MID, 0, () => m.lathe("plain", 0xc9b586, 0, 0, 0, [[0.11, -0.4], [0.11, 0.4]], 10), 1, PI / 2);
     }),

@@ -42,7 +42,7 @@ function feast(m, length, seedling) {
     for (const s of [-1, 1]) {
       const k = r();
       m.at(u + (r() - 0.5) * 0.06, 0.79, s * 0.39, r() * 6.28, () => m.stand(k < 0.42 ? "platter" : k < 0.84 ? "breakfast" : "pancakes"));
-      m.lathe("gilt", GOLD, u + 0.31, 0.785, s * 0.33, [[0.045, 0], [0.015, 0.03], [0.015, 0.07], [0.045, 0.1], [0.05, 0.17], [0.04, 0.165], [0, 0.12]], 7);
+      m.at(u + 0.31, 0.785, s * 0.33, r() * 6.28, () => m.stand("goblet"));
     }
     if (i % 4 === 1) m.at(u + 0.39, 0.79, 0, r() * 6.28, () => m.stand("pancakes"), 1.12);
     if (i % 4 === 3) m.lathe("gilt", GOLD, u + 0.39, 0.785, 0, [[0.07, 0], [0.11, 0.08], [0.1, 0.16], [0.05, 0.24], [0.06, 0.32], [0.035, 0.31], [0, 0.2]], 10);
@@ -99,7 +99,7 @@ export function greatHall() {
       m.box("timber", STONE, 0, 0.74, 0, long, 0.09, 1.25).box("timber", 0xb0a090, 0, 0.62, 0, long - 0.6, 0.14, 0.9);
       for (let u = -long / 2 + 0.8; u < long / 2; u += 4.04) m.box("timber", 0xb0a090, u, 0.31, 0, 0.22, 0.62, 0.9).box("timber", 0xb0a090, u, 0.06, 0, 0.3, 0.12, 1.1);
       feast(m, long, 331 + i * 77);
-      for (const s of [-1, 1]) m.at(0, 0, s * 1.02, 0, () => bench(m, long, "timber", 0xd8ccc0));
+      for (const s of [-1, 1]) m.at(0, 0, s * 1.02, 0, () => bench(m, long));
     });
     solidAt(X, F, z, long, 0.75, 1.1);
     for (const s of [-1, 1]) wall(X, z + s * 1.02, long, 0.34, F, F + 0.44);
@@ -117,7 +117,7 @@ export function greatHall() {
     feast(m, 16, 905);
   });
   solidAt(-227.2, F + D, mid, 1.2, 0.75, 17);
-  for (let i = -5; i <= 5; i++) m.at(-225.6, F + D, mid + i * 1.5, -Math.PI / 2, () => { if (i) chair(m, 1.6); else { chair(m, 2.3, GOLD, 0x5a1a55); m.box("gilt", GOLD, 0, 2.1, -0.24, 0.6, 0.5, 0.06).ball("gilt", GOLD, 0, 2.5, -0.24, 0.3); } });
+  for (let i = -5; i <= 5; i++) m.at(-225.6, F + D, mid + i * 1.5, -Math.PI / 2, () => { chair(m, i ? 1.6 : 2.3, i ? undefined : [GOLD, 0.75]); });
   // The owl lectern.
   m.at(-231.4, F + D, mid, -Math.PI / 2, () => {
     m.lathe("gilt", GOLD, 0, 0, 0, [[0.36, 0], [0.34, 0.08], [0.1, 0.16], [0.07, 0.5], [0.11, 0.62], [0.06, 0.75], [0.12, 0.9]], 14);

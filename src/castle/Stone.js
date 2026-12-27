@@ -116,6 +116,34 @@ void main(){vec3 v=normalize(cameraPosition-vAt),n=normalize(vN);float r=pow(1.-
   return mats;
 }
 
+// The same light, for the modelled furniture in Served.js, which is drawn many at a time.
+const VERT_MANY = `varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;varying vec4 vDye;
+#ifdef COARSE
+attribute vec3 color;
+#endif
+#ifdef USE_INSTANCING
+attribute vec4 dye;
+#endif
+void main(){mat4 k=modelMatrix;vDye=vec4(0.);
+#ifdef USE_INSTANCING
+ k=k*instanceMatrix;vDye=dye;
+#endif
+ vec4 w=k*vec4(position,1.);vAt=w.xyz;mat3 q=mat3(k);vN=normalize(q*(normal/vec3(dot(q[0],q[0]),dot(q[1],q[1]),dot(q[2],q[2]))));vUv=uv;vC=vec3(1.);
+#ifdef COARSE
+ vC=color;
+#endif
+ gl_Position=projectionMatrix*viewMatrix*w;}`;
+const FRAG_MANY = FRAG.replace("uniform float clock,bump", "varying vec4 vDye;uniform float mean,glow;uniform float clock,bump").replace("vec3 q=(vAt+N", `
+#ifndef MAPPED
+ c*=gain;
+#endif
+ c=mix(c,vDye.rgb*dot(c,vec3(.3,.6,.1))/mean,vDye.a);
+ vec3 q=(vAt+N`).replace(" gl_FragColor=vec4(o,1.);", " o+=c*glow;\n gl_FragColor=vec4(o,1.);");
+export const furnished = (room, map, { gain = 1.5, sheen = 0.08, mean = 0.1, glow = 0 }) => new T.ShaderMaterial({
+  name: "Castle furniture", defines: map ? { MAPPED: 1 } : { COARSE: 1 }, vertexShader: VERT_MANY, fragmentShader: FRAG_MANY,
+  uniforms: { ...room.mats.plain.uniforms, gain: { value: gain }, sheen: { value: sheen }, mean: { value: mean }, glow: { value: glow }, ...(map && { map: { value: map } }) },
+});
+
 // Leaded windows, as seen from inside: bright by day and a dim blue by night.
 let panes;
 function paneMaterial() {

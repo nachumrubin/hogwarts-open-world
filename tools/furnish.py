@@ -17,6 +17,26 @@ KINDS = {
     "breakfast": dict(size=0.42, axis=0, levels=[6000, 1500, 600], picture=1024),
     "pancakes": dict(size=0.34, axis=0, levels=[5000, 1200, 480], picture=1024),
     "knight": dict(size=2.02, axis=1, levels=[15000, 4500, 1100], picture=1024, lift=(0.42, 0)),
+    # Furniture. fit: metres across, up and through, so a mason can stretch it to its place. row: which row of a sheet of bottles.
+    "chair": dict(size=1.62, axis=1, levels=[6000, 1500, 420], picture=1024),
+    "armchair": dict(fit=(.96, 1.04, .9), levels=[6000, 1700, 480], picture=1024),
+    "sofa": dict(fit=(2.2, .84, .95), levels=[8000, 2200, 600], picture=1024),
+    "bookcase": dict(fit=(1, 1, 1), levels=[9000, 2600], picture=1024, card=(400, 360)),
+    "desk": dict(fit=(1, 1, 1), levels=[5000, 1200, 300], picture=1024),
+    "bench": dict(fit=(1, 1, 1), levels=[4000, 1000, 240], picture=1024),
+    "torch": dict(size=.88, axis=1, levels=[5000, 1400, 420], picture=512, turn="wall"),
+    "chandelier": dict(size=1.88 / .87, axis=0, levels=[6500, 2400, 900], picture=512, still=True),
+    "goblet": dict(size=.17, axis=1, levels=[2400, 500, 130], picture=512),
+    "cauldron": dict(size=1, axis=0, levels=[1316, 700, 260], picture=512),
+    "phials": dict(size=.24, axis=1, levels=[4000, 1500, 420], picture=1024, row=1),
+    "potions": dict(size=.24, axis=1, levels=[4000, 1500, 420], picture=1024, row=0),
+    "trunk": dict(fit=(1.1, .5, .54), levels=[6000, 1600, 400], picture=1024),
+    "fireplace": dict(fit=(3.6, 4.75, 1.3), levels=[16000, 5000, 1100], picture=1024),
+    "oven": dict(fit=(2.87, 3.2, 2), levels=[14000, 4000, 1000], picture=1024),
+    "dummy": dict(size=1.9, axis=1, levels=[12000, 4000, 1000], picture=1024, still=True),
+    "crystal": dict(size=1, axis=1, levels=[1514, 800, 300], picture=1024),
+    "broom": dict(size=1.95, axis=2, levels=[5100, 1500, 400], picture=512, turn="broom"),
+    "bust": dict(size=.78, axis=1, levels=[7000, 2000, 500], picture=512),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
 # The jester's joints, in his own units, given for his left. The last figure is how far a bone's flesh reaches.
@@ -59,7 +79,19 @@ def weigh():
 def strongest(W):
     J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w /= w.sum(1, keepdims=True)
     w = np.where(w < .03, 0, w); return J.astype("u1"), (w / w.sum(1, keepdims=True)).astype("<f4")
-scale = K["size"] / np.ptp(P[:, K["axis"]]); base = np.array([0 if K.get("bones") else (P[:, 0].min() + P[:, 0].max()) / 2, P[:, 1].min(), 0 if K.get("bones") else (P[:, 2].min() + P[:, 2].max()) / 2])
+if K.get("turn") == "wall":      # held out from the wall behind it, along z
+    P, N = (np.stack([a[:, 2], a[:, 1], -a[:, 0]], 1) for a in (P, N))
+if K.get("turn") == "broom":     # lying along z with its twigs behind, its bend upright
+    a, c = np.linalg.svd(P[:, :2] - P[:, :2].mean(0), full_matrices=False)[2][0], P[:, :2].mean(0); a = a if a[0] > 0 else -a
+    P, N = (np.stack([q[:, 2], q[:, :2] @ [-a[1], a[0]], -(q[:, :2] @ a)], 1).astype("<f4") for q in (P, N))
+if "row" in K:                   # four bottles of the eight, set side by side
+    t = P[F.reshape(-1, 3)].mean(1); mid = np.ptp(P[:, 1]) / 2 + P[:, 1].min(); mine = (t[:, 1] > mid) == bool(K["row"]); F = F.reshape(-1, 3)[mine].ravel()
+    keep, F = np.unique(F, return_inverse=True); F = F.ravel().astype("<u4"); P, N, UV = P[keep].copy(), N[keep], UV[keep]
+    x = np.sort(P[:, 0]); gaps = np.argsort(-np.diff(x))[:3]; cut = np.sort((x[gaps] + x[gaps + 1]) / 2); which = np.searchsorted(cut, P[:, 0]); tall = np.ptp(P[:, 1])
+    for i in range(4): q = which == i; P[q, 0] += (i - 1.5) * .2 * tall / K["size"] - (P[q, 0].min() + P[q, 0].max()) / 2; P[q, 1] -= P[q, 1].min()
+fit = np.array(K["fit"]) / np.ptp(P, 0) if "fit" in K else None
+if "fit" in K: K["size"], K["axis"] = np.ptp(P[:, 1]), 1
+scale = K["size"] / np.ptp(P[:, K["axis"]]); still = K.get("bones") or K.get("still"); base = np.array([0 if still else (P[:, 0].min() + P[:, 0].max()) / 2, P[:, 1].min(), 0 if still else (P[:, 2].min() + P[:, 2].max()) / 2])
 Q = ((P - base) * scale).astype("<f4")
 if K.get("bones"):
     from face import face
@@ -78,6 +110,9 @@ if K["levels"]:
         subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lods.mjs"), d, *map(str, K["levels"])], check=True)
         LEVELS = [np.fromfile(f"{d}/o{i}", "<u4") for i in range(len(K["levels"]))]
 
+if K.get("turn") == "wall": Q[:, 2] -= Q[:, 2].min()
+if fit is not None: Q = (Q * fit).astype("<f4"); N = N / fit; N = (N / np.linalg.norm(N, axis=1, keepdims=True)).astype("<f4")
+
 out, views, accessors = bytearray(), [], []
 def view(b, t=None):
     while len(out) % 4: out.append(0)
@@ -86,7 +121,7 @@ def accessor(a, kind_, t=34962):
     c = {"<f4": 5126, "<u2": 5123, "<u4": 5125, "|u1": 5121}[a.dtype.str]
     accessors.append({"bufferView": view(a.tobytes(), t), "componentType": c, "count": len(a), "type": kind_, **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if kind_ == "VEC3" else {})}); return len(accessors) - 1
 def picture(ref, size, lift=None):
-    v = doc["bufferViews"][doc["images"][doc["textures"][ref["index"]]["source"]]["bufferView"]]; o = v.get("byteOffset", 0)
+    v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
     im = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((size, size), Image.LANCZOS)
     if lift: a = np.asarray(im).astype(float) * lift[0] + lift[1]; im = Image.fromarray((255 * (1 - np.exp(-a / 255 * 1.15)) / (1 - np.exp(-1.15))).clip(0, 255).astype("u1"))
     global FLAT; FLAT = im.resize((256, 256), Image.BOX) if not K.get("bones") else None
@@ -105,6 +140,14 @@ for i, f in enumerate(LEVELS):
         at["COLOR_0"] = accessor(np.where(LOOK["dye"][keep][:, :1] > 128, [[.09, .012, .012]], [[1., 1, 1]]).astype("<f4"), "VEC3")
         more["targets"] = [{"POSITION": accessor(LOOK[k][keep].astype("<f4"), "VEC3")} for k in ("blink", "open")]; about["extras"] = {"targetNames": ["blink", "open"]}
     meshes.append({"name": f"L{i}", "primitives": [{"attributes": at, "indices": accessor(f, "SCALAR", 34963), "material": 0, **more}], **about}); print(kind, "level", i, len(f) // 3)
+if K.get("card"): # From afar, a plain box with a picture of its front.
+    W, H = K["card"]; full = Image.open(io.BytesIO(blob[(v := doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][m["pbrMetallicRoughness"]["baseColorTexture"]["index"]])]["bufferView"]])["byteOffset"]:v["byteOffset"] + v["byteLength"]])).convert("RGB"); art = np.asarray(full).astype(float)
+    t = F.reshape(-1, 3); rng = np.random.default_rng(1); p, u, n_ = Q[t], UV[t], np.cross(Q[t[:, 1]] - Q[t[:, 0]], Q[t[:, 2]] - Q[t[:, 0]]); lo, hi = Q.min(0), Q.max(0); area = np.abs(n_[:, 2]) / 2; k = rng.choice(len(t), 4000000, p=area / area.sum()); w = rng.random((len(k), 2)); w = np.where(w.sum(1, keepdims=True) > 1, 1 - w, w); w = np.c_[1 - w.sum(1), w]
+    at, uv = np.einsum("ij,ijk->ik", w, p[k]), np.einsum("ij,ijk->ik", w, u[k]); px = ((at[:, 0] - lo[0]) / (hi[0] - lo[0]) * W).astype(int).clip(0, W - 1); py = ((hi[1] - at[:, 1]) / (hi[1] - lo[1]) * H).astype(int).clip(0, H - 1); o_ = np.argsort(at[:, 2]); h_, w_ = art.shape[:2]
+    front = np.full((H, W, 3), 12.); deep = np.full((H, W), 0.); c = art[(uv[:, 1] % 1 * h_).astype(int) % h_, (uv[:, 0] % 1 * w_).astype(int) % w_]; front[py[o_], px[o_]] = c[o_]; deep[py[o_], px[o_]] = (at[o_, 2] - lo[2]) / (hi[2] - lo[2])
+    front *= (.35 + .65 * np.clip(deep, 0, 1))[..., None]; f = io.BytesIO(); Image.fromarray(front.clip(0, 255).astype("u1")).save(f, "JPEG", quality=84); images.append({"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"})
+    (a, b, c0), (d_, e, z) = lo, hi; box = [([(a, b, z), (d_, b, z), (d_, e, z), (a, e, z)], (0, 0, 1), [(0, 1), (1, 1), (1, 0), (0, 0)]), ([(a, b, c0), (a, b, z), (a, e, z), (a, e, c0)], (-1, 0, 0), [(.004, .97)] * 4), ([(d_, b, z), (d_, b, c0), (d_, e, c0), (d_, e, z)], (1, 0, 0), [(.004, .97)] * 4), ([(a, e, z), (d_, e, z), (d_, e, c0), (a, e, c0)], (0, 1, 0), [(.004, .97)] * 4)]
+    meshes.append({"name": "L2", "primitives": [{"attributes": {"POSITION": accessor(np.array([q for s_ in box for q in s_[0]], "<f4"), "VEC3"), "NORMAL": accessor(np.array([s_[1] for s_ in box for _ in range(4)], "<f4"), "VEC3"), "TEXCOORD_0": accessor(np.array([q for s_ in box for q in s_[2]], "<f4"), "VEC2")}, "indices": accessor(np.array([i * 4 + j for i in range(4) for j in (0, 1, 2, 0, 2, 3)], "<u2"), "SCALAR", 34963), "material": 1}]})
 nodes = [{"name": q["name"], "mesh": i, **({"skin": 0} if K.get("bones") else {})} for i, q in enumerate(meshes)]; g = {"asset": {"version": "2.0"}, "scene": 0, "nodes": nodes, "meshes": meshes}; roots = list(range(len(nodes)))
 if K.get("bones"):
     first = len(nodes); names = [b[0] for b in BONES]; at = [(np.array(b[2]) - base) * scale for b in BONES]
@@ -124,7 +167,7 @@ if K.get("bones"):
     I = np.tile(np.eye(4, dtype="<f4"), (len(BONES), 1, 1)); I[:, 3, :3] = -np.array(at); accessors.append({"bufferView": view(I.tobytes()), "componentType": 5126, "count": len(BONES), "type": "MAT4"})
     g["skins"] = [{"joints": list(range(first, first + len(BONES))), "inverseBindMatrices": len(accessors) - 1}]; roots.append(first)
 g.update(scenes=[{"nodes": roots}], accessors=accessors, bufferViews=views, images=images, samplers=[{}], textures=[{"source": i, "sampler": 0} for i in range(len(images))],
-         materials=[{"doubleSided": kind in ("knight", "clatter"), "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": .7}, **({"normalTexture": {"index": 1}} if K.get("normal") else {})}] + ([{"doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .45}}] if K.get("bones") else []))
+         materials=[{"doubleSided": kind in ("knight", "clatter"), "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": .7}, **({"normalTexture": {"index": 1}} if K.get("normal") else {})}] + ([{"doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .45}}] if K.get("bones") else [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0, "roughnessFactor": .8}}] if K.get("card") else []))
 while len(out) % 4: out.append(0)
 g["buffers"] = [{"byteLength": len(out)}]; j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4)
 os.makedirs(os.path.dirname(target), exist_ok=True)

@@ -3,17 +3,14 @@
 import * as T from "three";
 import { wall } from "./Frame";
 
-const { sin, cos, PI } = Math;
+const { sin, cos, PI, max, min, round } = Math;
 export const STONE = 0xffffff, WOOD = 0xffffff, DARK = 0x9a8d80, IRON = 0x1d1b1c, GOLD = 0xb98a34, BRASS = 0x8c6a2c;
 export const HOUSE = { Gryffindor: [0x6d0f16, 0xb9832a], Hufflepuff: [0xb98a18, 0x17130f], Ravenclaw: [0x14285e, 0x8a6a3c], Slytherin: [0x0d4028, 0x9aa4a6] };
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 export function torch(room, x, y, z, yaw, power = 7) {
   const X = x + sin(yaw) * 0.42, Z = z + cos(yaw) * 0.42;
-  room.m.at(x, y, z, yaw, (m) => {
-    m.box("plain", IRON, 0, -0.1, 0.03, 0.16, 0.5, 0.05).beam("plain", IRON, [0, -0.22, 0.04], [0, 0.02, 0.4], 0.045);
-    m.lathe("plain", IRON, 0, 0, 0.42, [[0.02, -0.3], [0.06, -0.05], [0.15, 0.1], [0.17, 0.14], [0.12, 0.12]], 8);
-  });
+  room.m.at(x, y - 0.55, z, yaw, (m) => m.stand("torch"));
   room.flame(X, y + 0.27, Z, 0.2, power);
 }
 // A standing iron candelabrum.
@@ -24,14 +21,22 @@ export function branch(room, x, y, z, h = 1.7, arms = 5) {
   });
   room.lamp(x, y + h + 0.4, z, 4);
 }
+// A ring of oak on chains, with four thick candles of its own and thinner ones between.
+const THICK = [-157, -86, 17.6, 108].map((a) => (a * PI) / 180);
 export function chandelier(room, x, y, z, r, drop, count = 12) {
-  room.m.at(x, y, z, 0, (m) => {
-    m.lathe("plain", IRON, 0, 0, 0, [[r, 0], [r + 0.05, 0.06], [r, 0.12], [r - 0.05, 0.06], [r, 0]], 24);
-    for (let i = 0; i < 4; i++) { const a = (i * PI) / 2; m.beam("plain", IRON, [sin(a) * r, 0.06, cos(a) * r], [0, r * 0.9, 0], 0.035); }
-    m.beam("plain", IRON, [0, r * 0.9, 0], [0, drop, 0], 0.05);
-  });
-  for (let i = 0; i < count; i++) { const a = (i / count) * PI * 2; room.candle(x + sin(a) * r, y + 0.45, z + cos(a) * r); }
+  if (r > 1.6) for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2 + 0.4; ring(room, x + sin(a) * r * 0.62, y + i * 0.75, z + cos(a) * r * 0.62, r * 0.52, drop - i * 0.75); }
+  else ring(room, x, y, z, r, drop);
   room.lamp(x, y + 0.4, z, 5 + count * 0.8);
+}
+function ring(room, x, y, z, r, drop) {
+  const tall = min(1, drop / (r * 1.86)), top = r * 1.84 * tall;
+  room.m.at(x, y, z, 0, (m) => { m.stand("chandelier"); }, V(r, r * tall, r));
+  if (drop - top > 0.05) room.m.beam("plain", IRON, [x, y + top, z], [x, y + drop, z], 0.05);
+  for (const [i, a] of THICK.entries()) {
+    room.flame(x + sin(a) * r * 0.98, y + 0.76 * r * tall + 0.05, z + cos(a) * r * 0.98, 0.085);
+    const next = THICK[(i + 1) % 4] + (i === 3 ? PI * 2 : 0);
+    for (const k of [1 / 3, 2 / 3]) { const b = a + (next - a) * k; room.candle(x + sin(b) * r * 0.96, y + 0.24 * r * tall + 0.3, z + cos(b) * r * 0.96); }
+  }
 }
 // A pair of oak doors, or one, studded and strapped with iron. `ajar` swings the leaves inwards.
 export function door(m, w, h, { ajar = 0, frame = true, colour = 0xd8c8b8 } = {}) {
@@ -78,36 +83,26 @@ export function rail(m, w, mat = "marble", h = 1.02, posts = true) {
   for (let i = 0; i < n; i++) m.lathe(mat, STONE, ((i + 0.5) / n - 0.5) * w, 0.14, 0, [[0.06, 0], [0.05, 0.1], [0.105, 0.28], [0.045, 0.56], [0.065, h - 0.28]], 5);
   if (posts) for (const s of [-1, 1]) m.box(mat, STONE, (s * w) / 2, h * 0.55, 0, 0.42, h * 1.1, 0.42, "d").ball(mat, STONE, (s * w) / 2, h * 1.1 + 0.16, 0, 0.36);
 }
-export function bench(m, w, wood = "oak", tone = DARK) { m.box(wood, tone, 0, 0.44, 0, w, 0.07, 0.36); for (const s of [-0.47, -0.16, 0.16, 0.47]) m.box(wood, tone, s * w, 0.2, 0, 0.1, 0.41, 0.3); }
-export function chair(m, high = 1.15, colour = WOOD, seat = 0x5b1218) {
-  m.box("oak", colour, 0, 0.45, 0, 0.56, 0.06, 0.52).box("cloth", seat, 0, 0.5, 0, 0.5, 0.07, 0.46);
-  for (const x of [-1, 1]) { m.box("oak", colour, x * 0.25, 0.22, 0.22, 0.06, 0.44, 0.06).box("oak", colour, x * 0.25, high / 2, -0.24, 0.065, high, 0.06); m.ball("oak", colour, x * 0.25, high + 0.04, -0.24, 0.1); }
-  m.box("oak", colour, 0, high - 0.16, -0.24, 0.46, 0.22, 0.045).box("oak", colour, 0, 0.8, -0.24, 0.46, 0.09, 0.04).box("cloth", seat, 0, high * 0.5 + 0.2, -0.21, 0.4, high * 0.32, 0.04);
+// Benches and tables are set end to end to make up the length.
+export function bench(m, w) { const n = max(1, round(w / 1.9)); for (let i = 0; i < n; i++) m.at(((i + 0.5) / n - 0.5) * w, 0, 0, i % 2 ? PI : 0, () => m.stand("bench"), V(w / n, 0.475, 0.42)); }
+// `high`: a plain chair, or one of the taller ones for the staff.
+export function chair(m, high = 1.15, dye) {
+  const s = high > 2 ? V(1.22, 1.16, 1.05) : high > 1.3 ? V(1, 1.12, 1) : V(0.84, 0.86, 0.84);
+  m.at(0, 0, 0.02, 0, () => m.stand("chair", dye), s);
 }
-// A squashy armchair, or a sofa when wide.
-export function armchair(m, w = 0.95, colour = 0x6f1a1c) {
-  m.box("cloth", colour, 0, 0.25, 0.02, w, 0.3, 0.8).box("cloth", colour, 0, 0.46, 0.08, w - 0.32, 0.16, 0.66);
-  m.at(0, 0.38, -0.36, 0, () => { m.box("cloth", colour, 0, 0.38, 0, w - 0.06, 0.82, 0.2); m.lathe("cloth", colour, 0, 0, 0, [[0, 0]], 4); }, 1, -0.16);
-  for (const s of [-1, 1]) { m.box("cloth", colour, s * (w / 2 - 0.08), 0.48, 0.04, 0.2, 0.34, 0.8); m.at(s * (w / 2 - 0.08), 0.66, -0.36, 0, () => m.lathe("cloth", colour, 0, 0, 0, [[0, 0], [0.13, 0], [0.13, 0.8], [0, 0.8]], 10), 1, PI / 2); }
-  for (const x of [-1, 1]) for (const z of [-0.3, 0.34]) m.box("oak", DARK, x * (w / 2 - 0.1), 0.06, z, 0.08, 0.12, 0.08);
+// A buttoned leather armchair, or a sofa when wide.
+export function armchair(m, w = 0.95, colour) {
+  const dye = colour === undefined ? undefined : [colour, 0.8];
+  if (w > 1.6) m.at(0, 0, 0, 0, () => m.stand("sofa", dye), V(w / 2.2, 1, 1)); else m.at(0, 0, 0, 0, () => m.stand("armchair", dye), V(w / 1.02, 1, 1));
 }
-export function table(m, w, d, h = 0.78, colour = WOOD) {
-  m.box("oak", colour, 0, h - 0.035, 0, w, 0.07, d);
-  m.box("oak", colour, 0, h - 0.13, 0, w - 0.2, 0.12, d - 0.2);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) m.lathe("oak", colour, x * (w / 2 - 0.13), 0, z * (d / 2 - 0.13), [[0.06, 0], [0.045, 0.08], [0.075, 0.25], [0.04, 0.45], [0.06, h - 0.1]], 7);
-}
-export function bookcase(m, w, h, d = 0.42, bays = Math.max(1, Math.round(w / 1.3))) {
+export function table(m, w, d, h = 0.78) { const n = max(1, round(w / 2.2)); for (let i = 0; i < n; i++) m.at(((i + 0.5) / n - 0.5) * w, 0, 0, i % 2 ? PI : 0, () => m.stand("desk"), V(w / n, h, d)); }
+export function bookcase(m, w, h, d = 0.42) {
   m.box("oak", DARK, 0, h / 2, -d / 2 + 0.03, w, h, 0.06, "b");
   m.box("oak", DARK, 0, h - 0.05, 0, w + 0.12, 0.16, d + 0.1).box("oak", DARK, 0, 0.09, 0, w + 0.06, 0.18, d + 0.06);
-  for (let i = 0; i <= bays; i++) m.box("oak", DARK, (i / bays - 0.5) * w, h / 2, 0, 0.08, h, d);
-  const rows = Math.floor((h - 0.3) / 0.4), up = (h - 0.3) / rows;
-  for (let j = 0; j < rows; j++) {
-    const y = 0.18 + j * up;
-    m.box("oak", DARK, 0, y, 0, w, 0.045, d);
-    // One painted strip of spines for each shelf.
-    const k = (Math.abs(sin(j * 12.9 + w * 78 + h)) * 43758.5) % 1, r = Math.floor(k * 8) / 8, l = w / 5.2;
-    m.quad("books", 0xffffff, V(-w / 2, y + 0.02, d * 0.3), V(w / 2, y + 0.02, d * 0.3), V(w / 2, y + up * 0.9, d * 0.3), V(-w / 2, y + up * 0.9, d * 0.3), [[k, r], [k + l, r], [k + l, r + 0.122], [k, r + 0.122]]);
-  }
+  for (let i = 0; i <= max(1, round(w / 2)); i++) m.box("oak", DARK, (i / max(1, round(w / 2)) - 0.5) * w, h / 2, 0, 0.08, h, d);
+  // Shelves full of books, stacked and set side by side to fill the frame.
+  const cols = max(1, round(w / 2)), rows = max(1, round((h - 0.3) / 1.55)), a = (w - 0.06) / cols, b = (h - 0.3) / rows;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) m.at(((i + 0.5) / cols - 0.5) * (w - 0.06), 0.18 + j * b, -0.02, 0, () => m.stand("bookcase"), V(a - 0.03, b - 0.02, d * 0.78));
 }
 let spines;
 export function bookSpines() {

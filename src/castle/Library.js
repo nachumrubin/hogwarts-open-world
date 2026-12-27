@@ -27,7 +27,7 @@ export function libraryHall(hang) {
   for (const x of [-277.4, -268.9, -260.4]) for (const z of [-207.8, -201.6]) {
     m.at(x, F4, z, 0, () => {
       table(m, 3.6, 1.3);
-      for (const s of [-1, 1]) for (const u of [-1.1, 0, 1.1]) m.at(u, 0, s * 0.95, s > 0 ? PI : 0, () => chair(m, 1.12, DARK, 0x1c3a2c));
+      for (const s of [-1, 1]) for (const u of [-1.1, 0, 1.1]) m.at(u, 0, s * 0.95, s > 0 ? PI : 0, () => chair(m));
       let n = Math.round(Math.abs(x * 31 + z * 17));
       for (let i = 0; i < 6; i++) { n = (n * 7621 + 1) % 32768; m.at(-1.5 + (n % 100) / 33, 0.8 + (i % 2) * 0.05, ((n >> 5) % 100) / 100 - 0.5, n % 7, () => m.box("cloth", [0x4a1414, 0x1b2f4a, 0x23402a, 0x5a3c18][n % 4], 0, 0, 0, 0.26, 0.055, 0.36)); }
       m.lathe("gilt", GOLD, 0, 0.78, 0, [[0.13, 0], [0.12, 0.02], [0.03, 0.05], [0.03, 0.3], [0.06, 0.32]], 9);

@@ -80,17 +80,16 @@ export function commonRoom(hang) {
   // The fire.
   const FY = PI, [fx, fz] = onWall(FY, r - 0.45);
   m.at(fx, F7, fz, 0, () => {
-    m.box("trim", STONE, -1.35, 1.1, 0, 0.7, 2.2, 1).box("trim", STONE, 1.35, 1.1, 0, 0.7, 2.2, 1).box("trim", STONE, 0, 2.35, 0.05, 3.7, 0.36, 1.2).box("wall", STONE, 0, 4.9, -0.12, 2.8, 4.9, 0.8);
-    m.box("plain", 0x0b0807, 0, 1.05, -0.36, 2, 2.1, 0.12).box("trim", 0xb0a79a, 0, 0.06, 0.5, 3.4, 0.12, 1.7);
-    m.beam("oak", 0x3a2a20, [-0.6, 0.28, 0.05], [0.55, 0.24, -0.1], 0.2).beam("oak", 0x3a2a20, [-0.5, 0.25, -0.15], [0.6, 0.34, 0.12], 0.17).beam("oak", 0x2c211a, [-0.3, 0.44, 0.1], [0.35, 0.5, -0.12], 0.15);
-    for (const s of [-1, 1]) { m.beam("plain", IRON, [s * 0.75, 0, 0.35], [s * 0.75, 0.62, 0.35], 0.06).ball("gilt", GOLD, s * 0.75, 0.68, 0.35, 0.13); m.lathe("gilt", GOLD, s * 1.5, 2.53, 0.3, [[0.09, 0], [0.03, 0.06], [0.03, 0.3], [0.07, 0.34]], 8); room.candle(fx + s * 1.5, F7 + 3.16, fz + 0.3); }
+    m.at(0, 0, 0.1, 0, () => m.stand("fireplace")).box("wall", STONE, 0, 5.95, -0.1, 2.25, 2.6, 0.75);
+    m.beam("oak", 0x3a2a20, [-0.6, 0.42, 0.1], [0.55, 0.38, -0.05], 0.2).beam("oak", 0x3a2a20, [-0.5, 0.39, -0.1], [0.6, 0.48, 0.17], 0.17).beam("oak", 0x2c211a, [-0.3, 0.58, 0.15], [0.35, 0.64, -0.07], 0.15);
+    for (const s of [-1, 1]) { m.beam("plain", IRON, [s * 0.75, 0.2, 0.35], [s * 0.75, 0.82, 0.35], 0.06).ball("gilt", GOLD, s * 0.75, 0.88, 0.35, 0.13); m.lathe("gilt", GOLD, s * 1.5, 2.9, 0.18, [[0.09, 0], [0.03, 0.06], [0.03, 0.3], [0.07, 0.34]], 8); room.candle(fx + s * 1.5, F7 + 3.53, fz + 0.18); }
   });
   solidAt(fx, F7, fz, 3.7, 6, 1.1);
-  [[0, 0.42, 0.62], [-0.38, 0.34, 0.5], [0.36, 0.36, 0.52], [-0.14, 0.6, 0.36], [0.18, 0.3, 0.42]].forEach(([a, b, s]) => room.fires.push({ x: fx + a, y: F7 + b + 0.1, z: fz + 0.05, size: s }));
+  [[0, 0.42, 0.62], [-0.38, 0.34, 0.5], [0.36, 0.36, 0.52], [-0.14, 0.6, 0.36], [0.18, 0.3, 0.42]].forEach(([a, b, s]) => room.fires.push({ x: fx + a, y: F7 + b + 0.24, z: fz + 0.1, size: s }));
   room.lamp(fx, F7 + 0.9, fz + 0.7, 22, FIRE).lamp(fx, F7 + 1.8, fz + 2.6, 5, FIRE);
-  hang(room, fx, F7 + 4.35, fz + 0.3, 0, 1.7, 2.1, "lion");
+  hang(room, fx, F7 + 4.45, fz + 0.36, 0, 1.7, 2.1, "lion");
   // Squashy armchairs drawn up to it.
-  for (const [a, b, yaw, w] of [[-2.7, -5.6, 0.9, 1.05], [2.7, -5.6, -0.9, 1.05], [0, -3.4, PI, 2.3], [-3.3, -3.4, 1.35, 1.05], [3.4, -3.2, -1.3, 1.05]]) { m.at(x + a, F7, z + b, yaw, () => armchair(m, w)); solidAt(x + a, F7, z + b, w, 0.7, 0.85, yaw); }
+  for (const [a, b, yaw, w] of [[-2.7, -5.6, 0.9, 1.05], [2.7, -5.6, -0.9, 1.05], [0, -3.4, PI, 2.3], [-3.3, -3.4, 1.35, 1.05], [3.4, -3.2, -1.3, 1.05]]) { m.at(x + a, F7, z + b, yaw, () => armchair(m, w, 0x6f1a1c)); solidAt(x + a, F7, z + b, w, 0.7, 0.85, yaw); }
   m.at(x, F7, z - 5.3, 0, () => table(m, 1.2, 0.7, 0.45)); solidAt(x, F7, z - 5.3, 1.2, 0.45, 0.7);
   // Tables for homework, one with a game of wizard chess on it.
   for (const [a, b, yaw, chess] of [[4.6, 3.6, 0.5, 1], [-1.2, 4.6, 0.1, 0], [-5.2, 1.6, 1.3, 0]]) {
@@ -184,7 +183,7 @@ export function dormitory() {
       // Curtains gathered at the posts, one bed's drawn closed.
       const fold = (s, e, w, long) => { for (let k = 0; k < 6; k++) m.lathe("cloth", k % 2 ? RED : 0x470910, s * (0.83 + 0.03 * (k % 2)), 0.3, e * (1.1 - (k + 0.5) * w * long), [[0.055, 0], [0.05, 0.9], [0.06, 1.95]], 6); };
       for (const s of [-1, 1]) { fold(s, 1, 0.09, i === 3 && s > 0 ? 2.4 : 1); fold(s, -1, 0.09, i === 3 && s > 0 ? 2.1 : 1); }
-      m.at(0, 0, 1.62, 0, () => { m.box("oak", [0xb08a68, 0x8a5a3a, 0x705040, 0xa0825c, 0x7c4a34][i], 0, 0.27, 0, 1.05, 0.46, 0.55).box("oak", DARK, 0, 0.52, 0, 1.09, 0.1, 0.59); for (const s of [-1, 1]) m.box("gilt", 0x6a5630, s * 0.36, 0.3, 0, 0.06, 0.56, 0.6); m.box("gilt", GOLD, 0, 0.42, 0.29, 0.12, 0.14, 0.03); });
+      m.at(0, 0, 1.62, 0, () => m.stand("trunk", [[0xb08a68, 0x8a5a3a, 0x705040, 0xa0825c, 0x7c4a34][i], 0.25]));
       m.at(1.15, 0, -0.95, 0, () => { m.box("oak", WOOD, 0, 0.3, 0, 0.5, 0.6, 0.45).box("oak", DARK, 0, 0.62, 0, 0.56, 0.05, 0.5).lathe("gilt", GOLD, 0, 0.645, 0, [[0.09, 0], [0.09, 0.015], [0.025, 0.03], [0.025, 0.07]], 9); });
     });
     const c = cos(yaw), s = sin(yaw);
