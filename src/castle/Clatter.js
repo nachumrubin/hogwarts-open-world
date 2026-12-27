@@ -4,6 +4,7 @@ import * as T from "three";
 import { scene, clock } from "../kit";
 import { roomAt, deckUnder } from "./Frame";
 import { fetchModel } from "./Served";
+import { eyeMaterial, face } from "../face";
 
 const { sin, cos, PI, min, max, exp, hypot, atan2 } = Math, EYE = 1.72;
 const HAUNTS = new Set(["Grand Staircase", "Seventh Floor", "Entrance Hall", "Undercroft", "Great Hall", "Charms", "Potions", "History"]);
@@ -16,8 +17,13 @@ export function clatter() {
   const put = (geo, m, x, y, z, to = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
   // His bones are moved by hand below. At rest his arms hang out from his sides.
   const bones = {};
+  let live, skin, mouth;
   function dress({ scene: model }) {
-    model.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; o.visible = o.name === "L0"; o.material.normalMap.anisotropy = o.material.map.anisotropy = 6; } o.layers.enable(1); });
+    model.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.frustumCulled = false; skin = o; o.material.normalMap.anisotropy = o.material.map.anisotropy = 6; } o.layers.enable(1); });
+    const eyes = model.getObjectByName("Eyes");
+    mouth = model.getObjectByName("Mouth");
+    eyes.material = eyeMaterial("brown");
+    live = face({ skin, eyes, mouth, head: bones.Head, number: 5 });
     model.position.y = -0.62;
     body.add(model);
   }
@@ -68,6 +74,13 @@ export function clatter() {
       pose("Hips", -0.12 + 0.06 * sin(t * 1.1), 0, 0.05 * sin(t * 1.6));
       pose("Spine", 0.1 - 0.16 * ha + 0.03 * shake, 0.1 * sin(t * 0.7) - 0.35 * wind + 0.4 * fling, 0.06 * sin(t * 1.3)); pose("Chest", 0.06 - 0.12 * ha + 0.03 * shake, 0, 0.04 * sin(t * 1.3 + 1));
       pose("Neck", -0.05 - 0.1 * ha, 0, 0.1 * sin(t * 0.9)); pose("Head", -0.02 - 0.28 * ha + 0.04 * shake, 0.16 * sin(t * 0.8), 0.2 * sin(t * 0.9 + 0.4));
+      // He blinks and glances about, jabbers as he throws, and laughs with his mouth wide open.
+      live(dt, t, true, t - threw < 2.6);
+      if (ha > 0) {
+        const wide = ha * (0.5 + 0.32 * sin(t * 19)), { open } = skin.morphTargetDictionary, m = mouth.morphTargetDictionary;
+        skin.morphTargetInfluences[open] = mouth.morphTargetInfluences[m.open] = wide; mouth.morphTargetInfluences[m.tongue] = 0.3 * wide; mouth.visible = true;
+        skin.morphTargetInfluences[skin.morphTargetDictionary.blink] = max(skin.morphTargetInfluences[skin.morphTargetDictionary.blink], 0.3 * ha);
+      }
       // The left hand beckons, or holds his belly when he laughs. The right one throws.
       pose("ArmL", -0.35 - 0.35 * ha, 0, 0.35 + 0.25 * sin(t * 1.4) - 0.35 * ha); pose("ForearmL", -0.75 - 0.6 * ha, -0.3 - 0.9 * ha, 0.35 + 0.3 * sin(t * 2.1)); pose("HandL", 0, 0, 0.3 * sin(t * 4.2));
       pose("ArmR", -0.3 * idle - 0.9 * fling + 0.3 * wind, 0, -(0.3 + 0.2 * sin(t * 1.4 + 2)) * idle - 1.5 * wind - 0.7 * fling); pose("ForearmR", -0.7 * idle - 1.1 * wind - 0.15 * fling, 0.3, -0.3 * idle); pose("HandR", -0.4 * wind + 0.5 * fling, 0, 0.25 * sin(t * 3.3));
