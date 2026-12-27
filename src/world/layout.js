@@ -1,5 +1,7 @@
 import { pool } from "./SanctuaryLand";
 import { brookLevel, streets } from "./VillageLand";
+// Where the keeper's hut stands. Its floor is level, whatever the hill does.
+export const hut = { x: 139, z: 60.5, y: 27.5, yaw: 0.515 };
 export const willow = { x: -96, z: -12 };
 export const island = { x: -405, z: 458 };
 export const stationPlatform = {

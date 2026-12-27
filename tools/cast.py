@@ -67,6 +67,12 @@ def picture(ref):
 material = doc["materials"][0]; base = picture(material["pbrMetallicRoughness"]["baseColorTexture"]); normal = picture(material["normalTexture"])
 ramp = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(v, float) - a) / (b - a), 0, 1))
 
+if "beard" in who:  # bald patches in a beard are painted over with the hair beside them
+    im = np.array(base).astype(float); h_ = len(im); mask = Image.new("1", base.size); pen = ImageDraw.Draw(mask); m_ = P[F].mean(1); (y0, y1), (mx_, my_) = who["beard"]["y"], who["beard"]["mouth"]
+    for f_ in F[(m_[:, 1] > y0) & (m_[:, 1] < y1) & (m_[:, 2] > 0) & ~((np.abs(m_[:, 0]) < mx_) & (m_[:, 1] > my_))]: pen.polygon([tuple(q * h_) for q in UV[f_] % 1], fill=1, outline=1)
+    bald = np.array(mask) & (im[..., 0] > 95) & (im[..., 0] - im[..., 2] > 28); bald = np.array(Image.fromarray(bald).filter(ImageFilter.MaxFilter(7))) & np.array(mask)
+    grain = np.random.default_rng(3).normal(0, 1, im.shape[:2]); im[bald] = (np.array([52, 42, 35]) + 9 * grain[..., None])[bald]; base = Image.fromarray(np.clip(im, 0, 255).astype("u1")); print("beard", bald.sum())
+
 # ---- skeleton, in the model's own units. Joints at the side are given for his left.
 J = {}
 def joint(name, parent, at): J[name] = (parent, np.array(at, float))
@@ -372,6 +378,37 @@ def cast(t, quats, hips):
     for n, a_ in (("FingersR", 1.0), ("TipsR", 1.2)):
         axis = np.cross(X[at["FingersR"]] - X[at["HandR"]], [0, 0, 1.0]); quats[n] = np.array([mul(quats[n][i], about(axis, who["grip"] * a_ * up[i])) for i in range(len(t))])
 done["Greet"] = acted(3.4, wave); done["Wave wand"] = acted(2.8, cast); facts["Greet"] = facts["Wave wand"] = {}
+if who.get("chores"):  # a keeper bends to his pumpkins, waters them, and pats his dog
+    def grasp_(quats, hips, s, goal, out_, share):
+        _, wp = forward(quats, hips); a = wp["Arm" + s]; l1, l2 = (np.linalg.norm(X[at[q + s]] - X[at[p + s]]) for p, q in (("Arm", "Forearm"), ("Forearm", "Hand")))
+        d = goal - a; D = np.minimum(np.linalg.norm(d, axis=1, keepdims=True), (l1 + l2) * 0.985); d /= np.linalg.norm(d, axis=1, keepdims=True); side = np.array(out_, float) - d * (d @ np.array(out_, float))[:, None]; side /= np.linalg.norm(side, axis=1, keepdims=True)
+        along = (l1 ** 2 + D ** 2 - l2 ** 2) / (2 * D); elbow = a + d * along + side * np.sqrt(np.maximum(0, l1 ** 2 - along ** 2)); aim(quats, hips, "Arm" + s, "Forearm" + s, elbow - a, share); aim(quats, hips, "Forearm" + s, "Hand" + s, a + d * D - elbow, share)
+    def stoop(quats, hips, lean, sink, split=0.0):
+        """Bend at the hips and the back with both boots where they stand."""
+        n = len(hips); hips[:] = hips + np.c_[0 * lean, -sink, -0.2 * lean]; quats["Hips"] = np.array([mul(about((1, 0, 0), 0.55 * a), q) for a, q in zip(lean, quats["Hips"])])
+        for b, w_ in (("Spine1", 0.2), ("Spine2", 0.2), ("Chest", 0.15), ("Neck", -0.12), ("Head", -0.08)): quats[b] = np.array([mul(q, about((1, 0, 0), w_ * a)) for a, q in zip(lean, quats[b])])
+        plant(quats, hips, lambda sign, c: c + [sign * 0.045, 0, 0.05 + sign * split], 0.2)
+    TAU = 2 * np.pi
+    def tend(t, quats, hips):
+        w = TAU * t / 8; full = np.ones(len(t)); stoop(quats, hips, 1.12 + 0.05 * np.sin(w), 0.17 + 0.015 * np.sin(2 * w), 0.1)
+        # He turns the pumpkin, feels round it, and brushes off the leaves.
+        for s, e in (("L", 1), ("R", -1)):
+            q = 2 * w + (0 if e > 0 else 1.9); goal = np.c_[e * (0.17 + 0.05 * np.sin(q)), 0.4 + 0.07 * np.sin(q + 1) * np.sin(w), 0.56 + 0.06 * np.cos(q)]
+            grasp_(quats, hips, s, goal, (e, 0.35, -0.3), full); aim(quats, hips, "Hand" + s, "Fingers" + s, np.c_[-e * (0.5 + 0.2 * np.sin(q)), -0.75 + 0 * t, 0.45 + 0 * t], full)
+        quats["Head"] = np.array([mul(q, about((0, 1, 0), 0.16 * np.sin(a))) for a, q in zip(w, quats["Head"])])
+    def water(t, quats, hips):
+        w = TAU * t / 6; full = np.ones(len(t)); stoop(quats, hips, 0.3 + 0.03 * np.sin(w), 0.02 + 0 * t)
+        grasp_(quats, hips, "R", np.c_[-0.17 + 0.09 * np.sin(w), 0.86 + 0.02 * np.sin(2 * w), 0.42 + 0.03 * np.cos(w)], (-1, -0.4, -0.5), full); aim(quats, hips, "HandR", "FingersR", (0.05, -1, 0.12), full)
+        for n, a_ in (("FingersR", 1.0), ("TipsR", 1.3)): axis = np.cross(X[at["FingersR"]] - X[at["HandR"]], [0, 0, 1.0]); quats[n] = np.array([mul(q, about(axis, a_)) for q in quats[n]])
+        grasp_(quats, hips, "L", np.c_[0.3 + 0 * t, 0.96 + 0 * t, 0.02 + 0 * t], (1, -0.1, -0.7), full); aim(quats, hips, "HandL", "FingersL", (-0.8, -0.45, 0.35), full)
+    def pat(t, quats, hips):
+        w = TAU * t / 6; full = np.ones(len(t)); stoop(quats, hips, 1.15 + 0.03 * np.sin(w), 0.24 + 0.01 * np.sin(2 * w), 0.12); q = 3 * w
+        grasp_(quats, hips, "R", np.c_[-0.1 + 0.03 * np.sin(q), 0.3 + 0.035 * np.maximum(0, np.cos(q)), 0.52 + 0.1 * np.sin(q)], (-1, 0.4, -0.3), full); aim(quats, hips, "HandR", "FingersR", (0.25, -0.35, 1), full)
+        grasp_(quats, hips, "L", np.c_[0.17 + 0 * t, 0.56 + 0 * t, 0.3 + 0 * t], (1, 0.2, -0.4), full); aim(quats, hips, "HandL", "FingersL", (-0.3, -0.8, 0.5), full)
+    for n, l, f_ in (("Tend", 8, tend), ("Water", 6, water), ("Pat", 6, pat)):
+        done[n] = acted(l, f_); q_ = done[n][1]; facts[n] = {}
+        for a in q_: q_[a][-1] = q_[a][0]  # so that it goes round
+        done[n][2][-1] = done[n][2][0]
 # ---- sitting: on a bench 0.455 m high, knees together, the robe tucked under and laid over the knees
 UNIT = SIZE / np.ptp(P[:, 1]); BENCH = 0.455
 def grasp(quats, hips, s, goal, out_):

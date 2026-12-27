@@ -17,6 +17,7 @@ import { life } from "./life";
 import { ambience } from "./audio";
 import { region } from "./region";
 import { village } from "./world/Village";
+import { keepersHut } from "./world/KeepersHut";
 import * as T from "three";
 import { day, landmark,scene, camera, clock, hit, visibility } from "./kit";
 import {
@@ -91,6 +92,7 @@ for (let i = 0; i < 5888; i++) rand();
 nature();
 region();
 const hogsmeade = village(renderer);
+const keeper = keepersHut();
 // A tap leaves both thumbs free for steering and altitude. Secondary
 // touches (while holding the stick) do not always generate a click.
 const boostButton = $("#boost");
@@ -459,6 +461,7 @@ function draw(t = performance.now()) {
     scene.fog.color.lerp(murk.setRGB(0.012 + 0.052 * day.value, 0.018 + 0.066 * day.value, 0.021 + 0.06 * day.value), dread * 0.95);
   }
   // Highland air: thin, cold and pale about the village streets.
+  keeper.update(dt, p);
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
@@ -499,6 +502,7 @@ if (import.meta.env.DEV)
     dive,
     settled,
     hogsmeade,
+    keeper,
     school,
     quality,
     audio,

@@ -35,17 +35,22 @@ function cards(list, material, body) {
   return mesh;
 }
 
-export function villageAir(chimneys, lamps, mists) {
-  const puff = cloud(), parts = [];
+const lit = "vec3 tone=mix(vec3(.05,.06,.085),vec3(.8,.8,.83),day);vec3 col=mix(tone*(.72+.4*t.r),fogColor,1.-exp(-haze*haze*far*far));";
+export function chimneySmoke(chimneys) {
+  const puff = cloud();
   const smoke = chimneys.flatMap((c, n) => Array.from({ length: 11 }, (_, i) => ({ ...c, phase: i / 11 + n * 0.137, trait: [0.055 + 0.012 * ((n * 7) % 3), 0.8 + 0.12 * ((n * 5) % 4), i * 2.4 + n, 0] })));
-  const lit = "vec3 tone=mix(vec3(.05,.06,.085),vec3(.8,.8,.83),day);vec3 col=mix(tone*(.72+.4*t.r),fogColor,1.-exp(-haze*haze*far*far));";
-  parts.push(cards(smoke, { map: puff, paint: lit + "gl_FragColor=vec4(col,t.a*fade);" }, `
+  return cards(smoke, { map: puff, paint: lit + "gl_FragColor=vec4(col,t.a*fade);" }, `
  float age=fract(clock*trait.x+home.w);
  float gust=.8+.35*sin(clock*.21+home.x*.02);
  at+=vec3(2.6*gust,6.4,1.5*gust)*vec3(age*age*2.1+.12*age,pow(age,.82),age*age*1.6)*trait.y;
  at.x+=.35*sin(age*7.+trait.z)*age;
  size=mix(.42,3.7,pow(age,.85))*trait.y;spin=trait.z+age*.8;
- fade=smoothstep(0.,.09,age)*pow(1.-age,1.5)*.5;`));
+ fade=smoothstep(0.,.09,age)*pow(1.-age,1.5)*.5;`);
+}
+
+export function villageAir(chimneys, lamps, mists) {
+  const puff = cloud(), parts = [];
+  parts.push(chimneySmoke(chimneys));
   parts.push(cards(mists, { map: puff, paint: lit + "gl_FragColor=vec4(col,t.a*fade*smoothstep(6.,26.,far));" }, `
  at.x+=6.*sin(clock*.017+home.w*6.);at.z+=7.*sin(clock*.013+home.w*9.);at.y+=.5*sin(clock*.05+home.w*4.);
  size=trait.x;spin=.25*sin(clock*.02+home.w*7.);fade=trait.y;`));

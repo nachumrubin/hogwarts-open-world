@@ -259,9 +259,8 @@ function railViaduct() {
   }
 }
 function garden() {
-  house(-248, 0, 10, 9, 5.1, 0, null, brick);
-  house(-255, 0, 6, 7, 3.8, 0, null, brick);
-  lamp(-245, 28, 6);
+  // The keeper's hut itself, and his pumpkins, are in world/KeepersHut.js.
+  lamp(-242.6, 27.9, 7.4);
   for (let i = 0; i < 6; i++)
     for (let j = 0; j < 3; j++)
       rod(
@@ -277,29 +276,14 @@ function garden() {
       );
   for (let i = 0; i < 3; i++) {
     const r = 0.56 - i * 0.07;
-    cyl(plain, 0x7c442a, -252.5 + i * 1.1, 28.7, 5.5, r, 1.4);
-    for (let y of [28.13, 28.68, 29.28])
-      cyl(plain, 0x282127, -252.5 + i * 1.1, y, 5.5, r + 0.02, 0.063);
+    const x = -253.6 + i * 1.05, z = 3.2 + i * 0.75;
+    cyl(plain, 0x7c442a, x, 28, z, r, 1.4);
+    for (let y of [27.43, 27.98, 28.58])
+      cyl(plain, 0x282127, x, y, z, r + 0.02, 0.063);
   }
 
-  for (let i = 0; i < 46; i++) {
-    const x = range(-260, -250),
-      z = range(7, 17),
-      r = range(0.24, 0.91);
-    for (let j = 0; j < 5; j++)
-      ball(
-        plain,
-        0xcb611d,
-        x,
-        28 + r * 0.34,
-        z,
-        r,
-        r * 0.84,
-        r * 0.72,
-        j * 0.628,
-      );
-    cyl(plain, 0x59612f, x, 28 + r * 0.8, z, 0.08, r * 0.43, 0.64);
-  }
+  // The cottage and the loose pumpkins that were here took 140 numbers from the world's sequence.
+  for (let i = 0; i < 140; i++) rand();
   for (let i = 0; i < 9; i++) {
     box(plain, oak, -262 + i * 1.72, 28.6, 19, 0.17, 1.4, 0.16);
     box(plain, oak, -262, 28.58, 19 - i * 1.7, 0.17, 1.4, 0.16);

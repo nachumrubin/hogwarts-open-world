@@ -35,7 +35,7 @@ export function noise(x, z) {
     v,
   );
 }
-import { trails, zone, streamX, island, willow, railwayBridge, stationPlatform } from "./world/layout";
+import { trails, zone, streamX, island, willow, hut, railwayBridge, stationPlatform } from "./world/layout";
 import { getHeightAt } from "./world/TerrainManager";
 import { deckAt, inVillage, streets } from "./world/VillageLand";
 export const roads = trails.map((line) =>
@@ -94,6 +94,12 @@ export function ground(x, z) {
   if (z > -181 && z < -147.4 && x > -314 && x < -286) return 76.2;
   if (z >= -147.4 && z < -144.3 && abs(x + 300) < 5.6) return 75 + (1.2 * (-144.3 - z)) / 3.1;
   if (z > -178 && z < -152 && x >= -286 && x < -222) return x > -233 ? 76.7 : 76.2;
+  if (abs(x - hut.x) < 5 && abs(z - hut.z) < 5.6) {
+    const u = x - hut.x, v = z - hut.z, r = hypot(u, v);
+    if (r < 4.2) return hut.y + 0.07;
+    // One broad step at the door.
+    if (r < 5.1 && abs(Math.atan2(u, v) - hut.yaw + 0.34) < 0.24) return hut.y + 0.06;
+  }
   return max(height(x, z), deckAt(x, z));
 }
 export const places = [

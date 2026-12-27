@@ -24,6 +24,9 @@ const animals = {
   lanternjaw: { file: "alien.glb", size: 2.6, measure: "z", face: 0, base: "middle", tris: [15000, 3600], atlas: 1024, normal: true, clips: { Swim: [0, 14] } },
   dragon: { file: "dragon.glb", size: 13.5, measure: "z", face: 0, base: "ground", tris: [30000, 9000], atlas: 2048, normal: true, skip: "Plane", exact: true, bones: true, dim: true, gait: true,
     clips: { Idle: [0, 12] } },
+  // Made ready by tools/hound.py.
+  hound: { file: "hound.glb", size: 1.36, measure: "y", face: 0, base: "ground", tris: [14000, 3600, 900], atlas: 1024,
+    clips: { Stand: [0, 12], Walk: [1, 32], Lie: [2, 8], Doze: [3, 7], Sit: [4, 10] } },
   // These two take most of their movements from tools/motions.js.
   cat: { file: "cat.glb", size: 0.4, measure: "y", face: -90, base: "ground", tris: [7300, 2200, 620], atlas: 1024, motion: "cat", skip: "Object_16", // Its whiskers, too fine to draw at this size.
     clips: { Stand: ["Stand", 8], Walk: ["Walk", 36], Trot: ["Trot", 56], Sit: ["Sit", 10], Wash: ["Wash", 14], Loaf: ["Loaf", 6], Doze: ["Doze", 6] } },
