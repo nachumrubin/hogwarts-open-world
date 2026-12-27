@@ -29,7 +29,7 @@ def more(p, nn, uv, part):
 C = P[F].mean(1); x, y, z = C.T; way = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); way /= np.linalg.norm(way, axis=1, keepdims=True) + 1e-12
 turn = lambda x, z: ((np.arctan2(x, z) / (2 * np.pi) % 1) * 72).astype(int) % 72; ring = np.zeros(72); hem = cut["hem"]
 near = (np.abs(P[:, 1] - hem) < 0.09); np.maximum.at(ring, turn(P[near, 0], P[near, 2]), np.hypot(P[near, 0], P[near, 2])); ring = np.minimum(ring, np.minimum(np.roll(ring, 1), np.roll(ring, -1)) + 0.02)
-out = (way[:, 0] * x + way[:, 2] * z) / np.hypot(x, z); deep = np.hypot(x, z) < ring[turn(x, z)] - np.where((out > 0.3) | (z > 0.05), 0.09, 0.03)
+out = (way[:, 0] * x + way[:, 2] * z) / np.hypot(x, z); deep = np.hypot(x, z) < ring[turn(x, z)] - np.where((out > 0.3) | (z > 0.05), *cut.get("margin", (0.09, 0.03)))
 floor = (y < cut["inside"]) & (y > cut["shoe"]) & deep; F = F[~floor]
 W = weld[F]; lab = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[W[:, 0], W[:, 1]], np.r_[W[:, 1], W[:, 2]])), (weld.max() + 1,) * 2), False)[1]; size = np.bincount(lab[W[:, 0]]); F = F[size[lab[W[:, 0]]] > 60]
 shoes = np.unique(lab[weld[P[:, 1] < P[:, 1].min() + 0.02]]); print("floor", floor.sum(), "pieces", sorted(size[size > 0])[::-1][:8], "shoes", len(shoes))
@@ -40,7 +40,7 @@ dark = UV[np.argmin(np.linalg.norm(P - cut["cloth"], axis=1))]; print("rims", le
 for s in (1, -1):
     q = r[P[r[:, 0], 0] * s > 0]; mid = P[q[:, 0]].mean(0); last = None; y0 = P[q[:, 0], 1].max()
     for h in np.linspace(0, 1, 8):
-        goal = np.array([s * cut["hip"][0], cut["hip"][1], cut["hip"][2]]); wide = 0.052 + 0.02 * h; new = []
+        goal = np.array([s * cut["hip"][0], cut["hip"][1], cut["hip"][2]]); wide = cut.get("leg", 0.052) + 0.02 * h; new = []
         for v in (q[:, 0], q[:, 1]):
             d = (P[v] - mid) * [1, 0, 1]; d /= np.maximum(1e-9, np.linalg.norm(d, axis=1, keepdims=True)); p = P[v] if h == 0 else np.array([mid[0], y0, mid[2]]) * (1 - h) + goal * h + d * wide; new.append((p, d))
         k = more(np.r_[new[0][0], new[1][0]], np.r_[new[0][1], new[1][1]], np.repeat(dark[None], 2 * len(q), 0), 3); i = np.arange(len(q)); a, b = k + i, k + len(q) + i

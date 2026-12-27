@@ -1,6 +1,5 @@
 import { loadPeople } from "./students";
 import { walk } from "./world/VillageLand";
-import { wear } from "./world/Villagers";
 import {approved,houses,houseColors} from "./world/approved";
 import * as T from "three";
 import { scene, camera, clock, plain, glowTexture, paint } from "./kit";
@@ -357,10 +356,6 @@ function person(i) {
           const number = i - 2 - Math.floor((i - 1) / 9);
           student = create(prof ? (i - 1) / 9 : number, style, prof);
           group.add(student.actor);
-          if (village && !student.modern) {
-            student.pose(0, false, false, 0, 1);
-            wear(student.actor, i);
-          }
         });
       }).catch(error => {
         requested = false;
@@ -374,7 +369,7 @@ function person(i) {
     group.position.set(
       x + dx,
       ground(x + dx, z + dz) +
-        (student?.modern ? 0.004 : 0.03) +
+        (student ? 0.004 : 0.03) +
         (student ? 0 : ghost
           ? 0.47 + 0.23 * sin(t)
           : moving

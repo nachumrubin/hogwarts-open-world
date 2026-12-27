@@ -104,6 +104,8 @@ for _ in range(60):
     if not free.any(): break
     leg |= free & (near[0] >= near[1]); robe |= free & (near[0] < near[1])
 print("leg", leg.sum(), "robe", robe.sum(), "pieces", len(set(part[clear])))
+stiff = np.zeros(count, bool)
+if who["robe"].get("stiff"): stiff, leg, robe = robe, leg | robe, stiff  # leather lies on the thighs and does not swing by itself
 G = np.zeros((count, len(names)))
 def add(name, w, by_side=False):
     if by_side:
@@ -133,7 +135,7 @@ collar = ramp(0.05, 0.17, side) * 0.5 * (y > JY["Chest"]) * (y < JY["Neck"] + 0.
 for name, w in (("Hips", hips), ("Spine1", s1), ("Spine2", s2), ("Neck", neck)): add(name, trunk * w * (1 - head))
 add("Chest", trunk * chest * (1 - collar) * (1 - head)); add("Clavicle", trunk * chest * collar * (1 - head), True); add("Head", trunk * head)
 K = {n: who["joints"][n] for n in ("Thigh", "Shin", "Foot", "Toe")}
-pelvis, thigh, shin, foot = stack(-y, [(-K["Thigh"][1] + 0.045, 0.085), (-K["Shin"][1], 0.07), (-K["Foot"][1] - 0.005, 0.03)]); toe = ramp(K["Toe"][2] - 0.03, K["Toe"][2] + 0.03, z) * foot
+pelvis, thigh, shin, foot = stack(-y, [(-K["Thigh"][1] + 0.045, 0.085), (-K["Shin"][1], 0.07), (-K["Foot"][1] - 0.005, 0.03)]); thigh = thigh + shin * stiff; shin = shin * ~stiff; toe = ramp(K["Toe"][2] - 0.03, K["Toe"][2] + 0.03, z) * foot
 add("Hips", leg * pelvis)
 for name, w in (("Thigh", thigh), ("Shin", shin), ("Foot", foot - toe), ("Toe", toe)): add(name, leg * w, True)
 # A skirt goes with both thighs, more with the nearer one, and hangs from the hips.
@@ -161,7 +163,7 @@ tone = np.array(base.resize((2048, 2048), Image.BOX)).astype(float); px = (UV % 
 Y, X_, Z = P[:, 1], np.abs(P[:, 0]), P[:, 2]; lum = (r_ + g_ + b_) / 3; T_ = who["tie"]; E_ = who["eyes"]
 tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] > 0.5; even = (Nw / np.maximum(1e-9, np.linalg.norm(Nw, axis=1, keepdims=True)))[weld]
 crease = np.zeros(count, bool); np.logical_or.at(crease, weld, (even * N).sum(1) < 0.93); N = np.where((skull & ~crease[weld])[:, None], even, N); eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
-neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3) | (PART == 3)); hair = skull & ~eyes
+neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3) | (PART == 3) | bool(who.get("rolled")) & ((f * arm)[weld] > 0.02)); hair = skull & ~eyes
 inner = robe[weld] & ((N[:, [0, 2]] * P[:, [0, 2]]).sum(1) < 0) | (PART == 2)
 if who.get("plain"): tie = tie & False; inner = inner & False  # no house colours on a teacher
 dye = (np.c_[tie, hair, skin, inner] * 255).astype("u1")

@@ -3,7 +3,7 @@
 import * as T from "three";
 import { scene } from "../kit";
 import { seeded, range, hypot, max, sin, cos, PI, ground, smooth } from "../land";
-import { loadPeople } from "../students";
+import { loadVillagers, folkOf } from "../students";
 import { approved } from "./approved";
 import { walk, square, yard } from "./VillageLand";
 
@@ -13,62 +13,11 @@ const WALKS = [
 ];
 const KNOTS = [[square.x - 4, square.z + 5, 3], [-866.5, -111, 2], [yard.x + 1, yard.z + 1.5, 2], [-823.4, -56.2, 2], [-857.5, -29, 2]];
 
-// A heavy winter cloak, open in front, with a hood and a house scarf.
-const wool = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), CLOTH = [0x15161c, 0x1c1a22, 0x201a17, 0x171d1b, 0x23181b, 0x191b26], SCARF = [[0x7a1c1f, 0xb98a35], [0x1d4a33, 0x9aa3a6], [0x22355f, 0x8d6a3c], [0xb48a2c, 0x26211c]];
-const shapes = {};
-function cloak(id, style) {
-  const shape = (shapes[id % 12] ??= sew(CLOTH[id % 6], SCARF[id % 4])), mesh = new T.Mesh(shape, wool), size = (style?.height ?? 1.7) / 1.73;
-  mesh.scale.setScalar(size);
-  mesh.castShadow = true;
-  return mesh;
-}
-// Hangs the cloak from the shoulders of whoever wears it, so it leans with them.
-export function wear(actor, id) {
-  const chest = actor.getObjectByName("Chest"), neck = actor.getObjectByName("Neck"), home = actor.parent, mesh = cloak(id, null);
-  home.updateWorldMatrix(true, true);
-  const at = home.worldToLocal(neck.getWorldPosition(new T.Vector3())), feet = actor.position.y;
-  mesh.scale.setScalar((at.y - feet) / 1.42);
-  mesh.position.set(at.x, feet, at.z);
-  home.add(mesh);
-  mesh.updateWorldMatrix(true, false);
-  chest.attach(mesh);
-}
-function sew(cloth, [plainWool, stripe]) {
-  const xyz = [], rgb = [], index = [], c = new T.Color();
-  const sheet = (rows, n, open, folds, colour) => {
-    const first = xyz.length / 3;
-    rows.forEach(([y, w, d, z], j) => {
-      for (let i = 0; i <= n; i++) {
-        const a = open + ((2 * PI - 2 * open) * i) / n, f = 1 + folds * (j / rows.length) ** 1.5 * cos(a * 11 + 0.6 * sin(a * 3));
-        xyz.push(w * sin(a) * f, y, z + d * cos(a) * f);
-        c.set(colour(i, j)).multiplyScalar(0.8 + 0.25 * cos(a * 11) * (folds ? 1 : 0));
-        rgb.push(c.r, c.g, c.b);
-        if (i && j) { const k = first + j * (n + 1) + i; index.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1); }
-      }
-    });
-  };
-  sheet([[1.45, 0.075, 0.075, -0.02], [1.41, 0.15, 0.115, -0.02], [1.34, 0.235, 0.15, -0.02], [1.2, 0.285, 0.185, -0.02], [0.95, 0.315, 0.225, -0.03], [0.65, 0.335, 0.28, -0.04], [0.34, 0.35, 0.33, -0.05]], 40, 0.42, 0.075, () => cloth);
-  // The hood lies back on the shoulders.
-  sheet([[1.5, 0.1, 0.085, -0.045], [1.47, 0.15, 0.13, -0.075], [1.38, 0.165, 0.15, -0.09], [1.31, 0.1, 0.12, -0.1]], 18, 1.15, 0, () => cloth);
-  const wrap = (i) => (Math.floor(i / 2) % 2 ? stripe : plainWool);
-  sheet([[1.475, 0.075, 0.08, 0.005], [1.46, 0.108, 0.112, 0.008], [1.42, 0.118, 0.12, 0.01], [1.39, 0.095, 0.1, 0.008]], 24, 0, 0, wrap);
-  // One end of the scarf hangs down in front.
-  for (let k = 0; k < 9; k++) {
-    const y = 1.41 - k * 0.052, first = xyz.length / 3, z = 0.128 + 0.018 * sin(k * 0.8);
-    for (const [X, Y] of [[0.03, y], [0.105, y], [0.105, y - 0.052], [0.03, y - 0.052]]) { xyz.push(X, Y, z); c.set(k % 2 ? stripe : plainWool); rgb.push(c.r, c.g, c.b); }
-    index.push(first, first + 2, first + 1, first, first + 3, first + 2);
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
-  g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
-}
-
-export function villagers(seats) {
+export function villagers(seats, doors) {
   const people = [];
   let number = 60;
+  // Everyone lingers in their own way: a wave now and then, and a word with whoever is near.
+  const linger = (phase) => (t) => ({ moving: false, clip: (t + phase) % 41 < 3.4 ? "Greet" : "Idle" });
   const join = (spot, act) => {
     const id = number++, style = approved("student", id);
     const group = new T.Group();
@@ -78,7 +27,9 @@ export function villagers(seats) {
   };
   seeded(4471, () => {
     for (const [name, a, b, off, count] of WALKS) {
-      const line = walk(name, a, b, off), pace = range(1.02, 1.32), start = range(0, 0.9);
+      const line = walk(name, a, b, off), lively = range(1.02, 1.32), start = range(0, 0.9);
+      // Those who walk together keep to the slower one's step.
+      const pace = lively * Math.min(...Array.from({ length: count }, (_, n) => folkOf(number + n)?.pace ?? 1));
       let total = 0;
       const marks = line.map((p, i) => (i ? (total += hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1])) : 0));
       for (let n = 0; n < count; n++) {
@@ -103,10 +54,12 @@ export function villagers(seats) {
     for (const [x, z, count] of KNOTS)
       for (let n = 0; n < count; n++) {
         const a = (n / count) * 2 * PI + range(0, 0.6), r = 0.62 + 0.12 * count, phase = range(0, 40);
-        join({ x: x + sin(a) * r, z: z + cos(a) * r, yaw: a + PI, want: a + PI }, (t) => ({ moving: false, clip: (t + phase) % 41 < 3.4 ? "Greet" : "Idle" }));
+        join({ x: x + sin(a) * r, z: z + cos(a) * r, yaw: a + PI, want: a + PI }, linger(phase));
       }
     // Two thirds of the seats are taken.
     seats.forEach((s, i) => { if (i % 3 !== 2) join({ ...s, want: s.yaw }, () => ({ moving: false, seated: true })); });
+    // Shopkeepers look out for custom beside their doors.
+    for (const door of doors) { while (number % 4) number++; join({ ...door, want: door.yaw }, linger(range(0, 40))); }
   });
   // No more than this many join in one frame, so an approach never stutters.
   return (dt, p, t) => {
@@ -118,26 +71,25 @@ export function villagers(seats) {
       const d = hypot(spot.x - p.x, spot.z - p.z, max(0, p.y - 40));
       if (person.state === "away" && d < 120 && t >= person.retry) {
         person.state = "called";
-        loadPeople().then((create) => { person.create = create; }).catch(() => { person.state = "away"; person.retry = t + 8; });
+        loadVillagers().then((create) => { person.create = create; }).catch(() => { person.state = "away"; person.retry = t + 8; });
       }
       if (person.create && !person.student && !admitted) {
         admitted++;
         person.student = person.create(id, style, false);
         group.add(person.student.actor);
         person.student.pose(0, false, false, 0, 1, "Idle");
-        if (!person.student.modern) wear(person.student.actor, id);
         // They are taught to sit 0.455 m high. The inn's benches are a hair lower.
         if (now.seated) person.drop = 0.449 - 0.455 * person.student.actor.scale.y;
       }
-      group.visible = !!person.student && d < (now.seated ? 60 : 85) && !(late && id % 4);
+      group.visible = !!person.student && d < (now.seated ? 60 : 85) && !(late && id % 5);
       if (!group.visible) continue;
       let turn = ((spot.want - spot.yaw + PI) % (2 * PI)) - PI;
       if (turn < -PI) turn += 2 * PI;
       spot.yaw += turn * Math.min(1, dt * 5);
-      group.position.set(spot.x, ground(spot.x, spot.z) + (person.student.modern ? 0.004 : 0.02) + (person.drop ?? 0), spot.z);
+      group.position.set(spot.x, ground(spot.x, spot.z) + 0.004 + (person.drop ?? 0), spot.z);
       group.rotation.y = spot.yaw;
       const chat = (t + id * 5) % 17 < 8;
-      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, now.seated ? (chat ? "Sit talk" : "Sit") : person.student.modern && now.clip === "Idle" && chat ? "Talk" : now.clip);
+      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, now.seated ? (chat ? "Sit talk" : "Sit") : now.clip === "Idle" && chat ? "Talk" : now.clip);
     }
   };
 }

@@ -34,19 +34,23 @@ const BUILD = { lips: [0, 1.537, 0.034, 0.0125], tie: [1.316, 0.029], mouth: 1.4
 function dyed(material, look, build) {
   const m = material.clone();
   m.onBeforeCompile = dyeing(look, build);
-  m.customProgramCacheKey = () => "person";
+  m.customProgramCacheKey = () => (build.cloth && look.coat ? "person in colour" : build.cloth ? "villager" : "person");
   return m;
 }
 // The same dyes for any material. A mesh that was baked in a pose keeps its standing shape in `rest`.
 // A supporter's robe is dyed too, in the colour `wool`.
+// A villager's main garment changes colour to `coat`. `build.cloth` tells how to know it: weights for the
+// shares of red, green and blue, the sum it must pass, how light it is, and the lowest height.
 export function dyeing(look, build, rest = "position", wool = null) {
   const [main, stripe] = HOUSE[look.house].map((c) => new T.Color(c));
   const own = { house_: { value: main }, stripe_: { value: stripe }, hair_: { value: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]) }, skin_: { value: SKIN[look.skin] }, lips_: { value: new T.Vector4(...build.lips) }, cut_: { value: new T.Vector3(...build.tie, build.mouth) } };
   if (wool) own.wool_ = { value: wool };
+  const coat = build.cloth && look.coat;
+  if (coat) Object.assign(own, { coat_: { value: new T.Color(coat).multiplyScalar(1 / build.cloth[2]) }, cloth_: { value: new T.Vector4(...build.cloth[0], build.cloth[1]) }, low_: { value: build.cloth[3] } });
   return (s) => {
     Object.assign(s.uniforms, own);
     s.vertexShader = (rest === "position" ? "" : `attribute vec3 ${rest};`) + "attribute vec4 _dye;varying vec4 vDye;varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n vDye=_dye;vRest=${rest};`);
-    s.fragmentShader = (wool ? "uniform vec3 wool_;" : "") + "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    s.fragmentShader = (wool ? "uniform vec3 wool_;" : "") + (coat ? "uniform vec3 coat_;uniform vec4 cloth_;uniform float low_;" : "") + "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
  vec3 c_=diffuseColor.rgb;float l_=dot(c_,vec3(.333)),warm_=c_.r-c_.b;
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
  // Calm the painted blush, but leave the lips their colour.
@@ -55,14 +59,14 @@ export function dyeing(look, build, rest = "position", wool = null) {
  c_=mix(c_,vec3(c_.r*1.03,c_.r*.565,c_.r*.44),blush_*.85);
  // Fine hair over skin is neither, so on the face anything light takes the tint.
  flesh=max(flesh,max(smoothstep(.05,.16,l_),step(vDye.g,.5))*step(lips_.y-.012,vRest.y));
- c_=mix(c_,c_*skin_,flesh*step(.5,vDye.b));
+${build.cloth ? PLAIN : ""} c_=mix(c_,c_*skin_,flesh*step(.5,vDye.b));
  // Skin shows warm through the hairline, and a strong tint would set it alight.
  c_=mix(c_,vec3(l_)*vec3(1.27,1.,.84),(1.-flesh)*step(.5,vDye.g)*smoothstep(1.1,1.7,hair_.r)*.85);
  c_=mix(c_,c_*hair_,(1.-flesh)*smoothstep(.12,.05,l_)*step(.5,vDye.g));
  float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(cut_.x,vRest.y)*step(abs(vRest.x),cut_.y);
  float band_=smoothstep(.3,.36,abs(fract((vRest.y+vRest.x*.9)*21.)-.5));
  c_=mix(c_,mix(house_,stripe_,band_)*(.35+l_*17.),tie_);
-${wool ? ROBE : ""}
+${wool ? ROBE : ""}${coat ? COAT : ""}
  // The robe is lined in the house colour.
  c_=mix(c_,house_*(.3+l_*14.),smoothstep(.4,.6,vDye.a)*(gl_FrontFacing?.85:0.));
  // Inside the mouth, and the inner side of the cheeks behind it.
@@ -72,6 +76,9 @@ ${wool ? ROBE : ""}
 }
 // Only the robe is near black below the neck, apart from shoes and hair.
 const ROBE = " c_=mix(c_,wool_*(.45+l_*22.),smoothstep(.034,.02,l_)*smoothstep(.16,.2,vRest.y)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*step(lips_.y-.09,vRest.y))*(1.-tie_));";
+const COAT = " c_=mix(c_,coat_*l_,smoothstep(cloth_.w-.04,cloth_.w+.04,dot(share_,cloth_.xyz))*step(low_,vRest.y)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*smoothstep(.07,.1,l_)*step(.5,cloth_.x)));";
+// Villagers have white shirts and white hair, which are not skin however light they are.
+const PLAIN = " vec3 share_=diffuseColor.rgb/max(l_*3.,.001);flesh=smoothstep(.37,.43,share_.r)*smoothstep(.03,.08,l_);\n";
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
 
 function prepare({ scene: model, animations }) {
@@ -80,7 +87,7 @@ function prepare({ scene: model, animations }) {
   model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
   const speed = animations.find((c) => c.name === "Walk").userData?.speed ?? 1.02;
   return (number, look) => {
-    const key = [look.house, look.hair, look.skin].join();
+    const key = [look.house, look.hair, look.skin, look.coat].join();
     if (!materials.has(key)) materials.set(key, dyed(material, look, build));
     const actor = clone(model), bones = {}, levels = [], gaze = eyeMaterial(look.eyes);
     let eyes, mouth;
