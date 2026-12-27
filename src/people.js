@@ -12,7 +12,7 @@ const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1
 const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c) => new T.Color(c));
 // How strongly each tint lifts dark hair: fair hair has to be lighter, not only yellower.
 const SHINE = [1, 0.7, 1.7, 3.6, 0.6, 2.2];
-const SKIN = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0xa98370, 0xeccdb6].map((c) => new T.Color(c));
+const SKIN = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0x9e8571, 0xeccdb6].map((c) => new T.Color(c));
 // Distances at which the simpler shapes take over.
 const NEAR = 13, FAR = 38, CLOTH = 45;
 
@@ -34,6 +34,10 @@ function dyed(material, look) {
     s.fragmentShader = "uniform vec3 house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
  vec3 c_=diffuseColor.rgb;float l_=dot(c_,vec3(.333)),warm_=c_.r-c_.b;
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
+ // Calm the painted blush, but leave the lips their colour.
+ vec2 lip_=(vRest.xy-vec2(0.,1.537))/vec2(.034,.0125);
+ float blush_=smoothstep(.6,.42,c_.g/max(c_.r,.001))*flesh*step(.5,vDye.b)*smoothstep(.85,1.25,length(lip_));
+ c_=mix(c_,vec3(c_.r*1.03,c_.r*.565,c_.r*.44),blush_*.85);
  c_=mix(c_,c_*skin_,flesh*step(.5,vDye.b));
  c_=mix(c_,c_*hair_,(1.-flesh)*smoothstep(.12,.05,l_)*step(.5,vDye.g));
  float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(1.316,vRest.y)*step(abs(vRest.x),.029);
@@ -58,7 +62,7 @@ function prepare({ scene: model, animations }) {
   return (number, look) => {
     const key = [look.house, look.hair, look.skin].join();
     if (!materials.has(key)) materials.set(key, dyed(material, look));
-    const actor = clone(model), bones = {}, levels = [], gaze = eyeMaterial();
+    const actor = clone(model), bones = {}, levels = [], gaze = eyeMaterial(look.eyes);
     let eyes, mouth;
     actor.traverse((o) => {
       if (o.isBone) bones[o.name] = o;
@@ -107,7 +111,9 @@ function prepare({ scene: model, animations }) {
 }
 
 // Who is who among the boys, from their number alone.
+const EYES = { fair: ["blue", "green", "hazel", "grey", "brown", "blue", "brown"], dark: ["brown", "hazel", "brown"] };
 export function boyLook(number, style) {
   const n = Math.abs(number);
-  return { house: HOUSE[style?.house] ? style.house : Object.keys(HOUSE)[(n * 7 + (n >> 2)) % 4], hair: (n * 5 + (n >> 1)) % 6, skin: (n * 11 + (n >> 1)) % 6, scale: style?.height ? style.height / 1.75 : 0.94 + ((n * 7) % 9) * 0.0125 };
+  const skin = (n * 11 + (n >> 1)) % 6, eyes = EYES[skin === 2 || skin === 4 ? "dark" : "fair"];
+  return { eyes: eyes[(n * 3 + (n >> 2)) % eyes.length], house: HOUSE[style?.house] ? style.house : Object.keys(HOUSE)[(n * 7 + (n >> 2)) % 4], hair: (n * 5 + (n >> 1)) % 6, skin, scale: style?.height ? style.height / 1.75 : 0.94 + ((n * 7) % 9) * 0.0125 };
 }

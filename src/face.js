@@ -15,14 +15,20 @@ function eyePicture() {
 
 // The eye is laid on in millimetres from the middle of the iris, so a glance is
 // only a shift. A small fixed glint keeps it wet in any light.
-export function eyeMaterial() {
+// Blue is the picture as it came. The others keep its pattern and change its colour.
+const IRIS = { blue: null, brown: [0.46, 0.2, 0.085], hazel: [0.85, 0.55, 0.2], green: [0.55, 0.82, 0.46], grey: [0.86, 0.95, 1.02] };
+export function eyeMaterial(colour = "blue") {
   const m = new T.MeshStandardMaterial({ map: eyePicture(), roughness: 0.2, vertexColors: true });
   m.userData.look = { value: new T.Vector2() };
+  const tint = { value: new T.Vector4(...(IRIS[colour] ?? [1, 1, 1]), IRIS[colour] ? 1 : 0) };
   m.onBeforeCompile = (s) => {
+    s.uniforms.iris_ = tint;
     s.uniforms.look_ = m.userData.look;
     s.vertexShader = "varying vec2 vMm;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMm=uv;");
-    s.fragmentShader = "uniform vec2 look_;varying vec2 vMm;\n" + s.fragmentShader.replace("#include <map_fragment>", `vec2 at_=vMm-look_;
- diffuseColor.rgb*=texture2D(map,vec2(.512,.521)+(at_-vec2(0.,.35))*.0198).rgb;
+    s.fragmentShader = "uniform vec4 iris_;uniform vec2 look_;varying vec2 vMm;\n" + s.fragmentShader.replace("#include <map_fragment>", `vec2 at_=vMm-look_;
+ vec3 e_=texture2D(map,vec2(.512,.521)+(at_-vec2(0.,.35))*.0198).rgb;
+ e_=mix(e_,dot(e_,vec3(.25,.4,.35))*iris_.rgb*1.15,iris_.a*smoothstep(7.4,6.2,length(at_-vec2(0.,.35))));
+ diffuseColor.rgb*=e_;
  diffuseColor.rgb+=.75*smoothstep(1.,.45,length(at_*.6+look_*.3-vec2(-1.5,1.6)));`);
   };
   m.customProgramCacheKey = () => "person-eye";
