@@ -25,28 +25,32 @@ export function loadPerson(id) {
   return cast.get(id);
 }
 
-function dyed(material, look) {
+// Where the mouth and tie are, in metres on the standing model. Each file can say so itself.
+const BUILD = { lips: [0, 1.537, 0.034, 0.0125], tie: [1.316, 0.029], mouth: 1.48 };
+function dyed(material, look, build) {
   const m = material.clone(), [main, stripe] = HOUSE[look.house].map((c) => new T.Color(c));
-  const own = { house_: { value: main }, stripe_: { value: stripe }, hair_: { value: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]) }, skin_: { value: SKIN[look.skin] } };
+  const own = { house_: { value: main }, stripe_: { value: stripe }, hair_: { value: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]) }, skin_: { value: SKIN[look.skin] }, lips_: { value: new T.Vector4(...build.lips) }, cut_: { value: new T.Vector3(...build.tie, build.mouth) } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own);
     s.vertexShader = "attribute vec4 _dye;varying vec4 vDye;varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vDye=_dye;vRest=position;");
-    s.fragmentShader = "uniform vec3 house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    s.fragmentShader = "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
  vec3 c_=diffuseColor.rgb;float l_=dot(c_,vec3(.333)),warm_=c_.r-c_.b;
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
  // Calm the painted blush, but leave the lips their colour.
- vec2 lip_=(vRest.xy-vec2(0.,1.537))/vec2(.034,.0125);
+ vec2 lip_=(vRest.xy-lips_.xy)/lips_.zw;
  float blush_=smoothstep(.6,.42,c_.g/max(c_.r,.001))*flesh*step(.5,vDye.b)*smoothstep(.85,1.25,length(lip_));
  c_=mix(c_,vec3(c_.r*1.03,c_.r*.565,c_.r*.44),blush_*.85);
+ // Fine hair over skin is neither, so on the face anything light takes the tint.
+ flesh=max(flesh,max(smoothstep(.05,.16,l_),step(vDye.g,.5))*step(lips_.y-.012,vRest.y));
  c_=mix(c_,c_*skin_,flesh*step(.5,vDye.b));
  c_=mix(c_,c_*hair_,(1.-flesh)*smoothstep(.12,.05,l_)*step(.5,vDye.g));
- float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(1.316,vRest.y)*step(abs(vRest.x),.029);
+ float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(cut_.x,vRest.y)*step(abs(vRest.x),cut_.y);
  float band_=smoothstep(.3,.36,abs(fract((vRest.y+vRest.x*.9)*21.)-.5));
  c_=mix(c_,mix(house_,stripe_,band_)*(.35+l_*17.),tie_);
  // The robe is lined in the house colour.
  c_=mix(c_,house_*(.3+l_*14.),smoothstep(.4,.6,vDye.a)*.85);
  // Inside the mouth, and the inner side of the cheeks behind it.
- c_=mix(c_,vec3(.07,.012,.012),max(smoothstep(.02,.45,min(vDye.r,vDye.a)),gl_FrontFacing?0.:step(.5,vDye.b)*step(1.48,vRest.y)));
+ c_=mix(c_,vec3(.07,.012,.012),max(smoothstep(.02,.45,min(vDye.r,vDye.a)),gl_FrontFacing?0.:step(.5,vDye.b)*step(cut_.z,vRest.y)*step(distance(vRest.xy,lips_.xy),.036)));
  diffuseColor.rgb=c_;`);
   };
   m.customProgramCacheKey = () => "person";
@@ -55,13 +59,13 @@ function dyed(material, look) {
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
 
 function prepare({ scene: model, animations }) {
-  const materials = new Map();
+  const materials = new Map(), build = { ...BUILD, ...model.userData.look };
   let material;
   model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
   const speed = animations.find((c) => c.name === "Walk").userData?.speed ?? 1.02;
   return (number, look) => {
     const key = [look.house, look.hair, look.skin].join();
-    if (!materials.has(key)) materials.set(key, dyed(material, look));
+    if (!materials.has(key)) materials.set(key, dyed(material, look, build));
     const actor = clone(model), bones = {}, levels = [], gaze = eyeMaterial(look.eyes);
     let eyes, mouth;
     actor.traverse((o) => {
@@ -110,10 +114,10 @@ function prepare({ scene: model, animations }) {
   };
 }
 
-// Who is who among the boys, from their number alone.
+// Who is who among the new students, from their number alone.
 const EYES = { fair: ["blue", "green", "hazel", "grey", "brown", "blue", "brown"], dark: ["brown", "hazel", "brown"] };
-export function boyLook(number, style) {
+export function studentLook(number, style, height = 1.75) {
   const n = Math.abs(number);
   const skin = (n * 11 + (n >> 1)) % 6, eyes = EYES[skin === 2 || skin === 4 ? "dark" : "fair"];
-  return { eyes: eyes[(n * 3 + (n >> 2)) % eyes.length], house: HOUSE[style?.house] ? style.house : Object.keys(HOUSE)[(n * 7 + (n >> 2)) % 4], hair: (n * 5 + (n >> 1)) % 6, skin, scale: style?.height ? style.height / 1.75 : 0.94 + ((n * 7) % 9) * 0.0125 };
+  return { eyes: eyes[(n * 3 + (n >> 2)) % eyes.length], house: HOUSE[style?.house] ? style.house : Object.keys(HOUSE)[(n * 7 + (n >> 2)) % 4], hair: (n * 5 + (n >> 1)) % 6, skin, scale: style?.height ? style.height / height : 0.94 + ((n * 7) % 9) * 0.0125 };
 }

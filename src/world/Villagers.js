@@ -147,7 +147,7 @@ export function villagers(seats) {
       let turn = ((spot.want - spot.yaw + PI) % (2 * PI)) - PI;
       if (turn < -PI) turn += 2 * PI;
       spot.yaw += turn * Math.min(1, dt * 5);
-      group.position.set(spot.x, ground(spot.x, spot.z) + 0.02 + (person.drop ?? 0), spot.z);
+      group.position.set(spot.x, ground(spot.x, spot.z) + (person.student.modern ? 0.004 : 0.02) + (person.drop ?? 0), spot.z);
       group.rotation.y = spot.yaw;
       person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, person.student.modern && now.clip === "Idle" && (t + id * 5) % 17 < 8 ? "Talk" : now.clip);
       sit(person, now.seated);

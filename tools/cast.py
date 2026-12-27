@@ -59,6 +59,8 @@ doc = json.loads(raw[20:20 + size]); blob = raw[28 + size:]; read = reader(doc, 
 prim = doc["meshes"][0]["primitives"][0]
 P, N, UV = (read(prim["attributes"][k]).astype(float) for k in ("POSITION", "NORMAL", "TEXCOORD_0"))
 F = read(prim["indices"]).reshape(-1, 3).astype(int)
+# What tools/tailor.py added: 1 skirt, 2 lining, 3 bare leg.
+PART = read(prim["attributes"]["_PART"]).ravel().round().astype(int) if "_PART" in prim["attributes"] else np.zeros(len(P), int)
 def picture(ref):
     v = doc["bufferViews"][doc["images"][doc["textures"][ref["index"]]["source"]]["bufferView"]]; o = v.get("byteOffset", 0)
     return Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB")
@@ -85,16 +87,17 @@ names = list(J); at = {n: k for k, n in enumerate(names)}; pos = np.array([J[n][
 
 # ---- which part is which
 _, weld = np.unique(np.round(P * 1e5).astype(int), axis=0, return_inverse=True); weld = weld.ravel(); W = weld[F]; count = weld.max() + 1
-Q = np.zeros((count, 3)); Q[weld] = P; Nw = np.zeros((count, 3)); np.add.at(Nw, weld, N); x, y, z = Q.T; side = np.abs(x)
+Q = np.zeros((count, 3)); Q[weld] = P; Nw = np.zeros((count, 3)); np.add.at(Nw, weld, N); x, y, z = Q.T; side = np.abs(x); P = Q[weld]
 edge = np.unique(np.sort(np.r_[W[:, :2], W[:, 1:], W[:, ::2]], 1), axis=0); edge = edge[edge[:, 0] != edge[:, 1]]
 touch = coo_matrix((np.ones(2 * len(edge)), (np.r_[edge[:, 0], edge[:, 1]], np.r_[edge[:, 1], edge[:, 0]])), (count, count)).tocsr()
 touch = diags(1 / np.maximum(1, np.asarray(touch.sum(1)).ravel())) @ touch
 def pieces(mask):
     e = edge[mask[edge].all(1)]; return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (count, count)), False)[1]
 waist = LEVEL[0]; pit = who["armpit"]
-border = np.where(y < pit[1], pit[0] + (pit[1] - y) * 0.35, pit[0] - (y - pit[1]) * 0.29)
-low = (y < waist) & (side < border); clear = low & (y < who["robe"]["clear"]); part = pieces(clear); legs = set(part[clear & (y < LEVEL[3] - 0.12)])
-leg = clear & np.isin(part, list(legs)); robe = clear & ~leg
+border = np.where(y < pit[1], pit[0] + (pit[1] - y) * 0.35, pit[0] - (y - pit[1]) * who.get("shoulder", 0.29))
+skirt = np.zeros(count, bool); skirt[weld[PART == 1]] = True
+low = (y < waist) & (side < border) & ~skirt; clear = low & (y < who["robe"]["clear"]); part = pieces(clear); legs = set(part[clear & (y < LEVEL[3] - 0.12)])
+bare = np.zeros(count, bool); bare[weld[PART == 3]] = True; leg = clear & (np.isin(part, list(legs)) | bare); robe = clear & ~leg
 # Between there and the waist, each point belongs to whichever it is closer to along the cloth.
 for _ in range(60):
     near = [np.asarray((touch @ m.astype(float))) for m in (leg, robe)]; free = low & ~leg & ~robe & (near[0] + near[1] > 0)
@@ -115,11 +118,11 @@ def stack(value, stops):
 A = [np.array(who["joints"][n], float) for n in ("Arm", "Forearm", "Hand", "Fingers", "Tips")]; M = np.c_[side, y, z]; unit = lambda v: v / np.linalg.norm(v)
 def past(i, a, b): return ramp(a, b, (M - A[i]) @ unit(unit(A[i] - A[i - 1]) + unit(A[min(i + 1, 4)] - A[i] if i < 4 else A[4] - A[3])))
 reach_ = (M - A[0]) @ unit(A[1] - A[0]); arm = ramp(-0.04, 0.04, side - border) * ramp(-0.06, 0.08, reach_)
-arm = np.where(y < pit[1] - 0.05, side > border, arm)
+arm = np.where(y < pit[1] - 0.05, side > border, arm) * ~skirt
 f, h, g, t = past(1, -0.07, 0.07), past(2, -0.025, 0.025), past(3, -0.02, 0.02), past(4, -0.015, 0.015)
 tx, tz = who["thumb"]; thumb = ramp(tz - 0.008, tz + 0.01, z) * ramp(tx + 0.006, tx - 0.006, side) * h * (y < A[2][1] - 0.03)
 for name, w in (("Arm", 1 - f), ("Forearm", f * (1 - h)), ("Hand", f * h * (1 - g) * (1 - thumb)), ("Fingers", h * g * (1 - t) * (1 - thumb)), ("Tips", h * g * t * (1 - thumb)), ("Thumb", h * thumb)): add(name, arm * w, True)
-trunk = (1 - arm) * ~leg * ~robe; JY = {n: who["joints"][n][1] for n in TREE}
+trunk = (1 - arm) * ~leg * ~robe * ~skirt; JY = {n: who["joints"][n][1] for n in TREE}
 hips, s1, s2, chest, neck = stack(y, [(JY["Spine1"] - 0.02, 0.09), (JY["Spine2"] - 0.01, 0.07), (JY["Chest"] - 0.01, 0.07), (JY["Neck"] + 0.015, 0.03)])
 # The jaw goes with the head, so the neck gives way along a slope.
 head = ramp(who["jaw"], who["jaw"] + 0.05, y + 0.55 * z) * (y > JY["Neck"] - 0.02)
@@ -130,6 +133,9 @@ K = {n: who["joints"][n] for n in ("Thigh", "Shin", "Foot", "Toe")}
 pelvis, thigh, shin, foot = stack(-y, [(-K["Thigh"][1] + 0.045, 0.085), (-K["Shin"][1], 0.07), (-K["Foot"][1] - 0.005, 0.03)]); toe = ramp(K["Toe"][2] - 0.03, K["Toe"][2] + 0.03, z) * foot
 add("Hips", leg * pelvis)
 for name, w in (("Thigh", thigh), ("Shin", shin), ("Foot", foot - toe), ("Toe", toe)): add(name, leg * w, True)
+# A skirt goes with both thighs, more with the nearer one, and hangs from the hips.
+sway = ramp(-K["Thigh"][1] - 0.02, -K["Thigh"][1] + 0.2, -y) * 0.98 * skirt; share = ramp(-0.12, 0.12, x)
+G[:, at["ThighL"]] += sway * share; G[:, at["ThighR"]] += sway * (1 - share); add("Hips", skirt * (1 - sway))
 # Robe: around the body by angle, down it by height.
 turn = lambda px, pz: np.arctan2(px, -np.asarray(pz)); drop = np.clip((LEVEL[0] - y) / (LEVEL[0] - LEVEL[3]), 0, 1)
 posts = np.array([turn(x0 + (x1 - x0) * drop, z0 + (z1 - z0) * drop) for _, x0, z0, x1, z1 in HANG]); posts[3] = 0; angle = turn(x, z)
@@ -140,20 +146,21 @@ for level, w in enumerate(stack(-y, [(-LEVEL[1], 0.09), (-LEVEL[2], 0.09)])):
 add("Hips", robe * (1 - hang))
 G /= np.maximum(1e-9, G.sum(1, keepdims=True))
 # Smooth every border, but keep hands, head and feet crisp.
-still = (h > 0.5) & (arm > 0.5) | (head > 0.98) | leg & (y < K["Foot"][1] + 0.05) | robe & (y < waist - 0.02)
+still = (h > 0.5) & (arm > 0.5) | (head > 0.98) | leg & (y < K["Foot"][1] + 0.05) | robe & (y < waist - 0.02) | skirt
 for _ in range(9): G = np.where(still[:, None], G, 0.45 * G + 0.55 * (touch @ G))
 order = np.argsort(-G, 1)[:, :4]; weight = np.take_along_axis(G, order, 1); weight /= weight.sum(1, keepdims=True)
 
 # ---- what can be dyed: tie, hair, skin, and the lining of the robe
 tone = np.array(base.resize((2048, 2048), Image.BOX)).astype(float); px = (UV % 1 * 2047).astype(int); r_, g_, b_ = tone[px[:, 1], px[:, 0]].T
 Y, X_, Z = P[:, 1], np.abs(P[:, 0]), P[:, 2]; lum = (r_ + g_ + b_) / 3; T_ = who["tie"]; E_ = who["eyes"]
-tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] > 0.5; eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
-neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3)); hair = skull & ~eyes
-inner = robe[weld] & ((N[:, [0, 2]] * P[:, [0, 2]]).sum(1) < 0)
+tie = (X_ < T_[0]) & (Y > T_[1]) & (Y < T_[2]) & (Z > 0.05); skull = head[weld] > 0.5; N = np.where(skull[:, None], (Nw / np.maximum(1e-9, np.linalg.norm(Nw, axis=1, keepdims=True)))[weld], N); eyes = (X_ < E_[0]) & (Y > E_[1]) & (Y < E_[2]) & (Z > 0.05)
+neck_ = (Y - Y.min() > 0.777 * np.ptp(Y)) & (np.hypot(X_, Z) < 0.13); skin = (skull | neck_ | ((h * arm)[weld] > 0.3) | (PART == 3)); hair = skull & ~eyes
+inner = robe[weld] & ((N[:, [0, 2]] * P[:, [0, 2]]).sum(1) < 0) | (PART == 2)
 dye = (np.c_[tie, hair, skin, inner] * 255).astype("u1")
 
 # ---- a new sheet: skin and hair keep every pixel, plain cloth gives up its room
 SHEET = 2048; big = base.width; island = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (len(P), len(P))), False)[1]
+for q in (1, 2): island[PART == q] = island.max() + 1  # pleats share one piece of cloth
 charts = []
 for i in np.unique(island[F]):
     v = np.flatnonzero(island == i); lo, hi = UV[v].min(0) * big, UV[v].max(0) * big; f_ = F[island[F[:, 0]] == i]
@@ -374,7 +381,7 @@ for name, (times, quats, hips) in done.items():
     s.append({"input": clock, "output": put(f32(hips), "VEC3"), "interpolation": "LINEAR"}); c.append({"sampler": len(s) - 1, "target": {"node": 0, "path": "translation"}})
     animations.append({"name": name, "samplers": s, "channels": c, "extras": {k: v for k, v in facts[name].items() if k == "speed"}})
 images = [{"bufferView": jpeg(base, SHEET, 90), "mimeType": "image/jpeg"}, {"bufferView": jpeg(normal, SHEET, 86), "mimeType": "image/jpeg"}]
-out = {"asset": {"version": "2.0", "generator": "tools/cast.py", "extras": {"animation": "Quaternius Universal Animation Library, CC0"}}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": [0] + [len(names) + i for i in range(len(LOD))]}], "nodes": gnodes,
+out = {"asset": {"version": "2.0", "generator": "tools/cast.py", "extras": {"animation": "Quaternius Universal Animation Library, CC0"}}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"extras": {"look": who.get("look", {})}, "nodes": [0] + [len(names) + i for i in range(len(LOD))]}], "nodes": gnodes,
        "meshes": [{"primitives": [{"attributes": attributes, "indices": put(l.ravel().astype("u2"), "SCALAR", 34963), "material": 0} | ({"targets": faces_} if i == 0 else {})]} | ({"extras": {"targetNames": ["blink", "open"]}} if i == 0 else {}) for i, l in enumerate(LOD)] + inner_, "skins": [{"joints": list(range(len(names))), "inverseBindMatrices": accessors_bind, "skeleton": 0}],
        "materials": [{"name": "Person", "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": 0.84}, "normalTexture": {"index": 1}}, {"name": "Eyes", "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.12}}, {"name": "Mouth", "doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": 0.85}}],
        "textures": [{"source": 0}, {"source": 1}], "images": images, "animations": animations, "accessors": accessors, "bufferViews": views}

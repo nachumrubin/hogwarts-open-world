@@ -4,16 +4,19 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import catalog from "../tools/lab/meshy/catalog.json";
 import { rigCharacter } from "../tools/lab/character";
 import { dress, dyeSweater, dyeTie } from "../tools/lab/wardrobe";
-import { boyLook, loadPerson } from "./people";
+import { loadPerson, studentLook as newLook } from "./people";
 import { accessories, studentLook } from "../tools/lab/studentLooks";
 
 // Which of the four classmates somebody is, scattered so that neighbours differ.
 const slotOf = (number) => (number * 17) % 39;
-// Classmate B has been recast with the new model. Crowds that are baked into
-// one mesh, the match and the dining car still use the old one.
+// Classmates who have been recast with a new model, by which of the four they
+// are. Crowds that are baked into one mesh, the match and the dining car still
+// use the old ones.
+const RECAST = { 1: ["boy", 1.75], 2: ["girl", 1.65] };
 export async function loadPeople() {
-  const [create, boy] = await Promise.all([loadSchool(), loadPerson("boy")]);
-  return (number, style, professor = false) => !professor && slotOf(number) % 4 === 1 ? boy(number, boyLook(number, style)) : create(number, style, professor);
+  const [create, ...made] = await Promise.all([loadSchool(), ...Object.values(RECAST).map(([id]) => loadPerson(id))]);
+  const recast = Object.fromEntries(Object.entries(RECAST).map(([slot, [, height]], i) => [slot, (number, style) => made[i](number, newLook(number, style, height))]));
+  return (number, style, professor = false) => ((!professor && recast[slotOf(number) % 4]) || create)(number, style, professor);
 }
 
 // One shared set of source buffers, with independent skeletons and clocks.

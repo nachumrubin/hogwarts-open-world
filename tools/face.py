@@ -126,7 +126,7 @@ def face(who, F, P, N, UV, G, dye):
         widths = np.array([4.2, 3.6, 4.0, 3.6, 3.6] if top else [2.9, 3.1, 3.6, 3.5, 3.5]) * MM; start = np.r_[0, np.cumsum(widths * 1.9)]
         for s in (1, -1):
             for i, w in enumerate(widths * 1.9):
-                a, b = start[i] + 0.12 * MM, start[i] + w - 0.12 * MM; h = [8.6, 7.8, 8.6, 7.4, 7][i] * MM if top else 7 * MM; edge = (my - 1.6 * MM + [0, 0.7, 0.1, 0.8, 1][i] * MM) if top else my - 3.4 * MM
+                a, b = start[i] + 0.12 * MM, start[i] + w - 0.12 * MM; h = [8.6, 7.8, 8.6, 7.4, 7][i] * MM if top else 7 * MM; edge = (my - (1.6 + who.get("teeth", 0)) * MM + [0, 0.7, 0.1, 0.8, 1][i] * MM) if top else my - 3.4 * MM
                 def tooth(u, v):
                     xx = a + (b - a) * u; r = np.minimum(1, 4 * u * (1 - u) * 1.6) ** 0.35; yy = edge + (1 - v) * h if top else edge - (1 - v) * h; yy = yy + (1 if top else -1) * (1 - r) * v * 1.1 * MM
                     return np.c_[mx + s * xx, yy, arch(xx) - (0 if top else 4 * MM) - (1 - np.sin(np.pi * u) ** 0.5) * 1.1 * MM - (v ** 6) * 0.5 * MM]
