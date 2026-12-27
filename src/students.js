@@ -4,7 +4,17 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import catalog from "../tools/lab/meshy/catalog.json";
 import { rigCharacter } from "../tools/lab/character";
 import { dress, dyeSweater, dyeTie } from "../tools/lab/wardrobe";
+import { boyLook, loadPerson } from "./people";
 import { accessories, studentLook } from "../tools/lab/studentLooks";
+
+// Which of the four classmates somebody is, scattered so that neighbours differ.
+const slotOf = (number) => (number * 17) % 39;
+// Classmate B has been recast with the new model. Crowds that are baked into
+// one mesh, the match and the dining car still use the old one.
+export async function loadPeople() {
+  const [create, boy] = await Promise.all([loadSchool(), loadPerson("boy")]);
+  return (number, style, professor = false) => !professor && slotOf(number) % 4 === 1 ? boy(number, boyLook(number, style)) : create(number, style, professor);
+}
 
 // One shared set of source buffers, with independent skeletons and clocks.
 let school;
@@ -89,7 +99,7 @@ async function loadModels() {
       return animate(actor, clips, number);
     }
     // Scatter classmates across routes instead of assigning each row one style.
-    const slot = (number * 17) % 39;
+    const slot = slotOf(number);
     const face = "abcd"[slot % 4];
     const index = Math.floor(slot / 4);
     const look = studentLook(face, index);

@@ -3,7 +3,7 @@
 import * as T from "three";
 import { scene } from "../kit";
 import { seeded, range, hypot, max, sin, cos, PI, ground, smooth } from "../land";
-import { loadSchool } from "../students";
+import { loadPeople, loadSchool } from "../students";
 import { approved } from "./approved";
 import { walk, square, yard } from "./VillageLand";
 
@@ -70,12 +70,12 @@ function sew(cloth, [plainWool, stripe], seated) {
 export function villagers(seats) {
   const people = [];
   let number = 60;
-  const join = (spot, act) => {
+  const join = (spot, act, seated = false) => {
     const id = number++, style = approved("student", id);
     const group = new T.Group();
     group.visible = false;
     scene.add(group);
-    people.push({ id, style, group, act, spot, state: "away", retry: 0 });
+    people.push({ seated, id, style, group, act, spot, state: "away", retry: 0 });
   };
   seeded(4471, () => {
     for (const [name, a, b, off, count] of WALKS) {
@@ -107,7 +107,7 @@ export function villagers(seats) {
         join({ x: x + sin(a) * r, z: z + cos(a) * r, yaw: a + PI, want: a + PI }, (t) => ({ moving: false, clip: (t + phase) % 41 < 3.4 ? "Greet" : "Idle" }));
       }
     // Two thirds of the seats are taken.
-    seats.forEach((s, i) => { if (i % 3 !== 2) join({ ...s, want: s.yaw }, () => ({ moving: false, seated: true, clip: "Idle" })); });
+    seats.forEach((s, i) => { if (i % 3 !== 2) join({ ...s, want: s.yaw }, () => ({ moving: false, seated: true, clip: "Idle" }), true); });
   });
   const sit = (person, seated) => {
     if (!seated) return;
@@ -129,14 +129,14 @@ export function villagers(seats) {
       const d = hypot(spot.x - p.x, spot.z - p.z, max(0, p.y - 40));
       if (person.state === "away" && d < 120 && t >= person.retry) {
         person.state = "called";
-        loadSchool().then((create) => { person.create = create; }).catch(() => { person.state = "away"; person.retry = t + 8; });
+        (person.seated ? loadSchool : loadPeople)().then((create) => { person.create = create; }).catch(() => { person.state = "away"; person.retry = t + 8; });
       }
       if (person.create && !person.student && !admitted) {
         admitted++;
         person.student = person.create(id, style, false);
         group.add(person.student.actor);
         person.student.pose(0, false, false, 0, 1, "Idle");
-        wear(person.student.actor, id, now.seated);
+        if (!person.student.modern) wear(person.student.actor, id, now.seated);
         if (now.seated) {
           const pelvis = person.student.actor.getObjectByName("Pelvis");
           person.drop = 0.57 - pelvis.position.y * person.student.actor.scale.y;
@@ -149,7 +149,7 @@ export function villagers(seats) {
       spot.yaw += turn * Math.min(1, dt * 5);
       group.position.set(spot.x, ground(spot.x, spot.z) + 0.02 + (person.drop ?? 0), spot.z);
       group.rotation.y = spot.yaw;
-      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, now.clip);
+      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, person.student.modern && now.clip === "Idle" && (t + id * 5) % 17 < 8 ? "Talk" : now.clip);
       sit(person, now.seated);
     }
   };

@@ -1,4 +1,4 @@
-import { loadSchool } from "./students";
+import { loadPeople } from "./students";
 import { walk } from "./world/VillageLand";
 import { wear } from "./world/Villagers";
 import {approved,houses,houseColors} from "./world/approved";
@@ -350,13 +350,13 @@ function person(i) {
     const distance = hypot(x - p.x, z - p.z);
     if (!pose && !requested && distance < 180 && t >= retry) {
       requested = true;
-      loadSchool().then(create => {
+      loadPeople().then(create => {
         if (!arrivals.length) requestAnimationFrame(admitStudent);
         arrivals.push(() => {
           const number = i - 2 - Math.floor((i - 1) / 9);
           student = create(prof ? (i - 1) / 9 : number, style, prof);
           group.add(student.actor);
-          if (village) {
+          if (village && !student.modern) {
             student.pose(0, false, false, 0, 1);
             wear(student.actor, i);
           }

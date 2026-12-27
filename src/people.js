@@ -1,0 +1,106 @@
+// The new cast: modelled people with real faces, made by tools/cast.py. One file
+// holds one person with three levels of detail and their clips. Everyone cast from
+// it gets a tie and robe lining in house colours, and hair and skin of their own.
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { camera } from "./kit";
+import { robe } from "./player/Student";
+
+const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1c], Ravenclaw: [0x1b3a78, 0x9a7a4c], Slytherin: [0x17573a, 0xa9b1b5] };
+const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c) => new T.Color(c));
+// How strongly each tint lifts dark hair: fair hair has to be lighter, not only yellower.
+const SHINE = [1, 0.7, 1.7, 3.6, 0.6, 2.2];
+const SKIN = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0xa98370, 0xeccdb6].map((c) => new T.Color(c));
+// Distances at which the simpler shapes take over.
+const NEAR = 13, FAR = 38, CLOTH = 45;
+
+const cast = new Map();
+export function loadPerson(id) {
+  if (!cast.has(id)) {
+    const url = globalThis.highlandSport?.[id + ".person"] || import.meta.env.BASE_URL + "people/" + id + ".glb";
+    cast.set(id, new GLTFLoader(new T.LoadingManager()).loadAsync(url).then(prepare).catch((error) => { cast.delete(id); throw error; }));
+  }
+  return cast.get(id);
+}
+
+function dyed(material, look) {
+  const m = material.clone(), [main, stripe] = HOUSE[look.house].map((c) => new T.Color(c));
+  const own = { house_: { value: main }, stripe_: { value: stripe }, hair_: { value: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]) }, skin_: { value: SKIN[look.skin] } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, own);
+    s.vertexShader = "attribute vec4 _dye;varying vec4 vDye;varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vDye=_dye;vRest=position;");
+    s.fragmentShader = "uniform vec3 house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+ vec3 c_=diffuseColor.rgb;float l_=dot(c_,vec3(.333)),warm_=c_.r-c_.b;
+ float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
+ c_=mix(c_,c_*skin_,flesh*step(.5,vDye.b));
+ c_=mix(c_,c_*hair_,(1.-flesh)*smoothstep(.12,.05,l_)*step(.5,vDye.g));
+ float tie_=smoothstep(.45,.55,vDye.r)*smoothstep(.075,.045,l_)*step(1.316,vRest.y)*step(abs(vRest.x),.029);
+ float band_=smoothstep(.3,.36,abs(fract((vRest.y+vRest.x*.9)*21.)-.5));
+ c_=mix(c_,mix(house_,stripe_,band_)*(.35+l_*17.),tie_);
+ // The robe is lined in the house colour.
+ c_=mix(c_,house_*(.3+l_*14.),smoothstep(.4,.6,vDye.a)*.85);
+ diffuseColor.rgb=c_;`);
+  };
+  m.customProgramCacheKey = () => "person";
+  return m;
+}
+const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
+
+function prepare({ scene: model, animations }) {
+  const materials = new Map();
+  let material;
+  model.traverse((o) => { if (o.isMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
+  const speed = animations.find((c) => c.name === "Walk").userData?.speed ?? 1.02;
+  return (number, look) => {
+    const key = [look.house, look.hair, look.skin].join();
+    if (!materials.has(key)) materials.set(key, dyed(material, look));
+    const actor = clone(model), bones = {}, levels = [];
+    actor.traverse((o) => {
+      if (o.isBone) bones[o.name] = o;
+      if (!o.isMesh) return;
+      o.material = materials.get(key);
+      o.castShadow = o.receiveShadow = true;
+      o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.3);
+      levels[+o.name.slice(4)] = o;
+    });
+    actor.scale.setScalar(look.scale);
+    actor.name = "Person " + number;
+    // The wand is only out while he is using it.
+    const wand = new T.Mesh(stick, wood), grip = bones.TipsR.position;
+    wand.castShadow = true;
+    wand.position.copy(grip).multiplyScalar(0.9);
+    wand.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(0.15, -0.35, 0.92).normalize());
+    wand.translateY(0.1);
+    wand.visible = false;
+    bones.FingersR.add(wand);
+    const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3();
+    let playing, slack = 0;
+    return {
+      actor, modern: true,
+      pose(dt, moving, gathering, t, pace, override) {
+        const moment = (t + number * 7.7) % 36;
+        const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? acts.Idle;
+        if (act !== playing) {
+          act.reset().play();
+          if (playing) act.crossFadeFrom(playing, 0.3);
+          const long = act.getClip().duration;
+          act.time = name === "Greet" || name === "Wave wand" ? Math.min(long, moment) % long : (number * 0.53) % long;
+          playing = act;
+        }
+        act.timeScale = moving ? pace / (speed * look.scale) : 1;
+        wand.visible = name === "Wave wand";
+        mixer.update(dt);
+        const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
+        levels.forEach((m, i) => { m.visible = i === level; });
+        if (d < CLOTH) { hang(dt, slack > 0.5); slack = 0; } else slack += dt;
+      },
+    };
+  };
+}
+
+// Who is who among the boys, from their number alone.
+export function boyLook(number, style) {
+  const n = Math.abs(number);
+  return { house: HOUSE[style?.house] ? style.house : Object.keys(HOUSE)[(n * 7 + (n >> 2)) % 4], hair: (n * 5 + (n >> 1)) % 6, skin: (n * 11 + (n >> 1)) % 6, scale: style?.height ? style.height / 1.75 : 0.94 + ((n * 7) % 9) * 0.0125 };
+}

@@ -23,7 +23,7 @@ function frame(q, down, side) {
 const STRIPS = ["FrontR", "SideR", "BackR", "Back", "BackL", "SideL", "FrontL"];
 // The way each strip faces, and so the way a leg pushes it.
 const FACING = { FrontR: [-0.7, 0, 0.7], SideR: [-1, 0, -0.1], BackR: [-0.2, 0, -1], Back: [0, 0, -1], BackL: [0.2, 0, -1], SideL: [1, 0, -0.1], FrontL: [0.7, 0, 0.7] };
-function robe(bones, body) {
+export function robe(bones, body) {
   const hips = bones.Hips;
   const strips = STRIPS.map((name) => {
     const joints = [1, 2, 3].map((k) => bones[name + k]);
