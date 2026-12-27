@@ -4,7 +4,8 @@ import { fieldTeams } from "./roster";
 import { scene, clock, camera } from "./kit";
 import { cos, sin, PI, clamp, hypot, abs, smooth, mix } from "./land";
 import { houses, loadRider } from "./skyLife";
-import { loadPeople, loadSchool } from "./students";
+import { loadPeople } from "./students";
+import { loadPlayers } from "./player/Rider";
 import { fillStands } from "./supporters";
 import { group, halo, V } from "./sculpt";
 import { wingBeat } from "./quidditch";
@@ -199,15 +200,15 @@ function loadAssets() {
       return (await loader.loadAsync(url)).scene;
     }),
     loadRider(),
-    loadSchool(),
+    loadPlayers(),
     loadPeople(),
   ]);
 }
 
-function setup(pitch, [stadium, quaffle, iron, snitch, template, create, people]) {
+function setup(pitch, [stadium, quaffle, iron, snitch, template, players, people]) {
   stadium.rotation.y = -PI / 2;
   pitch.add(stadium, quaffle, snitch);
-  const squads = fieldTeams(pitch, template, create);
+  const squads = fieldTeams(pitch, template, players);
   const bludgers = ends.map(() => {
     const b = iron.clone();
     pitch.add(b);
@@ -864,6 +865,9 @@ export function match(audio) {
     }
     if (shot) targetedStrike(state, play, shot, pitch);
     chase(state, play, t, pitch);
+    const dt = clamp(t - (state.time ?? t), 0, 0.1);
+    state.time = t;
+    for (const r of squads.flat()) r.follow(dt, t);
     view(p.watch && near, play, p.watchBehind);
     state.supporters.update();
     return near;

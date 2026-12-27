@@ -46,11 +46,11 @@ export function dyeing(look, build, rest = "position", wool = null) {
   const own = { house_: { value: main }, stripe_: { value: stripe }, hair_: { value: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]) }, skin_: { value: SKIN[look.skin] }, lips_: { value: new T.Vector4(...build.lips) }, cut_: { value: new T.Vector3(...build.tie, build.mouth) } };
   if (wool) own.wool_ = { value: wool };
   const coat = build.cloth && look.coat;
-  if (coat) Object.assign(own, { coat_: { value: new T.Color(coat).multiplyScalar(1 / build.cloth[2]) }, cloth_: { value: new T.Vector4(...build.cloth[0], build.cloth[1]) }, low_: { value: build.cloth[3] } });
+  if (coat) Object.assign(own, { coat_: { value: new T.Color(coat).multiplyScalar(1 / build.cloth[2]) }, cloth_: { value: new T.Vector4(...build.cloth[0], build.cloth[1]) }, low_: { value: build.cloth[3] }, trim_: { value: new T.Color(look.trim ?? 0) } });
   return (s) => {
     Object.assign(s.uniforms, own);
     s.vertexShader = (rest === "position" ? "" : `attribute vec3 ${rest};`) + "attribute vec4 _dye;varying vec4 vDye;varying vec3 vRest;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>\n vDye=_dye;vRest=${rest};`);
-    s.fragmentShader = (wool ? "uniform vec3 wool_;" : "") + (coat ? "uniform vec3 coat_;uniform vec4 cloth_;uniform float low_;" : "") + "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+    s.fragmentShader = (wool ? "uniform vec3 wool_;" : "") + (coat ? "uniform vec3 coat_,trim_;uniform vec4 cloth_;uniform float low_;" : "") + "uniform vec4 lips_;uniform vec3 cut_,house_,stripe_,hair_,skin_;varying vec4 vDye;varying vec3 vRest;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
  vec3 c_=diffuseColor.rgb;float l_=dot(c_,vec3(.333)),warm_=c_.r-c_.b;
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
  // Calm the painted blush, but leave the lips their colour.
@@ -76,7 +76,9 @@ ${wool ? ROBE : ""}${coat ? COAT : ""}
 }
 // Only the robe is near black below the neck, apart from shoes and hair.
 const ROBE = " c_=mix(c_,wool_*(.45+l_*22.),smoothstep(.034,.02,l_)*smoothstep(.16,.2,vRest.y)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*step(lips_.y-.09,vRest.y))*(1.-tie_));";
-const COAT = " c_=mix(c_,coat_*l_,smoothstep(cloth_.w-.04,cloth_.w+.04,dot(share_,cloth_.xyz))*step(low_,vRest.y)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*smoothstep(.07,.1,l_)*step(.5,cloth_.x)));";
+const COAT = " c_=mix(c_,coat_*l_,smoothstep(cloth_.w-.04,cloth_.w+.04,dot(share_,cloth_.xyz))*step(low_,vRest.y)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*smoothstep(.07,.1,l_)*step(.5,cloth_.x)));"
+  // Gold braid is the only bright thing that is far more red than blue and is not skin.
+  + " c_=mix(c_,trim_*l_*3.4,step(.001,trim_.r)*smoothstep(.22,.3,share_.r-share_.b)*smoothstep(.045,.09,l_)*smoothstep(.5,.38,share_.r-share_.g+.1)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*max(step(lips_.y-.03,vRest.y),smoothstep(.13,.1,share_.g-share_.b))));";
 // Villagers have white shirts and white hair, which are not skin however light they are.
 const PLAIN = " vec3 share_=diffuseColor.rgb/max(l_*3.,.001);flesh=smoothstep(.37,.43,share_.r)*smoothstep(.03,.08,l_);\n";
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
@@ -87,7 +89,7 @@ function prepare({ scene: model, animations }) {
   model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
   const speed = animations.find((c) => c.name === "Walk").userData?.speed ?? 1.02;
   return (number, look) => {
-    const key = [look.house, look.hair, look.skin, look.coat].join();
+    const key = [look.house, look.hair, look.skin, look.coat, look.trim].join();
     if (!materials.has(key)) materials.set(key, dyed(material, look, build));
     const actor = clone(model), bones = {}, levels = [], gaze = eyeMaterial(look.eyes);
     let eyes, mouth;
@@ -113,8 +115,15 @@ function prepare({ scene: model, animations }) {
     bones.FingersR.add(wand);
     const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let playing, slack = 0;
+    // The shape for this distance, and the face. Returns the distance.
+    function show(dt, t, talking) {
+      const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
+      levels.forEach((m, i) => { m.visible = i === level; });
+      live(dt, t, level === 0, talking);
+      return d;
+    }
     return {
-      actor, modern: true, look, build,
+      actor, modern: true, look, build, bones, show,
       pose(dt, moving, gathering, t, pace, override) {
         const moment = (t + number * 7.7) % 36;
         const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? acts.Idle;
@@ -128,9 +137,7 @@ function prepare({ scene: model, animations }) {
         act.timeScale = moving ? pace / (speed * look.scale) : 1;
         wand.visible = name === "Wave wand";
         mixer.update(dt);
-        const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
-        levels.forEach((m, i) => { m.visible = i === level; });
-        live(dt, t, level === 0, name === "Talk" || name === "Sit talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
+        const d = show(dt, t, name === "Talk" || name === "Sit talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
         // Seated, the clip itself lays the robe over the knees.
         if (name.startsWith("Sit")) return;
         if (d < CLOTH) { hang(dt, slack > 0.5); slack = 0; } else slack += dt;

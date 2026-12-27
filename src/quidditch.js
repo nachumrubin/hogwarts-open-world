@@ -516,7 +516,7 @@ export function splitBroom(actor) {
       (onBroom ? mount : keep).push(index[i], index[i + 1], index[i + 2]);
     }
     const wood=new T.BufferGeometry();
-    for(const attr of ["position","normal","uv"])wood.setAttribute(attr,g.attributes[attr]);
+    for(const attr of ["position","normal","uv","color"])if(g.attributes[attr])wood.setAttribute(attr,g.attributes[attr]);
     wood.setIndex(mount);
     broom.add(new T.Mesh(wood,mesh.material));
     g.setIndex(keep);

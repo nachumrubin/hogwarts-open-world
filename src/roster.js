@@ -1,27 +1,29 @@
 import * as T from "three";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { mountRider, uniform, splitBroom } from "./quidditch";
+import { mountRider } from "./quidditch";
+import { mounts, rider, KIT } from "./player/Rider";
 import { houses } from "./skyLife";
 
-// Names, school appearance presets, stature and shoulder width in shirt order.
+// In shirt order: name, which of the two players it is, stature, shoulder width,
+// and the hair, skin and eyes that tell them apart.
 const teams = [
   [
-    ["Elin Vale", 14, 0.98, 0.95],
-    ["Kit Fenwick", 12, 1.09, 1],
-    ["Nia Brooks", 7, 1.03, 0.94],
-    ["Owen Bell", 30, 1.16, 1.07],
-    ["Joss Hale", 26, 1.13, 1.09],
-    ["Ada Swift", 28, 1.04, 1.02],
-    ["Finn Wren", 5, 0.97, 0.95],
+    ["Elin Vale", 2, 0.98, 0.95, 3, 0, "blue"],
+    ["Kit Fenwick", 1, 1.09, 1, 2, 1, "green"],
+    ["Nia Brooks", 2, 1.03, 0.94, 0, 4, "brown"],
+    ["Owen Bell", 1, 1.16, 1.07, 0, 0, "grey"],
+    ["Joss Hale", 1, 1.13, 1.09, 5, 3, "hazel"],
+    ["Ada Swift", 2, 1.04, 1.02, 2, 1, "hazel"],
+    ["Finn Wren", 1, 0.97, 0.95, 3, 5, "blue"],
   ],
   [
-    ["Leif March", 19, 1.05, 1],
-    ["Mae Penn", 10, 1, 0.92],
-    ["Rhys Gale", 23, 1.09, 1.07],
-    ["Ida Frost", 3, 1.12, 1.02],
-    ["Otis Moss", 37, 1.14, 1.1],
-    ["Blair Finch", 33, 1.07, 0.98],
-    ["Orla Reed", 35, 0.96, 0.94],
+    ["Leif March", 1, 1.05, 1, 3, 0, "grey"],
+    ["Mae Penn", 2, 1, 0.92, 1, 2, "brown"],
+    ["Rhys Gale", 1, 1.09, 1.07, 4, 4, "brown"],
+    ["Ida Frost", 2, 1.12, 1.02, 3, 1, "blue"],
+    ["Otis Moss", 1, 1.14, 1.1, 0, 2, "hazel"],
+    ["Blair Finch", 2, 1.07, 0.98, 5, 0, "green"],
+    ["Orla Reed", 2, 0.96, 0.94, 0, 5, "grey"],
   ],
 ];
 const roles = [
@@ -34,95 +36,29 @@ const roles = [
   "Seeker",
 ];
 
-// Keep the fitted face, hair and eyewear together in bind space. The rider's
-// original animated Head bone supplies the gaze, including during a tumble.
-function portrait(create, preset, bone) {
-  const { actor, anchor } = create(preset);
-  actor.scale.setScalar(1);
-  actor.updateMatrixWorld(true);
-  const skull = actor.getObjectByName("Skull");
-  const source = actor.getObjectByName("Head");
-  const { unit, eye, bridge } = anchor;
-  const scale = 0.00218 / unit;
-  const group = new T.Group();
-  const geometry = source.geometry.clone();
-  geometry.deleteAttribute("skinIndex");
-  geometry.deleteAttribute("skinWeight");
-  const pos = geometry.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    // Tuck the base of the neck back into the leaning rider's collar.
-    const h = pos.getY(i) / unit - eye;
-    const tuck = T.MathUtils.smoothstep(-h, 42, 98);
-    pos.setY(i, (eye + Math.max(h, -96)) * unit);
-    pos.setZ(i, pos.getZ(i) - unit * 32 * tuck);
-  }
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-  group.add(new T.Mesh(geometry, source.material));
-  for (const item of skull.children.filter((o) => o.isMesh)) group.attach(item);
-  group.scale.setScalar(scale);
-  group.position.set(
-    0,
-    0.107 - eye * unit * scale,
-    0.146 - bridge * unit * scale,
-  );
-  bone.add(group);
-  return group;
-}
-
-export function fieldTeams(pitch, template, create) {
-  // Partition once. All 14 riders share buffers and the original skin weights.
-  const base = clone(template);
-  const mounts = splitBroom(base);
-  const shirt = base.getObjectByName("Rider");
-  const g = shirt.geometry;
-  const p = g.attributes.position,
-    index = g.index.array,
-    keep = [];
-  const centre = new T.Vector3(),
-    point = new T.Vector3();
-  for (let i = 0; i < index.length; i += 3) {
-    centre.set(0, 0, 0);
-    for (let j = 0; j < 3; j++)
-      centre.add(point.fromBufferAttribute(p, index[i + j]));
-    centre.divideScalar(3);
-    const y = centre.y - 0.447,
-      z = centre.z - 0.184,
-      x = centre.x + 0.176;
-    if (
-      Math.abs(x * 0.943 + z * 0.333) < 0.155 &&
-      y >
-        Math.max(-0.105, Math.min(0.06, 0.019 - (z * 0.943 - x * 0.333) * 1.34))
-    )
-      continue;
-    keep.push(index[i], index[i + 1], index[i + 2]);
-  }
-  g.setIndex(keep);
-  return teams.map((team, i) => {
-    const material = shirt.material.clone();
-    material.map = uniform(material.map, houses[i].name);
-    return team.map(([name, preset, scale, width], k) => {
+export function fieldTeams(pitch, template, makers) {
+  const base = mounts(template);
+  return teams.map((team, i) =>
+    team.map(([name, model, scale, width, hair, skin, eyes], k) => {
       const root = new T.Group(),
         body = new T.Group(),
-        person = clone(base),
-        broom = mounts.clone();
+        person = clone(base.rig),
+        broom = base.broom.clone();
       root.name = name;
       root.rotation.order = "YXZ";
       pitch.add(root);
       root.add(body, broom);
       body.add(person);
-      person.getObjectByName("Rider").material = material;
       person.rotation.y = broom.rotation.y = 0.34;
       person.scale.setScalar(scale);
       broom.scale.copy(person.scale);
       root.scale.x = width;
       const role = roles[k];
       const rig = mountRider(person, role);
-      const head = person.getObjectByName("Head");
-      const face = portrait(create, preset, head);
-      const eye = new T.Object3D();
-      eye.position.set(0, 0.119, 0.155);
-      head.add(eye);
+      const number = i * 7 + k;
+      const house = houses[i].name;
+      const look = { house, hair, skin, eyes, scale: 1, ...KIT[house] };
+      const { face, eye, follow } = rider(makers[model - 1](number, look), person, number);
       return {
         root,
         body,
@@ -130,11 +66,12 @@ export function fieldTeams(pitch, template, create) {
         broom,
         face,
         eye,
+        follow,
         role,
         name,
         number: k + 1,
         ...rig,
       };
-    });
-  });
+    }),
+  );
 }

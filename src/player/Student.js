@@ -13,14 +13,14 @@ const ramp = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x 
 
 // Turns that lay a limb along `down` with its hinge along `side`.
 const basis = new T.Matrix4(), bx = V(), by = V(), bz = V();
-function frame(q, down, side) {
+export function frame(q, down, side) {
   by.copy(down).normalize().negate();
   bx.copy(side).addScaledVector(by, -side.dot(by)).normalize();
   bz.crossVectors(bx, by);
   return q.setFromRotationMatrix(basis.makeBasis(bx, by, bz));
 }
 
-const STRIPS = ["FrontR", "SideR", "BackR", "Back", "BackL", "SideL", "FrontL"];
+export const STRIPS = ["FrontR", "SideR", "BackR", "Back", "BackL", "SideL", "FrontL"];
 // The way each strip faces, and so the way a leg pushes it.
 const FACING = { FrontR: [-0.7, 0, 0.7], SideR: [-1, 0, -0.1], BackR: [-0.2, 0, -1], Back: [0, 0, -1], BackL: [0.2, 0, -1], SideL: [1, 0, -0.1], FrontL: [0.7, 0, 0.7] };
 export function robe(bones, body) {

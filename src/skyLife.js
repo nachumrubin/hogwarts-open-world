@@ -4,7 +4,8 @@ import { PI, cos, sin, hypot, abs, clamp } from "./land";
 import { group, model, line, wings, oval } from "./sculpt";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { mountRider, uniform, uniforms } from "./quidditch";
+import { mountRider, uniforms } from "./quidditch";
+import { loadPlayers, mounts, rider, KIT } from "./player/Rider";
 const gold = 0xe3b860;
 export const houses = [
   { name: "Gryffindor", color: 0xba172b, trim: gold },
@@ -22,24 +23,23 @@ export function loadRider() {
     }));
 }
 
-function riders(flock, template) {
-  const shirts = uniforms.map((house) => {
-    const shirt = template.getObjectByName("Rider").material.clone();
-    shirt.map = uniform(shirt.map, house);
-    return shirt;
-  });
+function riders(flock, template, makers) {
+  const base = mounts(template);
   return Array.from({ length: 5 }, (_, i) => {
     const root = group(flock);
-    const actor = clone(template);
+    const actor = clone(base.rig);
     actor.name = "Flying student " + (i + 1);
-    actor.getObjectByName("Rider").material = shirts[i % shirts.length];
+    actor.add(base.broom.clone());
     actor.rotation.y = 0.34;
     actor.scale.setScalar(0.94 + i * 0.027);
     root.add(actor);
     const rig = mountRider(actor, "Seeker");
+    const house = uniforms[i % 4];
+    const { follow } = rider(makers[i % 2](20 + i, { house, hair: [1, 3, 0, 2, 4][i], skin: [0, 1, 4, 3, 2][i], eyes: ["blue", "green", "brown", "grey", "hazel"][i], scale: 1, ...KIT[house] }), actor, 20 + i);
     return {
       root,
       animate: (t) => rig.pose(t + i, {}, sin(t * 0.6 + i) * 0.62),
+      follow,
     };
   });
 }
@@ -94,15 +94,16 @@ export function schoolFlights(audio) {
   let pupils = [],
     loading = false,
     retry = 0;
-  let next = 0;
+  let next = 0,
+    last = 0;
   return (p) => {
     let t = clock.value;
     flock.visible = hypot(p.x + 281, p.z + 59) < 390;
     if (!flock.visible) return;
     if (!loading && t >= retry) {
       loading = true;
-      loadRider()
-        .then((template) => (pupils = riders(flock, template)))
+      Promise.all([loadRider(), loadPlayers()])
+        .then(([template, makers]) => (pupils = riders(flock, template, makers)))
         .catch((error) => {
           console.warn("Flying students unavailable", error);
           loading = false;
@@ -137,7 +138,9 @@ export function schoolFlights(audio) {
         next = t + 6;
       }
     });
-    pupils.forEach(({ root, animate }, i) => {
+    const dt = Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    pupils.forEach(({ root, animate, follow }, i) => {
       const a = t * (0.114 + i * 0.006) + i * 0.155 - 0.58;
       root.position.set(
         -5 + sin(a) * 101,
@@ -151,6 +154,7 @@ export function schoolFlights(audio) {
         "YXZ",
       );
       animate(t);
+      follow(dt, t);
     });
   };
 }
