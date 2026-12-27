@@ -94,10 +94,20 @@ touch = diags(1 / np.maximum(1, np.asarray(touch.sum(1)).ravel())) @ touch
 def pieces(mask):
     e = edge[mask[edge].all(1)]; return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (count, count)), False)[1]
 waist = LEVEL[0]; pit = who["armpit"]
-border = np.where(y < pit[1], pit[0] + (pit[1] - y) * 0.35, pit[0] - (y - pit[1]) * who.get("shoulder", 0.29))
+border = np.where(y < pit[1], pit[0] + (pit[1] - y) * who.get("flare", 0.35), pit[0] - (y - pit[1]) * who.get("shoulder", 0.29))
+if "hands" in who:  # hands that rest on the cloth: told apart by their light colour, and cut loose from it
+    box = who["hands"]; tone = np.asarray(base.convert("L"), float); tone = tone[np.clip((UV[:, 1] % 1 * tone.shape[0]).astype(int), 0, tone.shape[0] - 1), np.clip((UV[:, 0] % 1 * tone.shape[1]).astype(int), 0, tone.shape[1] - 1)]
+    light = np.bincount(weld, tone, count) / np.bincount(weld, minlength=count); zone = (y < box["top"]) & (y > box["bottom"]) & (z > box["back"]) & (side > box["in"]); hand = zone & (light > box["light"])
+    for _ in range(4): hand = zone & (np.asarray(touch @ hand.astype(float)) > 0.45)
+    part = pieces(hand); big = np.bincount(part[hand], minlength=count); hand &= big[part] > 40
+    border = np.where(y < box["top"], np.where(hand, 0, 9), border); mixed = hand[W].any(1) & ~hand[W].all(1) & (y[W].max(1) < box["top"]); F, W = F[~mixed], W[~mixed]; print("hands", hand.sum(), "cut", mixed.sum())
+    edge = np.unique(np.sort(np.r_[W[:, :2], W[:, 1:], W[:, ::2]], 1), axis=0); edge = edge[edge[:, 0] != edge[:, 1]]; touch = coo_matrix((np.ones(2 * len(edge)), (np.r_[edge[:, 0], edge[:, 1]], np.r_[edge[:, 1], edge[:, 0]])), (count, count)).tocsr(); touch = diags(1 / np.maximum(1, np.asarray(touch.sum(1)).ravel())) @ touch
 skirt = np.zeros(count, bool); skirt[weld[PART == 1]] = True
 low = (y < waist) & (side < border) & ~skirt; clear = low & (y < who["robe"]["clear"]); part = pieces(clear); legs = set(part[clear & (y < LEVEL[3] - 0.12)])
-bare = np.zeros(count, bool); bare[weld[PART == 3]] = True; leg = clear & (np.isin(part, list(legs)) | bare); robe = clear & ~leg
+bare = np.zeros(count, bool); bare[weld[PART == 3]] = True
+if who["robe"].get("whole"): legs = set()  # nothing but dress, for one who floats
+leg = clear & (np.isin(part, list(legs)) | bare); robe = clear & ~leg
+if "legs" in who["robe"]: a, b = who["robe"]["legs"]; leg = clear & (side < a) & (z > b); robe = clear & ~leg  # a cloak that has grown together with the shoes
 # Between there and the waist, each point belongs to whichever it is closer to along the cloth.
 for _ in range(60):
     near = [np.asarray((touch @ m.astype(float))) for m in (leg, robe)]; free = low & ~leg & ~robe & (near[0] + near[1] > 0)
@@ -326,9 +336,11 @@ def aim(quats, hips, name, child, goal, share):
     for i in range(len(hips)): now = rot(wq[name][i], d); q = mul(between(now, goal[i] if goal.ndim > 1 else goal), wq[name][i]); a, b = quats[name][i], mul(inv(wq[m][i]), q); b = b if a @ b >= 0 else -b; o = a + (b - a) * share[i]; out.append(unit(o))
     quats[name] = np.array(out)
 def stand(quats, hips):
+    if who["robe"].get("whole"): return hips
     ground = feet(quats, hips); hips = hips.copy(); hips[:, 1] -= min(np.sort(v[..., 1].ravel())[5] for v in ground.values()); return hips
 def tread(quats, hips):
     """The same for walking, where one foot or the other is always down."""
+    if who["robe"].get("whole"): return hips
     low = np.min([np.sort(v[..., 1], 1)[:, 3] for v in feet(quats, hips).values()], 0)[:-1]; low = sum(np.roll(low, k) * w for k, w in ((-1, 0.25), (0, 0.5), (1, 0.25))); hips = hips.copy(); hips[:, 1] -= np.r_[low, low[0]]; return hips
 done, facts = {}, {}
 times, quats, hips = retarget("Idle_Loop"); quats, hips = relax(quats, hips); ease_arms(quats, who["sleeves"]); done["Idle"] = (times, quats, stand(quats, hips)); facts["Idle"] = {}
@@ -337,16 +349,16 @@ times, talk, _ = retarget("Idle_Talking_Loop"); ease_arms(talk, who["sleeves"]);
 fade = np.minimum(1, np.minimum(times, times[-1] - times) / 0.5)[:, None]
 quats = {n: (lambda a, b: (lambda o: o / np.linalg.norm(o, axis=1, keepdims=True))(a + (np.where((a * b).sum(1, keepdims=True) < 0, -b, b) - a) * fade))(q, talk[n]) if n.rstrip("LR") in ("Clavicle", "Arm", "Forearm", "Hand", "Fingers", "Tips", "Thumb", "Neck", "Head") else q for n, q in idle.items()}
 done["Talk"] = (times, quats, still_); facts["Talk"] = {}
-times, quats, hips = retarget("Walk_Loop"); ease_arms(quats, who["sleeves"]); swing_ = lambda: np.mean([np.ptp(f_[:, :, 2].mean(1)) for f_ in feet(quats, stand(quats, hips)).values()]); stride = swing_()
+times, quats, hips = retarget("Walk_Loop"); ease_arms(quats, who["sleeves"]); swing_ = lambda: 1.0 if who["robe"].get("whole") else np.mean([np.ptp(f_[:, :, 2].mean(1)) for f_ in feet(quats, stand(quats, hips)).values()]); stride = swing_()
 if "stride" in who:  # shorter steps under a long gown
     for n in quats:
         if n[:-1] in ("Thigh", "Shin", "Foot", "Toe"): a_ = done["Idle"][1][n][:1]; b_ = np.where((quats[n] * a_).sum(1, keepdims=True) < 0, -quats[n], quats[n]); b_ = a_ + (b_ - a_) * who["stride"]; quats[n] = b_ / np.linalg.norm(b_, axis=1, keepdims=True)
 short = swing_() / stride if "stride" in who else 1; hips = tread(quats, hips); v = []
-for f_ in feet(quats, hips).values():
+for f_ in ({} if who["robe"].get("whole") else feet(quats, hips)).values():
     for i in range(len(times) - 1):
         j_ = f_[i, :, 1].argmin()
         if f_[i, j_, 1] < 0.03 and f_[i + 1, j_, 1] < 0.035: v.append((f_[i, j_, 2] - f_[i + 1, j_, 2]) / (times[1] - times[0]))
-done["Walk"] = (times, quats, hips); facts["Walk"] = {"speed": who["speed"] * short if "stride" in who else float(np.median(v))}
+done["Walk"] = (times, quats, hips); facts["Walk"] = {"speed": who["speed"] * short if "stride" in who else float(np.median(v)) if v else 1.0}
 def acted(length, build):
     times = np.linspace(0, length, int(length * FPS) + 1); n = len(times); src, h0 = done["Idle"][1], done["Idle"][2]; pick = np.arange(n) % (len(h0) - 1); quats = {a: q[pick].copy() for a, q in src.items()}; hips = h0[pick]; build(times, quats, hips); return times, quats, hips
 def wave(t, quats, hips):

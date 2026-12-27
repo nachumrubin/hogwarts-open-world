@@ -1,4 +1,5 @@
 import { loadPeople } from "./students";
+import { ghosts } from "./Ghosts";
 import { walk } from "./world/VillageLand";
 import {approved,houses,houseColors} from "./world/approved";
 import * as T from "three";
@@ -275,19 +276,18 @@ function admitStudent() {
   if (arrivals.length) requestAnimationFrame(admitStudent);
 }
 function person(i) {
-  const style = approved(i===0 ? "ghost" : i%9===1 ? "professor" : "student", i);
-  const ghost = i === 0, prof = i % 9 === 1;
-  const {group,pose} = ghost ? human(i,style) : {group: new T.Group()};
+  // The first place belongs to the ghosts now, but its share of chance is still drawn.
+  if (i === 0) { for (let k = 0; k < 7; k++) rand(); return ghosts(); }
+  const style = approved(i%9===1 ? "professor" : "student", i);
+  const prof = i % 9 === 1;
+  const group = new T.Group();
   let student, requested = false, retry = 0;
   scene.add(group);
   const foot = new T.Mesh(disc, shadow);
   foot.rotation.x = -PI / 2;
   foot.position.y = 0.1;
   group.add(foot);
-  if (pose) group.scale.setScalar(prof ? 1.1 : range(0.84, 1.01));
   if(style){
-    const size = style.height/(prof?2.06:1.73);
-    if (pose) group.scale.set(size*style.build,size,size*style.build);
     group.rotation.x=style.posture*PI/180;
   }
   const village = i > 32;
@@ -319,8 +319,7 @@ function person(i) {
     z = routes[j][1] + (j === 1 && !village ? -(i % 10) * 2.6 : 0),
     dx = range(-1.23, 1.23) * (village ? 0.4 : 1),
     dz = range(-1.21, 1.21) * (village ? 0.4 : 1),
-    rest = range(0, 8),
-    stride = i;
+    rest = range(0, 8);
   // Teachers do not hurry.
   const pace = range(0.92, 1.49) * (prof ? 0.65 : 1);
   return (dt, p, t) => {
@@ -336,7 +335,6 @@ function person(i) {
       let step = min(dt * pace, dist);
       x += ((X - x) * step) / dist;
       z += ((Z - z) * step) / dist;
-      stride += step * 5.2;
       group.rotation.y = Math.atan2(X - x, Z - z);
     } else if (rest > 0) rest -= dt;
     else if (gathering) group.rotation.y = prof ? 0 : PI;
@@ -348,7 +346,7 @@ function person(i) {
       rest = village && j % 5 ? 0 : range(1, 9);
     }
     const distance = hypot(x - p.x, z - p.z);
-    if (!pose && !requested && distance < 180 && t >= retry) {
+    if (!requested && distance < 180 && t >= retry) {
       requested = true;
       loadPeople().then(create => {
         if (!arrivals.length) requestAnimationFrame(admitStudent);
@@ -363,22 +361,16 @@ function person(i) {
         console.warn("Student model unavailable", error);
       });
     }
-    group.visible = !!(pose || student) && distance < 115 &&
-      (ghost || (p.hour > 5.7 && p.hour < 21.5) || i % 6 === 0);
+    group.visible = !!student && distance < 115 &&
+      ((p.hour > 5.7 && p.hour < 21.5) || i % 6 === 0);
     if (!group.visible) return;
     group.position.set(
       x + dx,
       ground(x + dx, z + dz) +
-        (student ? 0.004 : 0.03) +
-        (student ? 0 : ghost
-          ? 0.47 + 0.23 * sin(t)
-          : moving
-            ? 0.026 * abs(cos(stride))
-            : 0.015 * sin(t * 2 + i)),
+        0.004,
       z + dz,
     );
-    if (student) student.pose(dt, moving, gathering, t, pace, prof && gathering && !moving && t % 15 < 9 ? "Talk" : undefined);
-    else pose(moving, gathering, stride, t, style?.stride);
+    student.pose(dt, moving, gathering, t, pace, prof && gathering && !moving && t % 15 < 9 ? "Talk" : undefined);
   };
 }
 function bird(i) {

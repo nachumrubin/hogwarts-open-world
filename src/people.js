@@ -20,6 +20,26 @@ export function tints(look) {
   return { hair: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]), skin: SKIN[look.skin], main: new T.Color(HOUSE[look.house][0]) };
 }
 
+// The witch's hat goes with the head it is put on.
+let hat;
+export function loadHat() {
+  return (hat ??= new GLTFLoader(new T.LoadingManager()).loadAsync(globalThis.highlandSport?.["hat.person"] || import.meta.env.BASE_URL + "people/hat.glb").then(({ scene }) => {
+    let mesh;
+    scene.traverse((o) => { if (o.isMesh) mesh = o; });
+    const dyed = new Map();
+    // `fit`: height and depth above the head joint, size, and how far it is tipped back.
+    return (person, colour, [y, z, size, tip, turn = 0]) => {
+      if (!dyed.has(colour)) { const m = mesh.material.clone(); m.color.set(colour); dyed.set(colour, m); }
+      const o = new T.Mesh(mesh.geometry, dyed.get(colour));
+      o.position.set(0, y, z);
+      o.rotation.set(-tip, turn, 0, "XYZ");
+      o.scale.setScalar(size);
+      o.castShadow = o.receiveShadow = true;
+      person.bones.Head.add(o);
+    };
+  }).catch((error) => { hat = null; throw error; }));
+}
+
 const cast = new Map();
 export function loadPerson(id) {
   if (!cast.has(id)) {
