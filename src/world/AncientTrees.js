@@ -1,6 +1,7 @@
 // The ancient trees of the Forbidden Forest: grown from seeds, planted by the
 // thousand. Close trees are full meshes at two levels of detail. Everything
 // farther off is a light stand-in, so the canopy runs unbroken to the horizon.
+import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { artPath, camera, clock, day, detail, paint, scene } from "../kit";
 import { noise, rand, range, seeded, pick } from "../land";
@@ -603,7 +604,8 @@ export function ancients(trees) {
     const [barkMap, normalMap] = await Promise.all(["bark_willow", "bark_willow_normal"].map((f) => loader.loadAsync(artPath(f))));
     for (const m of [barkMap, normalMap]) { m.wrapS = m.wrapT = T.RepeatWrapping; m.anisotropy = 4; }
     barkMap.colorSpace = T.SRGBColorSpace;
-    const pause = () => new Promise((done) => setTimeout(done));
+    const pause = breathe;
+    await pause();
     const bark = shaded(new T.MeshStandardMaterial({ map: barkMap, normalMap, roughness: 0.94, color: new T.Color(1.85, 1.75, 1.66) }), "bark", {
       head: "attribute vec2 slope;varying float low;\n", vertex: creak + "\n" + settle + "low=position.y;", dark: 1,
       // Damp moss low down and on upward faces.
@@ -637,6 +639,7 @@ export function ancients(trees) {
         root.add(mesh);
         return mesh;
       };
+      await pause();
       const leaves = fir ? attributes(firCrown(tree.seed, 21, 5, 8.6, [0, 0, 1, 1], 1, true)) : i > 4 ? null : crown(tree, 0, 112);
       // Fairly level stretches of the bare lower boughs, where a bird could stand.
       const perches = [];
@@ -644,9 +647,14 @@ export function ancients(trees) {
         const [a, r] = line[k], [b] = line[k + 1];
         if (a.y > 3 && a.y < 15 && r > 0.03 && abs(b.y - a.y) < 0.55 * a.distanceTo(b)) perches.push([V(a.x, a.y + r * 0.86, a.z), r, atan2(b.x - a.x, b.z - a.z), outlook(tree, a)]);
       }
+      await pause();
+      const skins = [skin(tree, 0)];
+      await pause();
+      skins.push(skin(tree, 1));
+      await pause();
       made.push({
         room, perches,
-        bark: [pool(skin(tree, 0), bark), pool(skin(tree, 1), bark)],
+        bark: skins.map((g) => pool(g, bark)),
         leaves: leaves && pool(leaves, green[+fir]),
         beard: pool(beard(tree), bearded),
       });
@@ -668,7 +676,7 @@ export function ancients(trees) {
       if (!loading) {
         let any = false;
         around(c.x, c.z, 200, () => (any = true));
-        if (any) loading = load().catch((e) => console.warn("Ancient trees", e));
+        if (any || early("ancients")) loading = load().catch((e) => console.warn("Ancient trees", e)).then(() => finished("ancients"));
       }
       if (!sets || (last.at.distanceToSquared(c) < 1 && last.turn.angleTo(camera.quaternion) < 0.05)) return;
       last.at.copy(c);

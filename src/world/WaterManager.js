@@ -10,6 +10,7 @@ import {
   add,
   flush,
   plain,
+  MIRROR,
 } from "../kit";
 import { height, rand, PI, seeded, range, pick } from "../land";
 import { lakeBasin, peatBasin, streamChannel, streamX, streamY } from "./layout";
@@ -271,6 +272,7 @@ export function createWater(skyPower, sunAngle, rain, sunDir) {
     clipBias: 0.001,
     multisample: 0,
   });
+  lake.camera.layers.set(MIRROR);
   Object.assign(lake.material.uniforms, shared);
   Object.assign(lake.material, {
     vertexShader: vertex,
@@ -309,9 +311,10 @@ export function createWater(skyPower, sunAngle, rain, sunDir) {
     rot = new T.Quaternion();
   let updated = -20, turn = 0, inside = false;
   lake.onBeforeRender = function (...args) {
-    // Seldom from far away, where the lake is a sliver, and every other frame near it.
+    // Seldom from far away, where the lake is a sliver. Near it every time, for a mirror drawn only
+    // now and then makes the frames uneven, and that is seen as a tremble.
     const off = Math.hypot(Math.max(0, Math.abs(camera.position.x - lakeBasin.x) - lakeBasin.width / 2), Math.max(0, Math.abs(camera.position.z - lakeBasin.z) - lakeBasin.length / 2));
-    if (inside || ++turn % 2 || (off > 60 && clock.value - updated < Math.min(1.5, off / 200) && clock.value >= updated)) return;
+    if (inside || (off > 60 && ++turn % 2) || (off > 60 && clock.value - updated < Math.min(1.5, off / 200) && clock.value >= updated)) return;
     if (
       pos.distanceToSquared(camera.position) < 0.008 &&
       rot.angleTo(camera.quaternion) < 0.002 &&

@@ -143,7 +143,8 @@ export function broom() {
       // The view stays on the same side of the water as the swimmer.
       if (wet) probe.y = depth < 0.5 ? Math.max(probe.y, 0.3) : Math.min(probe.y, -0.22);
       if (hit(x, probe.y, z, 0.23)) break;
-      if (nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
+      // In the air a trunk is past before the view could dodge it.
+      if (!p.fly && nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
       t = i / n;
       if (move) contact.copy(probe);
     }
@@ -175,8 +176,8 @@ export function broom() {
       });
       if (best !== using) { using = best; free = arm = reach(p, arms[using]); shift = 1; }
     }
-    // Pull in at once when something is in the way. Ease back out.
-    arm = free < arm ? free : arm + (free - arm) * (1 - Math.exp(-dt * 3.2));
+    // Pull in at once when something is in the way, or quickly but smoothly in the air. Ease back out.
+    arm = free < arm ? (p.fly ? arm + (free - arm) * (1 - Math.exp(-dt * 9)) : free) : arm + (free - arm) * (1 - Math.exp(-dt * 3.2));
     contact.copy(eye);
     boom.copy(arms[using]).applyQuaternion(camera.quaternion);
     reach(p, probeArm.copy(arms[using]).multiplyScalar(Math.max(arm, 0.05)), true);

@@ -470,8 +470,8 @@ progress::-webkit-progress-value {
     left: 0;
     bottom: 0;
     right: auto;
-    width: 46vw;
-    height: 58vh;
+    width: 208px;
+    height: 224px;
     border: 0;
     border-radius: 0;
     background: none;

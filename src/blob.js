@@ -17,18 +17,35 @@ export const blend = (a, b, k) => {
   const h = max(0, k - Math.abs(a - b)) / k;
   return min(a, b) - h * h * k * 0.25;
 };
-export function solid(f, low, high, step) {
+// The same, worked out a few milliseconds at a time.
+export async function solidly(breathe, f, low, high, step) {
+  const work = carve(f, low, high, step);
+  for (;;) {
+    const start = performance.now();
+    let turn; do turn = work.next(); while (!turn.done && performance.now() - start < 3);
+    if (turn.done) return turn.value;
+    await breathe();
+  }
+}
+export function solid(...how) {
+  const work = carve(...how); let turn;
+  do turn = work.next(); while (!turn.done);
+  return turn.value;
+}
+function* carve(f, low, high, step) {
   const n = low.map((l, i) => ceil((high[i] - l) / step) + 1), [X, Y, Z] = n;
   const field = new Float32Array(X * Y * Z), p = [0, 0, 0];
-  for (let k = 0, i = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let l = 0; l < X; l++, i++) {
+  for (let k = 0, i = 0; k < Z; k++) for (let j = 0; j < Y; j++) { if (j % 12 === 0) yield; for (let l = 0; l < X; l++, i++) {
     p[0] = low[0] + l * step; p[1] = low[1] + j * step; p[2] = low[2] + k * step;
     field[i] = f(p);
-  }
+  } }
+  yield;
   const at = [1, X, X * Y], slot = new Int32Array(field.length).fill(-1), pos = [], index = [];
   const corner = Array.from({ length: 8 }, (_, c) => [c & 1, (c >> 1) & 1, c >> 2]);
   const edges = [];
   for (let c = 0; c < 8; c++) for (const b of [1, 2, 4]) if (!(c & b)) edges.push([c, c | b]);
   for (let k = 0; k < Z - 1; k++) for (let j = 0; j < Y - 1; j++) for (let l = 0; l < X - 1; l++) {
+    if (!l && j % 8 === 0) yield;
     const i = l + X * (j + Y * k);
     let inside = 0;
     const v = corner.map(([a, b, c], q) => { const d = field[i + a + b * X + c * X * Y]; if (d < 0) inside |= 1 << q; return d; });
@@ -45,6 +62,7 @@ export function solid(f, low, high, step) {
     pos.push(low[0] + (l + s[0] / m) * step, low[1] + (j + s[1] / m) * step, low[2] + (k + s[2] / m) * step);
   }
   for (let k = 1; k < Z - 1; k++) for (let j = 1; j < Y - 1; j++) for (let l = 1; l < X - 1; l++) {
+    if (l === 1 && j === 1) yield;
     const i = l + X * (j + Y * k), on = field[i] < 0;
     for (let q = 0; q < 3; q++) {
       if (on === field[i + at[q]] < 0) continue;
@@ -60,6 +78,7 @@ export function solid(f, low, high, step) {
   // Normals straight from the field stay smooth however coarse the mesh is.
   const normal = new Float32Array(pos.length), e = step * 0.6;
   for (let i = 0; i < pos.length; i += 3) {
+    if (i % 600 === 0) yield;
     const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
     const a = f([x + e, y, z]) - f([x - e, y, z]), b = f([x, y + e, z]) - f([x, y - e, z]), c = f([x, y, z + e]) - f([x, y, z - e]);
     const l = hypot(a, b, c) || 1;

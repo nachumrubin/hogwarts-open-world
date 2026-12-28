@@ -93,6 +93,9 @@ export function add(
   temp.updateMatrix();
   batches.get(k).items.push([temp.matrix.clone(), color.set(c).clone()]);
 }
+// What the lake shows: the sky, the land, the castle and the trees. Everything else is too small to be missed.
+export const MIRROR = 4;
+export const mirrored = (o) => { if (!o.material?.userData?.grass) o.traverse((c) => c.layers.enable(MIRROR)); };
 const details = [];
 export const detail = { value: "Balanced" };
 export function visibility(quality) {

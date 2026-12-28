@@ -13,6 +13,7 @@ import { GH } from "./GreatHall";
 import { GS } from "./Staircases";
 import { GT, turrets } from "./Gryffindor";
 import { LB } from "./Library";
+import { paneMaterial, raiseGreenhouses } from "./Greenhouses";
 
 const { sin, cos, PI, hypot, abs, max, min, floor, round, sqrt } = Math, V = (x, y, z) => new T.Vector3(x, y, z), B = G - 2.5;
 // The scans are of sandstone. This takes them to the grey of Scottish stone, with a little warmth left.
@@ -53,10 +54,10 @@ export function outside() {
     if (made) return made;
     const stone = (name, gain, bump) => { const t = texture("castle/" + name); t.anisotropy = 8; return new T.MeshLambertMaterial({ map: t, normalMap: relief(name), normalScale: new T.Vector2(bump, bump), vertexColors: true, color: new T.Color(...(GREY[name] ?? [1, 1, 1]).map((k) => k * gain)) }); };
     const plain = new T.MeshLambertMaterial({ vertexColors: true });
-    return (made = { wall: stone("ashlar", 1.95, 1), rubble: stone("rubble", 1.45, 1), trim: stone("ashlar", 2.35, 0.4), slates: stone("slates", 0.95, 0.9), floor: stone("flags", 1.4, 0.8), marble: stone("marble", 1.1, 0.4), oak: stone("oak", 1.5, 0.7), plain, gilt: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.65, roughness: 0.38 }), glass: glassMaterial() });
+    return (made = { wall: stone("ashlar", 1.95, 1), rubble: stone("rubble", 1.45, 1), trim: stone("ashlar", 2.35, 0.4), slates: stone("slates", 0.95, 0.9), floor: stone("flags", 1.4, 0.8), marble: stone("marble", 1.1, 0.4), oak: stone("oak", 1.5, 0.7), plain, gilt: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.65, roughness: 0.38 }), glass: glassMaterial(), pane: paneMaterial() });
   };
   // Finish what has been drawn so far as one piece, so each part of the castle is culled alone.
-  const part = (name) => { const g = m.build(materials(), (o, k) => { o.castShadow = k !== "glass"; o.receiveShadow = k !== "glass"; o.geometry.computeBoundingSphere(); }); g.name = name; group.add(g); parts.push(g); };
+  const part = (name) => { const g = m.build(materials(), (o, k) => { o.castShadow = o.receiveShadow = k !== "glass" && k !== "pane"; if (k === "pane") o.renderOrder = 3; o.geometry.computeBoundingSphere(); }); g.name = name; group.add(g); parts.push(g); };
   const lit = (share = 0.42) => (rand() < share ? range(0.55, 1) : range(0, 0.05));
 
   // ---- Pieces ----
@@ -358,13 +359,7 @@ export function outside() {
     part("Court");
   }
   // ---- Greenhouses ----
-  for (const [x, z] of [[-298, -228], [-298, -239], [-280, -239]]) {
-    const w = 14, d = 7, h = 3; m.box("rubble", S, x, G + 0.4, z, w, 1, d);
-    const P = (i, s, k) => V(x + i, G + [0.9, h, h + 2.4][k], z + (k === 2 ? 0 : (s * d) / 2));
-    for (const s of [-1, 1]) for (const k of [0, 1]) { const q = [P(-w / 2, s, k), P(w / 2, s, k), P(w / 2, s, k + 1), P(-w / 2, s, k + 1)]; m.quad("glass", new T.Color(0.3, 0.2, 0.5), ...(s > 0 ? q : q.reverse()), [[0, 0], [5, 0], [5, 2], [0, 2]]); for (let i = 0; i <= 8; i++) { const u = (i / 8 - 0.5) * w, a = P(u, s, k), b = P(u, s, k + 1); m.beam("plain", 0xb8c0b4, [a.x, a.y, a.z], [b.x, b.y, b.z], 0.1); } }
-    for (const e of [-1, 1]) { const q = [V(x + (e * w) / 2, G + 0.9, z + d / 2), V(x + (e * w) / 2, G + 0.9, z - d / 2), V(x + (e * w) / 2, G + h, z - d / 2), V(x + (e * w) / 2, G + h + 2.4, z), V(x + (e * w) / 2, G + h, z + d / 2)]; m.poly("glass", new T.Color(0.3, 0.2, 0.5), e > 0 ? q : q.reverse(), undefined, [[0, 0], [2, 0], [2, 1], [1, 2], [0, 1]]); }
-    m.beam("plain", 0xb8c0b4, [x - w / 2, G + h + 2.4, z], [x + w / 2, G + h + 2.4, z], 0.16); wall(x, z, w, d, G - 1, G + 4);
-  }
+  raiseGreenhouses(m, S);
   part("Greenhouses");
   viaduct(m); part("Viaduct");
   return { group, parts, update(hour) { for (const [h, minute] of hands) h.rotation.z = -(minute ? hour % 1 : (hour % 12) / 12) * PI * 2; } };

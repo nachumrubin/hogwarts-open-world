@@ -1,11 +1,12 @@
 // The hidden unicorn sanctuary: trees, rock, water and meadow. The land itself
 // is shaped in SanctuaryLand.js. Models are CC0 Poly Haven scans, packed by
 // tools/build-sanctuary.mjs. Everything else is grown here.
+import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { scene, camera, clock, day, paint } from "../kit";
-import { height, noise, path, rand, range, seeded, pick } from "../land";
+import { height, noise, path, rand, range, seeded, seededSlowly, pick } from "../land";
 import { sweep } from "../sculpt";
 import { nearTree, register } from "./WorldPopulator";
 import { sketch, blade } from "./BogFloor";
@@ -537,7 +538,7 @@ function foliage(reach, map) {
   return m;
 }
 const CELL = 14;
-function growMeadow(models, group) {
+async function growMeadow(models, group) {
   const cells = new Map(), pose = new T.Object3D(), color = new T.Color(), normal = new T.Vector3(), up = new T.Vector3(0, 1, 0);
   const put = (kind, x, z, size, tint = 0xffffff, stretch = 1, lie = 0) => {
     const key = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
@@ -562,9 +563,10 @@ function growMeadow(models, group) {
     return s;
   };
   const inGiant = (x, z, w) => { const [t, s] = alongGiant(x, z); return t > -0.03 && t < 1.03 && abs(s) < w; };
-  seeded(5077, () => {
+  await seededSlowly(5077, breathe, function* () {
     // Meadow. Drifts of one flower at a time, as they seed in the wild.
     for (let i = 0; i < 36000; i++) {
+      if (i % 200 === 199) yield;
       const x = range(546, 632), z = range(-204, -112), roll = rand(), m = meadow(x, z);
       if (m > 1.5) continue;
       const s = shore(x, z), worn = coverAt(x, z, 0), bed = coverAt(x, z, 3), lush = coverAt(x, z, 1);
@@ -603,6 +605,7 @@ function growMeadow(models, group) {
     }
     // Ferns crowd the shade, the fallen giant and the way in.
     for (let i = 0; i < 12500; i++) {
+      if (i % 200 === 0) yield;
       const x = range(474, 640), z = range(-276, -100), m = meadow(x, z), [d] = alongTrack(x, z);
       if (m < 0.86 || coverAt(x, z, 0) > 0.25 || inGiant(x, z, 2.9) || path(x, z) < 4.2 || shore(x, z) < 1.15) continue;
       const rim = smooth(0.92, 1.12, m) * smooth(1.75, 1.3, m), way = max(smooth(9, 2.5, d), 0.85 * smooth(13, 17, hypot(x - 500, z + 250)) * smooth(27, 23, hypot(x - 500, z + 250))), log = inGiant(x, z, 5.5) ? 0.9 : 0;
@@ -621,10 +624,13 @@ function growMeadow(models, group) {
         ? [0, 1, 2, 3].map((i) => models["fern_02_" + i].geometry)
         : [mergeGeometries([1, 3, 4, 6, 2].map((i, k) => models["shrub_sorrel_01_" + i].geometry.clone()
             .rotateY(k * 1.7).translate(cos(k * 2.4) * 0.05 * k * 0.6, 0, sin(k * 2.4) * 0.05 * k * 0.6)))];
+    await breathe();
     plant.material = foliage(plant.reach, plant.make ? null : models[name === "fern" ? "fern_02_0" : "shrub_sorrel_01_0"].material.map);
   }
   const list = [];
-  for (const cell of cells.values())
+  let turn = 0;
+  for (const cell of cells.values()) {
+    if (++turn % 6 === 0) await breathe();
     for (const name in cell.kinds) {
       const shapes = kinds[name];
       shapes.forEach((geometry, variant) => {
@@ -642,6 +648,7 @@ function growMeadow(models, group) {
         list.push([mesh, cell.x, cell.z, plants[name].reach + CELL * 0.71]);
       });
     }
+  }
   return () => {
     const { x, y, z } = camera.position;
     for (const [mesh, X, Z, reach] of list) mesh.visible = hypot(X - x, Z - z, max(0, y - 58)) < reach;
@@ -750,14 +757,20 @@ export function sanctuary() {
     bark.map.wrapS = bark.map.wrapT = bark.normalMap.wrapS = bark.normalMap.wrapT = T.RepeatWrapping;
     bark.color.set(0xb7aa98);
     bark.side = T.DoubleSide;
-    const pause = () => new Promise((done) => setTimeout(done));
+    const pause = breathe;
+    await pause();
     const trees = growTrees(models, far);
+    await pause();
     setRocks(models, far);
+    await pause();
     fallGiant(bark, far);
+    await pause();
     pourSpring(far);
     await pause();
-    meadowCells = growMeadow(models, near);
+    meadowCells = await growMeadow(models, near);
+    await pause();
     nurse(models, near);
+    await pause();
     air = lightAir(near);
     arrange = trees;
     root.userData.ready = true;
@@ -767,7 +780,7 @@ export function sanctuary() {
     root,
     update(p) {
       const d = hypot(p.x - hollow.x, p.z - hollow.z);
-      if (!state && d < 520) state = load().catch((e) => console.warn("Sanctuary", e));
+      if (!state && (d < 520 || early("sanctuary"))) state = load().catch((e) => console.warn("Sanctuary", e)).then(() => finished("sanctuary"));
       root.visible = d < 640;
       near.visible = d < 170;
       if (!arrange || !root.visible) return;

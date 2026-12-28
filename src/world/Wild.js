@@ -2,6 +2,7 @@
 // tools/wild.mjs: outcrops on the hillsides, boulders the ice left behind, scree under the
 // mountains and stones along the shores; gorse on the heights, ferns in the damp, nettles
 // by the walls, and docks and dandelions beside the paths.
+import { finished } from "../quiet";
 import * as T from "three";
 import { block, camera, clock, detail, scene } from "../kit";
 import { fetchModel } from "../castle/Served";
@@ -21,18 +22,18 @@ const fall = (x, z, e = 1.6) => [(height(x + e, z) - height(x - e, z)) / (2 * e)
 
 // Everything of one shape is one draw for each level of detail, chosen again as the eye moves.
 function drawer(name, root, reach) {
-  const kinds = new Map(); let state = 0, retry = 0, stamp = -9, sorted = false;
+  const kinds = new Map(); let state = 0, retry = 0, stamp = -9, again = false, queue = [], full = [];
   const was = new T.Vector3(1e9, 0, 0);
   const self = {
     kinds, get count() { return [...kinds.values()].reduce((n, k) => n + k.list.length, 0); },
-    put(kind, x, y, z, yaw, s, dx = 0, dz = 0, tone = 1) {
-      if (!kinds.has(kind)) kinds.set(kind, { list: [], meshes: null });
+    // Works out where one goes. `add` sets it there.
+    make(kind, x, y, z, yaw, s, dx = 0, dz = 0, tone = 1) {
       lie.set(-dx, 1, -dz).normalize(); lean.setFromUnitVectors(up, lie); turn.setFromAxisAngle(up, yaw);
       pose.position.set(x, y, z); pose.quaternion.copy(lean).multiply(turn); if (s.length) pose.scale.set(...s); else pose.scale.setScalar(s); pose.updateMatrix();
-      const o = { x, y, z, s: s.length ? max(...s) : s, tone, m: Float32Array.from(pose.matrix.elements) };
-      kinds.get(kind).list.push(o); sorted = false;
-      return o;
+      return { of: kind, x, y, z, s: s.length ? max(...s) : s, tone, m: Float32Array.from(pose.matrix.elements) };
     },
+    add(o) { let k = kinds.get(o.of); if (!k) kinds.set(o.of, (k = { list: [], meshes: null })); k.list.push(o); return o; },
+    put(...how) { return self.add(self.make(...how)); },
     clear() { for (const k of kinds.values()) k.list.length = 0; },
     touch() { stamp = -99; },
     async load(material) {
@@ -47,16 +48,21 @@ function drawer(name, root, reach) {
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       });
       state = 2; stamp = -9;
+      finished("wilds");
     },
     update(material, eye, dirty) {
       const t = clock.value;
       if (!state && t >= retry) self.load(material).catch((e) => { state = 0; retry = t + 9; console.warn(name, e); });
       if (state < 2) return;
-      if (!dirty && was.distanceTo(eye) < reach.slip && t - stamp < 1.5 && t >= stamp) return;
-      was.copy(eye); stamp = t;
+      const moved = was.distanceTo(eye);
+      again ||= dirty || moved >= reach.slip || t - stamp >= 1.5 || t < stamp;
+      // A few kinds on each frame, so that flying fast never costs more than walking.
+      if (!queue.length) { if (!again) return; queue = [...kinds]; again = false; was.copy(eye); stamp = t; }
+      let left = moved > 60 ? 1e9 : 900;
       const more = detail.value === "Performance" ? 0.62 : 1;
-      for (const [kind, k] of kinds) {
-        const shapes = self.shapes[kind], full = shapes.map(() => 0);
+      while (queue.length && left > 0) {
+        const [kind, k] = queue.pop(); left -= k.list.length + 40;
+        const shapes = self.shapes[kind]; full = shapes.map(() => 0);
         if (!k.meshes || k.room < k.list.length) {
           for (const m of k.meshes ?? []) { root.remove(m); m.dispose(); }
           k.room = Math.ceil(k.list.length * 1.25) + 4;
@@ -64,11 +70,12 @@ function drawer(name, root, reach) {
         }
         const r = shapes[0][0].boundingSphere.radius;
         for (const o of k.list) {
-          const d = hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z), R = r * o.s;
-          if (d > min(reach.most, reach.far * R) * more) continue;
+          const dx = o.x - eye.x, dy = o.y - eye.y, dz = o.z - eye.z, R = r * o.s, far = min(reach.most, reach.far * R) * more, dd = dx * dx + dy * dy + dz * dz;
+          if (dd > far * far) continue;
+          const d = Math.sqrt(dd);
           let l = d < reach.near[0] * R * more ? 0 : d < reach.near[1] * R * more ? 1 : 2; l = min(l, shapes.length - 1);
           const mesh = k.meshes[l], n = full[l]++;
-          mesh.instanceMatrix.array.set(o.m, n * 16); mesh.instanceColor.array.fill(o.tone, n * 3, n * 3 + 3);
+          const c = mesh.instanceColor.array; mesh.instanceMatrix.array.set(o.m, n * 16); c[n * 3] = c[n * 3 + 1] = c[n * 3 + 2] = o.tone;
         }
         k.meshes.forEach((m, l) => {
           m.count = full[l]; m.visible = full[l] > 0;
@@ -187,7 +194,7 @@ export function wilds() {
         else if (forest < 0.6 && (way < 9 || roll > 0.66)) clump(small, ["weed1", "weed2", "dandelion2", "dandelion2"], x, z, 7 + floor(rand() * 9), 2.8, 1.1, 2);
       }
     });
-    return { small, tall };
+    return { small: small.map((o) => herbs.make(...o)), tall: tall.map((o) => herbs.make(...o)) };
   }
   return {
     root, rocks, herbs, stones,
@@ -198,6 +205,8 @@ export function wilds() {
       root.visible = eye.z < 1500 && eye.y > -4;
       if (!root.visible) return;
       rocks.update(stony, eye);
+      // From high up nobody can see them.
+      if (eye.y - height(eye.x, eye.z) > 150) return;
       const u = floor(eye.x / SIZE), v = floor(eye.z / SIZE);
       if (at !== u + ":" + v) { at = u + ":" + v; due = true; }
       let fresh = false;
@@ -206,12 +215,12 @@ export function wilds() {
         for (let i = u - FAR; i <= u + FAR; i++) for (let j = v - FAR; j <= v + FAR; j++) { const d = hypot(i - u, j - v); if (d <= FAR) around.push([d, i, j]); }
         around.sort((a, b) => a[0] - b[0]);
         let sown = 0; due = false;
-        for (const [, i, j] of around) { const key = i + ":" + j; if (cells.has(key)) continue; if (sown++ >= 3) { due = true; break; } cells.set(key, plant(i, j)); }
+        for (const [, i, j] of around) { const key = i + ":" + j; if (cells.has(key)) continue; if (sown++ >= 2) { due = true; break; } cells.set(key, plant(i, j)); }
         if (cells.size > 1100) for (const key of cells.keys()) { const [i, j] = key.split(":").map(Number); if (hypot(i - u, j - v) > FAR + 3) cells.delete(key); }
         // Handing them all over again costs more than sowing, so not on every frame.
         if (due && ++turnOf % 8) return herbs.update(leafy, eye, false);
         herbs.clear();
-        for (const [d, i, j] of around) { const c = cells.get(i + ":" + j); if (!c) continue; for (const o of c.tall) herbs.put(...o); if (d <= NEAR) for (const o of c.small) herbs.put(...o); }
+        for (const [d, i, j] of around) { const c = cells.get(i + ":" + j); if (!c) continue; for (const o of c.tall) herbs.add(o); if (d <= NEAR) for (const o of c.small) herbs.add(o); }
         fresh = true;
       }
       herbs.update(leafy, eye, fresh);

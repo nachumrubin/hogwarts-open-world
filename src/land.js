@@ -19,6 +19,17 @@ export function seeded(value, build) {
   seed = value >>> 0;
   try { return build(); } finally { seed = saved; }
 }
+// The same, for a long job written as a generator: a few milliseconds at a time.
+export async function seededSlowly(value, breathe, job) {
+  let own = value >>> 0;
+  const work = job();
+  for (let over = false; !over; ) {
+    const saved = seed, start = performance.now();
+    seed = own;
+    try { do over = work.next().done; while (!over && performance.now() - start < 3); } finally { own = seed; seed = saved; }
+    if (!over) await breathe();
+  }
+}
 export const rand = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 export const range = (a, b) => mix(a, b, rand()),

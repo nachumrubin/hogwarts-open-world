@@ -1,6 +1,7 @@
 // Moving pictures. Each sitter is a sheet of twelve painted moments (tools/portraits), and
 // the canvas goes from one to another as it likes: breathing, blinking, gossiping, following
 // a visitor with their eyes, or strolling out of the frame altogether.
+import { breathe } from "../quiet";
 import * as T from "three";
 import { artPath, clock } from "../kit";
 import { skylight } from "./Stone";
@@ -27,6 +28,7 @@ function sheet(names, w, h) {
       const img = new Image();
       img.src = artPath("castle/portraits/" + names[i]);
       try { await img.decode(); } catch { continue; }
+      await breathe();
       g.setTransform(1, 0, 0, -1, 0, h);
       g.drawImage(img, 0, 0, w, h);
       data.set(g.getImageData(0, 0, w, h).data, i * w * h * 4);

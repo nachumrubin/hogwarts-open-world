@@ -209,7 +209,7 @@ export function giantSquid() {
     );
     const distance = root.position.distanceTo(player);
     root.visible =
-      player.y < 0 ? distance < 165 : root.position.y > -10 && distance < 620;
+      player.y < 0 ? distance < 165 : root.position.y > -5 && distance < 620;
     // Far off, or behind you, a few strokes a second are enough.
     const ahead = (x - camera.position.x) * -camera.matrixWorld.elements[8] + (z - camera.position.z) * -camera.matrixWorld.elements[10] > -40;
     if (root.visible && ahead && Math.abs(t - flexed) > (distance < 90 ? 0 : distance < 250 ? 0.06 : 0.16)) { flexed = t; flex(t, surf); }

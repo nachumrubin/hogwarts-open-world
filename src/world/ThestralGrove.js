@@ -1,8 +1,9 @@
+import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptSimplifier } from "meshoptimizer/simplifier";
+import { simplified } from "../simplify";
 import { plain, scene, camera, plane, flush } from "../kit";
-import { height, path, rand, range, seeded } from "../land";
+import { height, path, rand, range, seeded, seededSlowly } from "../land";
 import { peatBasin } from "./layout";
 import { updateFloor } from "./BogFloor";
 
@@ -222,7 +223,7 @@ const flat = (attribute, size) => {
 };
 
 // Index lists for each detail level. They all share the original vertices.
-function simplify(geometry) {
+async function simplify(geometry) {
   const { position, normal, uv } = geometry.attributes;
   const points = flat(position, 3);
   const source = geometry.index
@@ -233,19 +234,22 @@ function simplify(geometry) {
     for (let k = 0; k < 3; k++) surface[i * 5 + k] = normal.getComponent(i, k);
     for (let k = 0; k < 2; k++) surface[i * 5 + 3 + k] = uv.getComponent(i, k);
   }
-  return levels.map(([target]) =>
-    target * 3 >= source.length
+  const out = [];
+  for (const [target] of levels) {
+    await breathe();
+    out.push(target * 3 >= source.length
       ? source
-      : MeshoptSimplifier.simplifyWithAttributes(
+      : await simplified(
           source, points, 3,
           surface, 5, [0.02, 0.02, 0.02, 0.05, 0.05], null,
           target * 3, 100, ["Permissive"],
-        )[0],
-  );
+        ));
+  }
+  return out;
 }
 
 // Build the drawable sets for one model, plain and mirrored.
-function prepare(model) {
+async function prepare(model) {
   model.sets = [[], []];
   for (const mesh of model.meshes) {
     const plainShape = mesh.geometry.clone();
@@ -253,7 +257,8 @@ function prepare(model) {
     plainShape.applyMatrix4(
       new T.Matrix4().multiplyMatrices(model.unit, mesh.matrixWorld),
     );
-    const lists = simplify(plainShape);
+    const lists = await simplify(plainShape);
+    await breathe();
     const material = reshape(mesh.material.clone());
     const depth = reshape(
       new T.MeshDepthMaterial({
@@ -372,7 +377,7 @@ function plant(models) {
 }
 
 // Scatter fallen logs and stumps on the banks and in the shallows.
-function scatter(models, planted) {
+async function scatter(models, planted) {
   const logs = models.filter((m) => m.fallen);
   const stumps = models.filter((m) => m.form === "stump");
   const down = [];
@@ -458,15 +463,18 @@ function scatter(models, planted) {
       new T.Matrix4().compose(at.set(x, y, z), lay.multiply(roll), side),
       [{ x, y, z, h, r }]);
   }
-  seeded(5519, () => {
+  await seededSlowly(5519, breathe, function* () {
     for (const [dx, dz, size, degrees, form] of props)
       // Shift and turn each prop a little further until it sits on the ground.
-      for (let i = 0, count = down.length; i < 60 && down.length === count; i++)
+      for (let i = 0, count = down.length; i < 60 && down.length === count; i++) {
+        yield;
         (form === "log" ? log : stump)(
           peatBasin.x + dx + range(-0.06, 0.06) * i,
           peatBasin.z + dz + range(-0.06, 0.06) * i,
           size * (1 - i * 0.005), (degrees * Math.PI) / 180 + range(-0.03, 0.03) * i);
+      }
     for (let i = 0; i < 1300; i++) {
+      if (i % 4 === 0) yield;
       const x = peatBasin.x + range(-240, 240), z = peatBasin.z + range(-215, 215);
       if (i % 7) log(x, z, range(2.6, 8.5), range(0, 6.28));
       else stump(x, z, range(0.5, 1.5), range(0, 6.28));
@@ -475,7 +483,6 @@ function scatter(models, planted) {
   return down;
 }
 
-const frame = () => new Promise((done) => setTimeout(done));
 async function loadGrove(register) {
   const loader = new GLTFLoader(new T.LoadingManager());
   const [models] = await Promise.all([
@@ -488,16 +495,17 @@ async function loadGrove(register) {
         };
       }),
     ),
-    MeshoptSimplifier.ready,
   ]);
   // Reserve the broadest trunks for the bank and the thinnest for snags.
   models.sort((a, b) => b.radius - a.radius);
   for (const model of models) {
-    prepare(model);
-    await frame();
+    await prepare(model);
+    await breathe();
   }
   const planted = plant(models.filter((m) => !m.form));
-  const down = scatter(models, planted);
+  await breathe();
+  const down = await scatter(models, planted);
+  await breathe();
   const everything = [...planted, ...down];
   const group = new T.Group();
   group.name = "Thestral grove";
@@ -512,6 +520,7 @@ async function loadGrove(register) {
       );
       group.add(...meshes.flat());
       for (const tree of own) tree.meshes = meshes;
+      await breathe();
     }
   for (const tree of planted) {
     const { x, y, z, h, r, width } = tree;
@@ -588,10 +597,10 @@ function arrange(group) {
 let grove, requested;
 export function updateGrove(distance, register) {
   if (!trees.length) return;
-  if (distance < 620 && !requested) {
+  if ((distance < 620 || early("grove")) && !requested) {
     requested = loadGrove(register)
       .then((group) => { grove = group; })
-      .catch((error) => console.warn("Keeping the original bog trees", error));
+      .catch((error) => console.warn("Keeping the original bog trees", error)).then(() => finished("grove"));
   }
   if (!grove) return;
   // Never let a trunk appear around the player.

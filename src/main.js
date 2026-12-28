@@ -1,3 +1,4 @@
+import { quiet, tend } from "./quiet";
 import { clouds } from "./world/Clouds";
 import { airborne } from "./world/Airborne";
 import { balance } from "./player/Balance";
@@ -33,7 +34,7 @@ import { village } from "./world/Village";
 import { keepersHut } from "./world/KeepersHut";
 import * as T from "three";
 import { turnYear, season, yearly, sky as heaven } from "./season";
-import { day, landmark,scene, camera, clock, hit, visibility } from "./kit";
+import { mirrored, day, landmark,scene, camera, clock, hit, visibility } from "./kit";
 import {
   ground,
   places,
@@ -82,30 +83,48 @@ let speed = 0,
   q = "Balanced",
   // Balanced gives up a little sharpness when the device cannot keep up, and takes it back later.
   finer = 1;
-const beat = { mean: 16, since: 0, before: 0, rest: 0 };
-function keepUp(ms) {
-  if (q !== "Balanced" || ms > 250 || SHOOTING) return;
-  beat.mean += (ms - beat.mean) * 0.05;
-  beat.since += ms;
-  if (beat.since < 2500) return;
-  beat.since = 0;
-  if (beat.rest > 0) return void beat.rest--;
-  // If fewer pixels did not help, the pixels were never the trouble.
-  if (beat.before && beat.mean > beat.before * 0.94) { finer = Math.min(1, finer + 0.12); beat.before = 0; beat.rest = 20; return quality(); }
-  beat.before = 0;
-  if (beat.mean > 23 && finer > 0.66) { beat.before = beat.mean; finer = Math.max(0.64, finer - 0.12); quality(); }
-  else if (beat.mean < 17.5 && finer < 1) { finer = Math.min(1, finer + 0.06); beat.rest = 8; quality(); }
+// A picture that comes at an even beat looks smoother than one that is sometimes sooner and
+// sometimes later. If the device cannot keep to 60 a second, it first gives up a little
+// sharpness. If that is not enough it settles on a steady 30.
+const STEPS = [[1, 60], [0.8, 60], [0.66, 60], [0.85, 30], [0.64, 30]];
+const beat = { step: 0, screen: 16.7, gaps: [], before: 0, turn: 0, late: 0, count: 0, since: 0, good: 0, patience: 12, settle: 0 };
+const pause = () => max(1, Math.round((STEPS[q === "Balanced" ? beat.step : q === "High" ? 0 : 1][1] === 60 ? 16.7 : 33.4) / beat.screen));
+function settleOn(step) {
+  if (step === beat.step) return;
+  beat.step = step; beat.settle = 6; finer = STEPS[step][0]; quality();
+}
+// Called when the screen is ready for a picture. Says whether to draw one.
+function due(t) {
+  const gap = t - beat.before; beat.before = t;
+  if (gap > 0 && gap < 250) {
+    beat.gaps.push(gap);
+    if (beat.gaps.length >= 90) { const g = beat.gaps.sort((a, b) => a - b)[18]; beat.screen = clamp(g, 6.5, 17.2); beat.gaps = []; }
+  }
+  if (++beat.turn < pause() && gap < beat.screen * 1.6) return false;
+  beat.turn = 0;
+  const since = t - beat.since; beat.since = t;
+  if (q !== "Balanced" || since > 250 || !ready) { beat.count = beat.late = 0; return true; }
+  if (beat.settle > 0) { beat.settle--; return true; }
+  beat.count++;
+  if (since > (pause() + 0.55) * beat.screen) beat.late++;
+  if (beat.count < 75) return true;
+  const share = beat.late / beat.count; beat.count = beat.late = 0;
+  if (share > 0.16 && beat.step < STEPS.length - 1) {
+    // Having tried for better and failed, wait longer before trying again.
+    if (beat.tried) beat.patience = min(180, beat.patience * 2.5);
+    const back = beat.tried; beat.tried = false; beat.good = 0;
+    settleOn(!back && beat.step < 3 && share > 0.5 ? 3 : beat.step + 1);
+  } else if (share < 0.03) {
+    beat.good += (75 * pause() * beat.screen) / 1000;
+    if (beat.good > 3) beat.tried = false;
+    if (beat.step && beat.good > beat.patience) { beat.good = 0; beat.tried = true; settleOn(beat.step - 1); }
+  } else beat.good = 0;
+  return true;
 }
 function quality(next = q) {
   q = next;
-  renderer.setPixelRatio(
-    q === "High"
-      ? Math.min(devicePixelRatio, 2)
-      : q === "Performance"
-        ? 0.65
-        : Math.min(1.25, devicePixelRatio) * finer,
-  );
-  renderer.setSize(innerWidth, innerHeight, false);
+  const fine = q === "High" ? Math.min(devicePixelRatio, 2) : q === "Performance" ? 0.65 : Math.min(1.25, devicePixelRatio) * finer;
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, fine);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 72 : 54;
   camera.updateProjectionMatrix();
@@ -113,7 +132,8 @@ function quality(next = q) {
 quality();
 addEventListener("resize", () => quality());
 const air = sky(renderer),
-  water = lake();
+  water = (scene.children.forEach(mirrored), lake());
+let mark = scene.children.length;
 terrain();
 // The old castle took 5888 numbers from the world's sequence. The new one has its own, so
 // every tree and village after it stays where it was.
@@ -122,6 +142,7 @@ seeded(7936, () => { landmark(castle, -241, 37, -180); mirrors().forEach((g) => 
 for (let i = 0; i < 5888; i++) rand();
 nature();
 region();
+scene.children.slice(mark).forEach(mirrored);
 const hogsmeade = village(renderer);
 const keeper = keepersHut();
 // A tap leaves both thumbs free for steering and altitude. Secondary
@@ -274,29 +295,24 @@ for (let id of ["rise", "sink"]) {
   };
   el.onlostpointercapture = () => keys.delete(key);
 }
-// The stick appears wherever the left thumb comes down, so there is nothing to aim for.
-// A small push walks, a full push jogs, and pushing on past the rim runs.
+// The stick stays where it is. A small push walks, a full push jogs, and pushing on well past
+// the rim runs. It takes a clear pull back to stop running, so a wavering thumb does not flicker.
 {
   const pad = $("#pad"), el = $("#stick"), RIM = 52;
   let home = null;
   pad.onpointerdown = (e) => {
     pad.setPointerCapture(e.pointerId);
-    const w = pad.getBoundingClientRect();
-    home = [clamp(e.clientX, RIM + 8, w.right), clamp(e.clientY, 0, innerHeight - RIM - 8)];
-    el.style.left = home[0] - 60 + "px";
-    el.style.top = home[1] - 60 + "px";
+    const w = el.getBoundingClientRect();
+    home = [w.left + w.width / 2, w.top + w.height / 2];
     el.classList.add("held");
     pad.onpointermove(e);
   };
   pad.onpointermove = (e) => {
     if (!home) return;
-    let x = e.clientX - home[0], y = e.clientY - home[1];
-    const l = hypot(x, y), far = RIM * 2.1;
-    // The base follows a thumb that wanders off, so turning back answers at once.
-    if (l > far) { home[0] += x * (1 - far / l); home[1] += y * (1 - far / l); el.style.left = home[0] - 60 + "px"; el.style.top = home[1] - 60 + "px"; }
+    const x = e.clientX - home[0], y = e.clientY - home[1], l = hypot(x, y);
     const push = clamp((l / RIM - 0.14) / 0.86), k = l ? push ** 1.25 / l : 0;
     joy = [x * k, y * k];
-    p.sprinting = l > RIM * 1.45 && y < 0;
+    p.sprinting = y < l * 0.35 && l > RIM * (p.sprinting ? 1.12 : 1.5);
     el.classList.toggle("run", p.sprinting);
     const show = l ? min(l, RIM) / l : 0;
     el.style.setProperty("--x", x * show + "px");
@@ -306,7 +322,7 @@ for (let id of ["rise", "sink"]) {
 }
 const held = (k) => +keys.has(k);
 // How long he has been on his feet and moving. He walks at first, then jogs.
-let stroll = 0, idle = 0, swing = 0;
+let stroll = 0, idle = 0, swing = 0, surge = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -325,13 +341,13 @@ function move(dt) {
   const lift = held("ArrowUp") - held("ArrowDown");
   // Stepping sideways is a dodge, so it starts at a jog.
   const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
+  // A broom gathers speed, and lets it go again. It does not switch between two of them.
+  surge = p.fly ? surge + (+!!boost - surge) * (1 - Math.exp(-dt * 2.2)) : +!!boost;
   const scale = p.ride || p.climb
     ? 0
-    : p.beak ? (p.fly ? (boost ? 38 : 17) : boost ? 7.4 : 2.1)
+    : p.beak ? (p.fly ? 17 + 21 * surge : boost ? 7.4 : 2.1)
     : p.fly
-      ? boost
-        ? 53
-        : 21
+      ? 21 + 32 * surge
       : sub
         ? (boost ? 9 : 4.6)
         : boost
@@ -341,7 +357,8 @@ function move(dt) {
           : 1.5 + 2.8 * (dodge ? 1 : smooth(0.35, 1.1, stroll));
   if (p.climb) clamber(dt);
   // Buckbeak does not go backwards.
-  const a = max(p.beak ? 0 : -9, held("KeyW") - held("KeyS") - joy[1]),
+  // In the air a thumb pushed sideways steers without losing way.
+  const a = max(p.beak ? 0 : -9, held("KeyW") - held("KeyS") - joy[1] + (p.fly ? 0.7 * abs(joy[0]) * clamp(1 - joy[1] * 2.5) * (1 - 0.4 * clamp(-joy[1])) : 0)),
     b = held("KeyD") - held("KeyA") + joy[0],
     v = clamp(held("Space") - held("KeyC") + (sub ? lift : 0), -1, 1);
   p.stroll = [a, b];
@@ -436,8 +453,19 @@ function move(dt) {
     const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;
     if (poise.left > 0) { vertical += (-11 * Math.min(1, poise.left) - vertical) * (1 - Math.exp(-dt * 5)); speed += (13 - speed) * (1 - Math.exp(-dt * 2.6)); }
     if (auto) vertical += (auto.climb - vertical) * (1 - Math.exp(-dt * 5));
+    if (!auto && speed > 7 && dt > 0) {
+      // Rising ground ahead lifts him early and gently, before it can bump him.
+      let need = -99;
+      for (const s of [0.12, 0.3, 0.55, 0.9, 1.3]) {
+        const x = p.x + sin(p.yaw) * speed * s, z = p.z - cos(p.yaw) * speed * s;
+        need = max(need, (floorAt(x, z, p.y + 3) + 1.72 + 1.1 - p.y) / (s + 0.12));
+      }
+      if (need > vertical) vertical += (min(need, 34) - vertical) * (1 - Math.exp(-dt * 10));
+    }
     const y = clamp(p.y + vertical * dt, auto ? floor - 0.02 : max(clearance, floor + (p.beak ? 0.7 : 0.42)), 510);
-    if (!hit(p.x, y, p.z)) p.y = y;
+    // What still comes up under him pushes him up firmly, but does not throw him.
+    const up = auto || p.y < clearance ? y : min(y, max(p.y + vertical * dt, p.y + 16 * dt));
+    if (!hit(p.x, up, p.z)) p.y = up;
   } else if (floor < .52 && p.y < 1) {
     // He floats until he dives. From then on he keeps his depth, wherever he looks or
     // swims, until he is told to come up.
@@ -566,11 +594,9 @@ function steady(raw) {
 }
 function draw(t = performance.now()) {
   const dt = steady(last ? clamp((t - last) * 0.001, 0, 0.1) : 0);
-  if (last) keepUp(t - last);
   last = t;
   if ($("dialog").open) {
     keys.clear();
-    requestAnimationFrame(draw);
     return;
   }
   clock.value += dt;
@@ -596,7 +622,7 @@ function draw(t = performance.now()) {
   updateHud();
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
-  visibility(q);
+  visibility(q === "Balanced" && beat.step > 2 ? "Performance" : q);
   fill.value = p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
   air(p.hour, p.weather);
   school.lighting();
@@ -640,8 +666,12 @@ function draw(t = performance.now()) {
     $("#load").style.opacity = 0;
     setTimeout(() => $("#load").remove(), 650);
   }
-  if (!(import.meta.env.DEV && location.search.includes("shot")))
-    requestAnimationFrame(draw);
+  if (!SHOOTING || location.search.includes("warm")) quiet.on ||= !!(quiet.since = clock.value || 0.001);
+  tend(renderer);
+}
+function loop(t) {
+  requestAnimationFrame(loop);
+  if (due(t)) draw(t);
 }
 if (import.meta.env.DEV)
   window.debug = {
@@ -681,4 +711,5 @@ T.DefaultLoadingManager.onProgress = (_, i, n) =>
 T.DefaultLoadingManager.onLoad = () => {
   T.DefaultLoadingManager.onLoad = undefined;
   draw();
+  if (!SHOOTING) requestAnimationFrame(loop);
 };

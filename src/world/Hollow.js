@@ -1,5 +1,6 @@
 // Aragog's Hollow: ancient trees with a closed roof, and what lives beneath.
 // Everything is grown here from seeds. The bark is a CC0 Poly Haven scan.
+import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { scene, camera, clock, day, paint } from "../kit";
@@ -8,7 +9,7 @@ import { sweep } from "../sculpt";
 import { nearTree, register } from "./WorldPopulator";
 import { TALL, tube, finish, blank, shaded } from "./AncientTrees";
 import { stare } from "./Thicket";
-import { limb, oval, blend, solid } from "../blob";
+import { limb, oval, blend, solidly } from "../blob";
 import { den, fromDescent, gloom } from "./HollowLand";
 
 const { PI, sin, cos, hypot, abs, max, min, exp, floor } = Math;
@@ -237,14 +238,15 @@ const prey = {
     return blend(d, limb([Math.abs(p[0] - 0.018), p[1], p[2]], [0.04, -0.82, 0.05], [0.115, -0.83, 0.01], 0.018, 0.007), 0.016);
   },
 };
-function larder(trees, group) {
-  const bind = (f, seed, step) => {
+async function larder(trees, group) {
+  const bind = async (f, seed, step) => {
     // Lashings bite in at intervals and the silk bulges a little between them.
     const wound = (p) => {
       const a = Math.atan2(p[2], p[0]), turn = p[1] * 26 + 0.55 * sin(a + seed) + noise(p[1] * 5, seed) * 1.3;
       return f(p) - 0.004 - 0.0016 * sin(turn * 1.7) * (0.5 + 0.5 * noise(p[1] * 9 + 4, a)) - 0.004 * noise(p[0] * 16 + seed, p[1] * 13 + p[2] * 11);
     };
-    const body = solid(wound, [-0.21, -1.04, -0.2], [0.21, 0.06, 0.24], step);
+    const body = await solidly(breathe, wound, [-0.21, -1.04, -0.2], [0.21, 0.06, 0.24], step);
+    await breathe();
     const out = blank();
     seeded(seed * 91, () => {
       // Loose ends stand off the surface, and the main line runs up into the dark.
@@ -272,7 +274,8 @@ function larder(trees, group) {
     return mergeGeometries([body, threads]);
   };
   // Finely made beside the path, plainer where they are only seen from afar.
-  const shapes = [0.0135, 0.03].flatMap((step) => [bind(prey.fox, 1, step), bind(prey.person, 2, step), bind(prey.stag, 3, step)]);
+  const shapes = [];
+  for (const step of [0.0135, 0.03]) for (const [i, k] of [prey.fox, prey.person, prey.stag].entries()) shapes.push(await bind(k, i + 1, step));
   // Antlers push out through the silk.
   const rack = blank();
   for (const s of [-1, 1]) {
@@ -546,14 +549,18 @@ export function hollow() {
   const trees = plant();
   let state, silk, watch, breath, lantern;
   async function load() {
-    const pause = () => new Promise((done) => setTimeout(done));
-    const maps = { orb: orbCard(), sheet: sheetCard() };
+    const pause = breathe, maps = { orb: orbCard() };
+    await pause();
+    maps.sheet = sheetCard();
     await pause();
     silk = spin(trees, inner, maps);
     await pause();
-    larder(trees, inner);
+    await larder(trees, inner);
+    await pause();
     lantern = remains(inner);
+    await pause();
     watch = watchers(trees, inner);
+    await pause();
     breath = air(inner);
     root.userData.ready = true;
   }
@@ -562,7 +569,7 @@ export function hollow() {
     get lantern() { return lantern?.position; },
     update(dt, p) {
       const d = hypot(p.x - den.x, p.z - den.z);
-      if (!state && d < 480) state = load().catch((e) => console.warn("Hollow", e));
+      if (!state && (d < 480 || early("hollow"))) state = load().catch((e) => console.warn("Hollow", e)).then(() => finished("hollow"));
       root.visible = d < 760;
       inner.visible = d < 150;
       if (!breath || !root.visible) return;

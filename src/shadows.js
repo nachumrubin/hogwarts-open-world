@@ -7,7 +7,7 @@ const REACH = [21, 96, 400];
 const PERIOD = [0.028, 0.13, 1.6], SLIP = [0.03, 0.035, 0.05];
 // On a broom the ground goes by so fast that the wide rings would be drawn many times a second,
 // and each time is felt. They reach well past what is seen, so in the air they may lag behind.
-const GLIDE = [0.028, 0.7, 5], DRIFT = [0.03, 0.1, 0.17];
+const GLIDE = [0.028, 0.7, 5], DRIFT = [0.03, 0.1, 0.27];
 const { tan, sqrt, floor, PI } = Math;
 const up = new T.Vector3(0, 1, 0), turn = new T.Matrix4(), back = new T.Matrix4(), at = new T.Vector3(), none = new T.Vector3();
 

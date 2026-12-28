@@ -1,9 +1,10 @@
 // Magic that grows wild in the Forbidden Forest: moonflowers, crystal seams and
 // giant mushrooms off the path, and rune gates where a trail enters a special
 // place. All of it glows faintly by day, more by night, and wakes as you come near.
+import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptSimplifier } from "meshoptimizer/simplifier";
+import { simplified } from "../simplify";
 import { camera, clock, day, glowTexture, scene } from "../kit";
 import { height, path, rand, range, seeded, pick } from "../land";
 import { clearing } from "../refuges";
@@ -150,11 +151,11 @@ function cut(source, test, fit = true) {
   return g;
 }
 // Lighter copies share the vertices and carry their own, shorter, index.
-function lighter(g, triangles) {
+async function lighter(g, triangles) {
   if (g.index.count <= triangles * 3) return g;
   const n = g.attributes.position.count, near = new Float32Array(n * 5);
   for (let i = 0; i < n; i++) near.set([g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i), g.attributes.uv.getX(i), g.attributes.uv.getY(i)], i * 5);
-  const [index] = MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(g.index.array), g.attributes.position.array, 3, near, 5,
+  const index = await simplified(Uint32Array.from(g.index.array), g.attributes.position.array, 3, near, 5,
     [0.02, 0.02, 0.02, 0.05, 0.05], null, triangles * 3, 100, ["Permissive"]);
   const out = new T.BufferGeometry();
   for (const k of ["position", "normal", "uv"]) out.setAttribute(k, g.attributes[k]);
@@ -194,27 +195,32 @@ export function witchflora() {
       const { scene: model } = await loader.loadAsync(file(name));
       return model.getObjectByProperty("isMesh", true);
     };
-    const [flower, trio, arch] = await Promise.all([skin("frostbloom"), skin("crystals"), skin("runegate"), MeshoptSimplifier.ready]);
-    const pause = () => new Promise((done) => setTimeout(done));
+    const [flower, trio, arch] = await Promise.all([skin("frostbloom"), skin("crystals"), skin("runegate")]);
+    const pause = breathe;
+    await pause();
     const sway = `#ifdef USE_INSTANCING
       float nod=time*.7+instanceMatrix[3].x+instanceMatrix[3].z;
       transformed.xz+=position.y*position.y*.035*vec2(sin(nod),cos(nod*.8));
       #endif
 `;
     const build = {
-      bloom: [cut(flower.geometry, () => true), charmed(flower.material, "bloom", "diffuseColor.rgb*=vec3(.72,.76,.8);",
+      bloom: [() => cut(flower.geometry, () => true), charmed(flower.material, "bloom", "diffuseColor.rgb*=vec3(.72,.76,.8);",
         GLOW + "raw*raw*vec3(.55,.95,1.1)*smoothstep(.38,.8,lum)*power*1.15;", sway)],
-      crystal: [cut(trio.geometry, (x) => x < -0.18), charmed(trio.material, "crystal", "diffuseColor.rgb=mix(raw,vec3(dot(raw,vec3(.3,.5,.2))),.42)*.62;",
+      crystal: [() => cut(trio.geometry, (x) => x < -0.18), charmed(trio.material, "crystal", "diffuseColor.rgb=mix(raw,vec3(dot(raw,vec3(.3,.5,.2))),.42)*.62;",
         GLOW + "mix(raw,vec3(dot(raw,vec3(.3,.5,.2))),.3)*raw.b*mix(vec3(.6,.6,.8),vec3(.8,1.15,1.05),smoothstep(.15,.55,raw.g))*smoothstep(.3,.9,lum)*power;")],
-      spire: [cut(trio.geometry, (x) => x > -0.18 && x < 0.15), charmed(trio.material, "spire", "diffuseColor.rgb=mix(raw,lum*vec3(.36,.34,.38),.8);",
+      spire: [() => cut(trio.geometry, (x) => x > -0.18 && x < 0.15), charmed(trio.material, "spire", "diffuseColor.rgb=mix(raw,lum*vec3(.36,.34,.38),.8);",
         GLOW + "raw*raw*vec3(.5,.3,.8)*smoothstep(.35,.9,lum)*power*.35;")],
-      cap: [cut(trio.geometry, (x) => x > 0.15), charmed(trio.material, "cap", "diffuseColor.rgb=mix(mix(raw,vec3(dot(raw,vec3(.2,.6,.2))),.45)*vec3(.66,.66,.56),lum*vec3(.34,.32,.27),violet);",
+      cap: [() => cut(trio.geometry, (x) => x > 0.15), charmed(trio.material, "cap", "diffuseColor.rgb=mix(mix(raw,vec3(dot(raw,vec3(.2,.6,.2))),.45)*vec3(.66,.66,.56),lum*vec3(.34,.32,.27),violet);",
         GLOW + "mix(raw,vec3(dot(raw,vec3(.2,.6,.2))),.35)*raw.g*vec3(.55,.95,.85)*smoothstep(.45,.95,lum)*(1.-violet)*power*.8;")],
     };
     const made = {};
-    for (const [kind, [shape, material]] of Object.entries(build)) {
-      made[kind] = [[1e6, 90], [1500, 120], [380, 260]].map(([triangles, room], level) => {
-        const mesh = new T.InstancedMesh(lighter(shape, triangles), material, room);
+    for (const [kind, [carved, material]] of Object.entries(build)) {
+      const shape = carved();
+      await pause();
+      const cuts = [];
+      for (const [n] of [[1e6], [1500], [380]]) { cuts.push(await lighter(shape, n)); await pause(); }
+      made[kind] = [[1e6, 90], [1500, 120], [380, 260]].map(([, room], level) => {
+        const mesh = new T.InstancedMesh(cuts[level], material, room);
         mesh.frustumCulled = false;
         mesh.castShadow = level < 1;
         mesh.receiveShadow = true;
@@ -229,8 +235,11 @@ export function witchflora() {
     const stone = charmed(arch.material, "gate", "diffuseColor.rgb=mix(raw,vec3(dot(raw,vec3(.3,.55,.15))),.3)*.62;",
       `vec3 rune=texture2D(emissiveMap,vEmissiveMapUv).rgb;
       ${GLOW}rune*(1.-smoothstep(.62,.85,rune.b))*vec3(1.,.68,.32)*(power*3.4+flare*5.*wake)+raw*raw*smoothstep(.55,.95,lum)*vec3(.6,.7,1.)*power*.55;`);
+    await pause();
+    const light = await lighter(whole, 3200);
+    await pause();
     arches = [[1e6, 0, 42], [3200, 42, 260]].map(([triangles, from, to]) => {
-      const g = lighter(whole, triangles);
+      const g = triangles > 1e5 ? whole : light;
       return gate.map((q) => {
         const mesh = new T.Mesh(g, stone);
         mesh.position.set(q.x, q.y, q.z);
@@ -273,7 +282,7 @@ export function witchflora() {
     get ready() { return !!pools; },
     update(dt, p) {
       const c = camera.position, t = clock.value;
-      if (last.distanceToSquared(c) > 1 || (pools && !last.ready)) {
+      if (last.distanceToSquared(c) > 1 || (pools && !last.ready) || (!loading && early("flora"))) {
         last.copy(c);
         last.ready = !!pools;
         close.length = 0;
@@ -282,8 +291,8 @@ export function witchflora() {
           if (d < 100) close.push([d, q]);
         }
         close.sort((a, b) => a[0] - b[0]);
-        if (!loading && (close.length || gate.some((q) => hypot(q.x - c.x, q.z - c.z) < 260)))
-          loading = load().catch((e) => console.warn("Witchflora", e));
+        if (!loading && (close.length || gate.some((q) => hypot(q.x - c.x, q.z - c.z) < 260) || early("flora")))
+          loading = load().catch((e) => console.warn("Witchflora", e)).then(() => finished("flora"));
         if (pools) {
           for (const list of Object.values(pools)) for (const m of list) m.count = 0;
           for (const [d, q] of close) for (const m of q.members) {
