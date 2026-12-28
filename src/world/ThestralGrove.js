@@ -1,3 +1,4 @@
+import { light } from "../light";
 import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -547,8 +548,8 @@ const view = new T.Matrix4(), last = { at: new T.Vector3(1e9), turn: new T.Quate
 function arrange(group) {
   const density = scene.fog.density;
   if (
-    last.at.distanceToSquared(camera.position) < 1.5 &&
-    last.turn.angleTo(camera.quaternion) < 0.05 &&
+    last.at.distanceToSquared(camera.position) < (light ? 16 : 1.5) &&
+    last.turn.angleTo(camera.quaternion) < (light ? 0.09 : 0.05) &&
     last.fov === camera.fov && last.aspect === camera.aspect &&
     Math.abs(density / last.density - 1) < 0.03
   )
@@ -568,7 +569,7 @@ function arrange(group) {
     const d = bounds.center.distanceTo(camera.position);
     if (d - tree.h > reach) continue;
     // The margin covers small turns made before the next update.
-    bounds.radius = tree.h * 0.85 + d * 0.08;
+    bounds.radius = tree.h * 0.85 + d * (light ? 0.14 : 0.08);
     if (d > 45 && !frustum.intersectsSphere(bounds)) continue;
     // Low deadfall loses its detail sooner and is dropped in the distance.
     if (tree.small && d > 170) continue;
@@ -610,7 +611,7 @@ export function updateGrove(distance, register) {
     grove.userData.trunks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + 0.5)
   )
     return;
-  grove.visible = distance < 700;
+  grove.visible = distance < (light ? 420 : 700);
   distant.visible = !grove.visible;
   if (grove.visible) arrange(grove);
   updateFloor(grove.visible, grove.userData.trunks);

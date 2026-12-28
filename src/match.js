@@ -1,3 +1,4 @@
+import { plainly } from "./light";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { fieldTeams } from "./roster";
@@ -207,6 +208,7 @@ function loadAssets() {
 
 function setup(pitch, [stadium, quaffle, iron, snitch, template, players, people]) {
   stadium.rotation.y = -PI / 2;
+  stadium.traverse((o) => { if (o.isMesh) setTimeout(() => plainly(o, 55000, 0.01), 9000); });
   pitch.add(stadium, quaffle, snitch);
   const squads = fieldTeams(pitch, template, players);
   const bludgers = ends.map(() => {

@@ -1,6 +1,7 @@
 // Moving pictures. Each sitter is a sheet of twelve painted moments (tools/portraits), and
 // the canvas goes from one to another as it likes: breathing, blinking, gossiping, following
 // a visitor with their eyes, or strolling out of the frame altogether.
+import { drop, light } from "../light";
 import { breathe } from "../quiet";
 import * as T from "three";
 import { artPath, clock } from "../kit";
@@ -14,6 +15,7 @@ const COLS = 4, ROWS = 3;
 const sheets = new Map();
 // Several sheets, one for each layer. The canvas stays dark until the paintings have come.
 function sheet(names, w, h) {
+  if (light) { w /= 2; h /= 2; }
   const key = names.join();
   if (sheets.has(key)) return sheets.get(key);
   const tex = new T.DataArrayTexture(new Uint8Array(4 * names.length).fill(3), 1, 1, names.length), slot = { value: tex };
@@ -36,7 +38,7 @@ function sheet(names, w, h) {
     const t = new T.DataArrayTexture(data, w, h, names.length);
     t.colorSpace = T.SRGBColorSpace; t.format = T.RGBAFormat;
     t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
-    t.needsUpdate = true;
+    t.needsUpdate = true; drop(t);
     slot.value.dispose();
     slot.value = t;
   };

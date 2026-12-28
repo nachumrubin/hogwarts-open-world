@@ -1,3 +1,6 @@
+import { careful, forget, light, stoop } from "./light";
+import { place } from "./placing";
+import { plainer } from "./castle/Mason";
 import { quiet, tend } from "./quiet";
 import { clouds } from "./world/Clouds";
 import { airborne } from "./world/Airborne";
@@ -86,9 +89,11 @@ let speed = 0,
 // A picture that comes at an even beat looks smoother than one that is sometimes sooner and
 // sometimes later. If the device cannot keep to 60 a second, it first gives up a little
 // sharpness. If that is not enough it settles on a steady 30.
-const STEPS = [[1, 60], [0.8, 60], [0.66, 60], [0.85, 30], [0.64, 30]];
-const beat = { step: 0, screen: 16.7, gaps: [], before: 0, turn: 0, late: 0, count: 0, since: 0, good: 0, patience: 12, settle: 0 };
-const pause = () => max(1, Math.round((STEPS[q === "Balanced" ? beat.step : q === "High" ? 0 : 1][1] === 60 ? 16.7 : 33.4) / beat.screen));
+const STEPS = [[1, 60], [0.8, 60], [0.66, 60], [0.85, 30], [0.64, 30], [0.64, 20]];
+const beat = { step: 0, screen: 16.7, gaps: [], before: 0, turn: 0, late: 0, count: 0, since: 0, good: 0, patience: light ? 45 : 12, settle: 0, work: 9 };
+// A phone begins with the steady 30, and goes to 60 only if there is clearly time to spare.
+if (light) { beat.step = careful ? 4 : 3; finer = STEPS[beat.step][0]; }
+const pause = () => max(1, Math.round(1002 / STEPS[q === "Balanced" ? beat.step : q === "High" ? 0 : 1][1] / beat.screen));
 function settleOn(step) {
   if (step === beat.step) return;
   beat.step = step; beat.settle = 6; finer = STEPS[step][0]; quality();
@@ -117,7 +122,7 @@ function due(t) {
   } else if (share < 0.03) {
     beat.good += (75 * pause() * beat.screen) / 1000;
     if (beat.good > 3) beat.tried = false;
-    if (beat.step && beat.good > beat.patience) { beat.good = 0; beat.tried = true; settleOn(beat.step - 1); }
+    if (beat.step && beat.good > beat.patience && (beat.step !== 3 || beat.work < 8)) { beat.good = 0; beat.tried = true; settleOn(beat.step - 1); }
   } else beat.good = 0;
   return true;
 }
@@ -129,6 +134,7 @@ function quality(next = q) {
   camera.fov = camera.aspect < 1 ? 72 : 54;
   camera.updateProjectionMatrix();
 }
+scene.matrixWorldAutoUpdate = false;
 quality();
 addEventListener("resize", () => quality());
 const air = sky(renderer),
@@ -622,8 +628,9 @@ function draw(t = performance.now()) {
   updateHud();
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
-  visibility(q === "Balanced" && beat.step > 2 ? "Performance" : q);
+  visibility(q === "Balanced" && (light ? p.fly || beat.step > 3 : beat.step > 2) ? "Performance" : q);
   fill.value = p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
+  if (light) { plainer(camera.position); stoop(camera.position.y - max(0, height(camera.position.x, camera.position.z)), camera.position.y, camera.position); }
   air(p.hour, p.weather);
   school.lighting();
   // In a tunnel there is no daylight to colour the air.
@@ -659,6 +666,8 @@ function draw(t = performance.now()) {
     scene.fog.density += cold * 0.0016;
     scene.fog.color.lerp(murk.setRGB(0.015 + day.value * (0.4 - 0.1 * dusk), 0.021 + day.value * (0.48 - 0.27 * dusk), 0.04 + day.value * (0.58 - 0.34 * dusk)), near * 0.8);
   }
+  // Everything is placed once, however many times it is drawn.
+  for (const o of scene.children) place(o);
   if (school.deep || south(p.z)) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
 
   if (!ready) {
@@ -666,12 +675,29 @@ function draw(t = performance.now()) {
     $("#load").style.opacity = 0;
     setTimeout(() => $("#load").remove(), 650);
   }
-  if (!SHOOTING || location.search.includes("warm")) quiet.on ||= !!(quiet.since = clock.value || 0.001);
+  if (!careful && (!SHOOTING || location.search.includes("warm"))) quiet.on ||= !!(quiet.since = clock.value || 0.001);
   tend(renderer);
+  forget(renderer, scene);
 }
+// The line at the foot of the settings says how the pictures have been coming, in the air and
+// on the ground, so that a slow phone can be told from an uneven one.
+const tally = { air: [], land: [], was: 0 };
+function count(t, work) {
+  const gap = t - tally.was; tally.was = t;
+  if (gap > 0 && gap < 2000) { const l = p.fly ? tally.air : tally.land; l.push([gap, work]); if (l.length > 1500) l.splice(0, 500); }
+}
+const told = (name, l) => {
+  if (l.length < 60) return "";
+  const gaps = l.map((v) => v[0]).sort((a, b) => a - b), work = l.map((v) => v[1]).sort((a, b) => a - b), at = (v, k) => v[Math.floor((v.length - 1) * k)].toFixed(0);
+  return `${name} ${(1000 * l.length / gaps.reduce((a, b) => a + b)).toFixed(0)}/s · ${at(gaps, 0.5)}-${at(gaps, 0.95)}-${at(gaps, 1)} · ${at(work, 0.5)}-${at(work, 0.95)}`;
+};
+$("#settings")?.addEventListener("click", () => {
+  $("#report").textContent = [told("Air", tally.air), told("Ground", tally.land), `${light ? "Phone" : "Full"}${careful ? " careful" : ""} ${beat.step} · ${canvas.width}×${canvas.height} · ${renderer.info.memory.textures}/${renderer.info.memory.geometries}`].filter(Boolean).join("\n");
+});
 function loop(t) {
   requestAnimationFrame(loop);
-  if (due(t)) draw(t);
+  if (!due(t)) return;
+  const from = performance.now(); draw(t); const work = performance.now() - from; beat.work += (work - beat.work) * 0.03; count(t, work);
 }
 if (import.meta.env.DEV)
   window.debug = {

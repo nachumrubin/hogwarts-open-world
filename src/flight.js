@@ -1,3 +1,4 @@
+import { plainly } from "./light";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { scene, camera, clock, hit } from "./kit";
@@ -89,6 +90,7 @@ async function loadFlight() {
     const at = clamp((z + 1.6) * 20 - 0.5, 0, 62.99), i = Math.floor(at), k = at - i, y = (c) => (top ? c[1] : (c[0] + c[1]) / 2);
     return out.set(0, y(cells[i]) * (1 - k) + y(cells[i + 1]) * k, z);
   };
+  plainly(wood, 9000, 0.01);
   const root = new T.Group();
   root.name = "Player";
   root.add(figure.body, wood);

@@ -762,3 +762,4 @@ dialog:has(#letter:not([hidden])) #close {
     top: 104px;
   }
 }
+#report { display: block; white-space: pre-line; opacity: 0.6; margin: 0 0 12px; }

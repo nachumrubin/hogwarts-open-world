@@ -1,3 +1,4 @@
+import { light } from "./light";
 import { locomotive, coachTrim } from "./locomotive";
 import { exhaust } from "./exhaust";
 import { carriage } from "./carriage";
@@ -102,6 +103,7 @@ export function railway(p) {
   const travel = (time) => { const s = p.ride ? gone(time) : outing(time); return at ? far - s : s; };
   const STOPS = [HOGSMEADE, { x: TRACK - 6, z: END - 18 }], NAMES = ["Hogsmeade", "King’s Cross"];
   const OFF = [{ x: -769.6, z: -56, yaw: 0.29, pitch: 0.195 }, { x: TRACK - 4.2, z: END - 19, yaw: Math.PI, pitch: 0.06 }];
+  let rolled = null;
   const near = (r) => hypot(p.x - STOPS[at].x, p.z - STOPS[at].z) < r;
   // The country to the south is only fetched once somebody looks like going there.
   let line = null, asked = false;
@@ -159,7 +161,7 @@ export function railway(p) {
     if (p.ride && t >= journey) toggle();
     const d = travel(t);
     train.position.z = d;
-    turn(d);
+    if (d !== rolled && (p.ride || near(260))) { rolled = d; turn(d); }
     bounds.z = d - 94;
     canBoard = !p.fly && !p.beak && p.y < 31 && near(34) && p.x < TRACK + 12;
     // Only the train and the match have more than one view.
@@ -193,7 +195,7 @@ export function railway(p) {
       if (t < 5 && (hiss -= dt) < 0) { hiss = 4 + Math.random() * 6; call("steam", d); }
     }
     before = t; last = d;
-    if (p.ride || p.z > EDGE || near(120)) fetchLine();
+    if (p.ride || p.z > EDGE || (light ? !p.fly && near(60) : near(120))) fetchLine();
     if (line) { if (!line.ready && (p.ride || south(p.z))) line.build(!p.ride); line.update(dt, p); }
   };
   step.state = { get at() { return at; }, get t() { return t; }, get line() { return line; }, journey };

@@ -1,3 +1,4 @@
+import { finely } from "./light";
 import * as T from "three";
 import {
   add,
@@ -522,5 +523,6 @@ export function locomotive(train) {
   underframe();
   flush(true, body);
   const turn = runningGear(body);
+  finely(body, 1.6, 120);
   return { body, turn };
 }

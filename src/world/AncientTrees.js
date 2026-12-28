@@ -1,6 +1,7 @@
 // The ancient trees of the Forbidden Forest: grown from seeds, planted by the
 // thousand. Close trees are full meshes at two levels of detail. Everything
 // farther off is a light stand-in, so the canopy runs unbroken to the horizon.
+import { light } from "../light";
 import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { artPath, camera, clock, day, detail, paint, scene } from "../kit";
@@ -683,7 +684,7 @@ export function ancients(trees) {
       last.turn.copy(camera.quaternion);
       eye.value.copy(c);
       // How far full trees reach before the stand-ins take over.
-      const NEAR = reach.value = { Performance: 46, High: 88 }[detail.value] ?? 66;
+      const NEAR = reach.value = light ? (detail.value === "Performance" ? 34 : 50) : { Performance: 46, High: 88 }[detail.value] ?? 66;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const s of sets) for (const m of [...s.bark, s.leaves, s.beard]) if (m) m.count = 0;

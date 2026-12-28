@@ -116,7 +116,7 @@ export function villageKit(renderer) {
         window.count = 0;
         root.add(window);
       }
-      levels.push({ mesh, look, whole: g, window, last: "", now: [] });
+      levels.push({ mesh, look, whole: g, window, last: null, now: [] });
     });
     // Light models stand in for the shadows, whatever is in view.
     if (!/sign|bench/.test(name)) {

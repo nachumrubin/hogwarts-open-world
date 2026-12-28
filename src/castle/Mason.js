@@ -1,5 +1,6 @@
 // Cuts stone, wood and cloth into merged meshes, one for each material. Textures are
 // laid in metres, so blocks and boards stay the same size on every surface.
+import { light } from "../light";
 import * as T from "three";
 
 const { sin, cos, PI, abs, hypot, min, max, sqrt } = Math, tau = PI * 2;
@@ -14,6 +15,25 @@ const LIMB = [];
 }
 const TIP = LIMB[6][1];
 // The outline of an arched opening, counter-clockwise from its lower left corner.
+// On a phone, stonework finer than a hand or two is left out from far away. The large faces are
+// put first, so that the rest can be cut off the end of the list.
+const small = [];
+function sorted(b) {
+  const large = [], fine = [], d = (i, j) => Math.hypot(b.p[i * 3] - b.p[j * 3], b.p[i * 3 + 1] - b.p[j * 3 + 1], b.p[i * 3 + 2] - b.p[j * 3 + 2]);
+  for (let k = 0; k < b.i.length; k += 3) {
+    const [u, v, w] = [b.i[k], b.i[k + 1], b.i[k + 2]], out = Math.max(d(u, v), d(v, w), d(w, u)) > 0.75 ? large : fine;
+    out.push(u, v, w);
+  }
+  b.i = large; for (const k of fine) large.push(k);
+  return b.i.length - fine.length;
+}
+export function plainer(eye) {
+  for (const s of small) {
+    if (!s.at) { if (!s.mesh.parent?.parent) continue; s.g.computeBoundingSphere(); s.at = s.g.boundingSphere.center.clone().applyMatrix4(s.mesh.matrixWorld); }
+    const far = s.at.distanceTo(eye) - s.g.boundingSphere.radius > (s.far ? 85 : 100);
+    if (far !== s.far) { s.far = far; s.g.setDrawRange(0, far ? s.large : Infinity); }
+  }
+}
 export function lancet(w, h, foot = true) {
   const spring = max(0.05, h - TIP * w), right = LIMB.map(([x, y]) => [x * w, spring + y * w]), left = right.slice(0, 6).reverse().map(([x, y]) => [-x, y]);
   return foot ? [[-w / 2, 0], [w / 2, 0], ...right, ...left] : [...right, ...left];
@@ -239,11 +259,13 @@ export class Mason {
       g.setAttribute("normal", new T.Float32BufferAttribute(b.n, 3));
       g.setAttribute("uv", new T.Float32BufferAttribute(b.u, 2));
       g.setAttribute("color", new T.Float32BufferAttribute(b.c, 3));
+      const large = light ? sorted(b) : 0;
       g.setIndex(b.i);
       const mesh = new T.Mesh(g, materials[name] ?? materials.trim);
       mesh.name = name;
       mesh.matrixAutoUpdate = false;
       setup?.(mesh, name);
+      if (large && large < b.i.length * 0.8) small.push({ mesh, g, large, all: b.i.length });
       group.add(mesh);
     }
     this.bins = {};

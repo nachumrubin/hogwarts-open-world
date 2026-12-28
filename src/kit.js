@@ -1,3 +1,4 @@
+import { light as phone } from "./light";
 import * as T from "three";
 import { tau, cos, sin, abs, hypot, clamp } from "./land";
 export const scene = new T.Scene(),
@@ -95,7 +96,9 @@ export function add(
 }
 // What the lake shows: the sky, the land, the castle and the trees. Everything else is too small to be missed.
 export const MIRROR = 4;
-export const mirrored = (o) => { if (!o.material?.userData?.grass) o.traverse((c) => c.layers.enable(MIRROR)); };
+export const mirrored = (o) => { if (!o.material?.userData?.grass) o.traverse((c) => c.layers.enable(phone && c.isInstancedMesh ? BANKS : MIRROR)); };
+// On a phone the trees and stones of the banks are mirrored only for somebody close to the water.
+export const BANKS = 5;
 const details = [];
 export const detail = { value: "Balanced" };
 export function visibility(quality) {

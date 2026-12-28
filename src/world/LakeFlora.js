@@ -1,3 +1,4 @@
+import { lowly } from "../light";
 import * as T from "three";
 import { add, flush, scene, paint, clock } from "../kit";
 import { height, rand, range, tau, sin, cos, pick, seeded } from "../land";
@@ -136,7 +137,7 @@ export function lakeFlora() {
         flush(false, tile);
       });
       if (!tile.children.length) continue;
-      scene.add(tile);
+      scene.add(lowly(tile, 5, true));
       tiles.push({ tile, x: x + 50, z: z + 50 });
     }
   for (let i = 0; i < 200; i++) {

@@ -1,5 +1,6 @@
 // What grows and hides on the forest floor. Only the ground around the player is
 // planted. Each patch comes from its own seed, so it is the same on every visit.
+import { light } from "../light";
 import * as T from "three";
 import { scene, camera, clock, day, glowTexture } from "../kit";
 import { height, noise, path, rand, range, seeded, pick } from "../land";
@@ -171,8 +172,8 @@ export function thicket(patches = []) {
   return {
     root, cells,
     update(p) {
-      const c = camera.position, power = shadeAt(c.x, c.y, c.z);
-      root.visible = wood(c.x, c.z) + wood(c.x + 40, c.z) + wood(c.x - 40, c.z) + wood(c.x, c.z + 40) + wood(c.x, c.z - 40) > 0 && c.y < height(c.x, c.z) + 45;
+      const c = camera.position, power = shadeAt(c.x, c.y, c.z), high = light ? 14 : 45;
+      root.visible = wood(c.x, c.z) + wood(c.x + 40, c.z) + wood(c.x - 40, c.z) + wood(c.x, c.z + 40) + wood(c.x, c.z - 40) > 0 && c.y < height(c.x, c.z) + high;
       if (!root.visible) return;
       eyes.material.uniforms.power.value = power * (0.75 + 0.25 * (1 - day.value));
       eyes.material.uniforms.scale.value = innerHeight / 700;
@@ -201,7 +202,7 @@ export function thicket(patches = []) {
         const cell = cells.get(i + ":" + j);
         if (!cell) continue;
         for (const [kind, m] of Object.entries(pools)) {
-          if (d > SIGHT[kind] + SIZE * 0.7) continue;
+          if (d > SIGHT[kind] * (light ? 0.7 : 1) + SIZE * 0.7) continue;
           for (const [matrix, tint] of cell[kind]) {
             if (m.count >= ROOM[kind]) break;
             m.setMatrixAt(m.count, matrix);

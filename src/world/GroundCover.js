@@ -2,13 +2,14 @@
 // array texture, with colour in RGB and the scan's height map in alpha. The
 // heights decide which surface shows first where two meet, and give the ground
 // its relief. tools/ground.py packs the pictures. air.js lays them out.
+import { drop, light } from "../light";
 import * as T from "three";
 import { willow } from "./layout";
 import { lair } from "./Lair";
 import { artPath, lampPower } from "../kit";
 import { sheet, paintSheet, centre } from "./VillageLand";
 
-const SIZE = 768;
+const SIZE = light ? 448 : 768;
 // Name, mean brightness, and relief: how far its bumps stand up, in centimetres.
 const SCANS = [
   ["ganges_river_pebbles", 0.2, 5.5],
@@ -57,7 +58,7 @@ export function layGround() {
   let left = SCANS.length;
   SCANS.forEach(([name], layer) => {
     loader.load(artPath("ground/" + name), (image) => {
-      pen.drawImage(image, 0, 0);
+      pen.drawImage(image, 0, 0, SIZE, SIZE * 2);
       const { data } = pen.getImageData(0, 0, SIZE, SIZE * 2), n = SIZE * SIZE * 4, out = layers.image.data, start = n * layer;
       for (let i = 0; i < n; i += 4) {
         out[start + i] = data[i];
@@ -66,6 +67,7 @@ export function layGround() {
         out[start + i + 3] = data[n + i];
       }
       if (--left) return;
+      drop(layers);
       layers.needsUpdate = true;
       laid.value = 1;
     });
