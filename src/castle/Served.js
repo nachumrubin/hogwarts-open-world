@@ -23,7 +23,13 @@ const LOOK = {
   trunk: { gain: 1.8 }, fireplace: { gain: 1.6, sheen: 0 }, oven: { gain: 2, sheen: 0, mean: 0.06 }, dummy: { gain: 1.4, sheen: 0 }, throne: { gain: 1.7 }, jug: { gain: 1.7, sheen: 0.9, mean: 0.45 }, bed: { gain: 2.4, sheen: 0 }, telescope: { gain: 1.5, sheen: 0.5 }, leaf: { gain: 2.6, mean: 0.05 }, lectern: { gain: 1.9, sheen: 0.5 }, readstand: { gain: 1.5 }, appletree: { gain: 1.1, sheen: 0 }, stove: { gain: 2.2, sheen: 0.2 }, nightstand: { gain: 1.8 }, cage: { gain: 1.7, sheen: 0.6 },
   mandrake: { gain: 1.4, sheen: 0.04 }, succulent: { gain: 0.95, sheen: 0.04 }, clover: { gain: 1, sheen: 0.04 }, firebowl: { gain: 2, sheen: 0.1 }, candlestand: { gain: 1.9, sheen: 0.4 }, orb: { gain: 1.4, sheen: 0.4, glow: 0.1 }, cushion: { gain: 1.3, mean: 0.12, sheen: 0 }, hourglass: { gain: 1.5, sheen: 0.2 }, crystal: { gain: 1.4, sheen: 0.6, mean: 0.2, glow: 0.8 }, bust: { gain: 1.1, sheen: 0.15 },
 };
-export const fetchFurniture = () => { for (const kind of ["knight", "goblet", ...Object.keys(LOOK)]) fetchModel(kind).catch(() => {}); };
+const FURNITURE = ["knight", "goblet", ...Object.keys(LOOK)];
+export const fetchFurniture = () => { for (const kind of FURNITURE) fetchModel(kind).catch(() => {}); };
+// What the shops sell is only fetched by whoever goes in: how far the two finer levels reach, then gain, sheen and glow.
+for (const [kinds, near, far, gain, sheen = 0.12, glow = 0] of [
+  ["jar lollipops chocbox butterbeer teapot teacup macarons biter ink letters bombs top fudge", 3.4, 7, 1.9, 0.3], ["frog", 3.4, 9, 1.8, 0.5], ["sweets socks cloth scrolls parcel books quill spellbook wreath", 3.4, 8, 1.6, 0.05],
+  ["bottle box_ rocket radio balls till", 3.4, 8, 1.7, 0.25], ["scales gadget armillary gramophone", 3.4, 9, 1.9, 0.5], ["cask stool round writingdesk hatstand perch toychest counter", 4, 12, 1.7, 0.1], ["teatable cherub", 4.5, 12, 2.1, 0.15], ["shelf", 4, 14, 2.6, 0.08], ["robe boar goat", 4, 12, 1.7, 0.04],
+]) for (const kind of kinds.split(" ")) { REACH[kind] = [near, far]; LOOK[kind] = { gain, sheen, glow }; }
 const cooked = new Map(), warm = new WeakMap();
 async function parts(kind, room) {
   const { scene } = await fetchModel(kind);

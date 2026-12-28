@@ -271,7 +271,7 @@ export function terrain() {
  vec2 uv=wp.xz; vec4 mask=texture2D(zones,uv/2500.+.5); vec3 gd=vec3(5.*(1.-mask.r),.83,mask.g*.65+mask.b*.43+mask.a*.97);
  vec3 a=texture2D(grass,uv*.178).rgb,b=texture2D(soil,uv*.2).rgb;
  vec3 st=texture2D(cliff,(uv+wp.y*vec2(.37,1.))*.067).rgb;
- vec3 rd=mix(texture2D(paving,uv*.24).rgb,b,.64)*vec3(1.8,1.47,1.17);
+ vec3 rd=mix(texture2D(paving,uv*.24).rgb,b,.64)*vec3(1.62,1.47,1.3);
  vec3 base=mix(a*vec3(1.36,1.68,1.15),b*.61,gd.z)*gd.y*gd.y*1.5;
  ${G.groundStart}${G.openCountry}
  float paved=1.-smoothstep(1.45,3.12,gd.x+(a.r-.12)*4.);

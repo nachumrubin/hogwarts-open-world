@@ -15,6 +15,8 @@ import { GT, turrets } from "./Gryffindor";
 import { LB } from "./Library";
 
 const { sin, cos, PI, hypot, abs, max, min, floor, round, sqrt } = Math, V = (x, y, z) => new T.Vector3(x, y, z), B = G - 2.5;
+// The scans are of sandstone. This takes them to the grey of Scottish stone, with a little warmth left.
+const GREY = { ashlar: [0.86, 1.05, 1.44], rubble: [0.9, 1.03, 1.38], marble: [0.88, 1.03, 1.4] };
 const S = 0xf2e8d8, TRIM = 0xfff4e2, SLATE = 0x9aa6b8, LEAD = 0x5d6470;
 
 // Glass by day is dark and catches the sky. After dusk some of it glows.
@@ -49,7 +51,7 @@ export function outside() {
   let made;
   const materials = () => {
     if (made) return made;
-    const stone = (name, gain, bump) => { const t = texture("castle/" + name); t.anisotropy = 8; return new T.MeshLambertMaterial({ map: t, normalMap: relief(name), normalScale: new T.Vector2(bump, bump), vertexColors: true, color: new T.Color(gain, gain, gain) }); };
+    const stone = (name, gain, bump) => { const t = texture("castle/" + name); t.anisotropy = 8; return new T.MeshLambertMaterial({ map: t, normalMap: relief(name), normalScale: new T.Vector2(bump, bump), vertexColors: true, color: new T.Color(...(GREY[name] ?? [1, 1, 1]).map((k) => k * gain)) }); };
     const plain = new T.MeshLambertMaterial({ vertexColors: true });
     return (made = { wall: stone("ashlar", 1.95, 1), rubble: stone("rubble", 1.45, 1), trim: stone("ashlar", 2.35, 0.4), slates: stone("slates", 0.95, 0.9), floor: stone("flags", 1.4, 0.8), marble: stone("marble", 1.1, 0.4), oak: stone("oak", 1.5, 0.7), plain, gilt: new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.65, roughness: 0.38 }), glass: glassMaterial() });
   };

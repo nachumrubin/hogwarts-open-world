@@ -11,7 +11,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-# size: metres along `axis`. base: whether it stands on the ground or is measured from its middle.
+# pictured: the coarsest level has a small picture of its own, copied from the whole model. size: metres along `axis`. base: whether it stands on the ground or is measured from its middle.
 KINDS = {
     "platter": dict(size=0.36, axis=0, levels=[5000, 1300, 520], picture=1024),
     "breakfast": dict(size=0.42, axis=0, levels=[6000, 1500, 600], picture=1024),
@@ -65,6 +65,30 @@ KINDS = {
     "trolley": dict(size=1.78, axis=1, levels=[10176, 3600, 900], picture=1024),
     # plush: the cushions go from black to the Express's red, the green paint to dark wood.
     "trainseat": dict(fit=(2, 1.08, .58), levels=[10000, 2800, 700], picture=1024, plush=True, outward=True),
+    # What the shops of Hogsmeade sell, and what they sell it from.
+    **{k: dict(size=z, axis=a, levels=[n, f"{n * 2 // 5}q", f"{max(340, n // 8)}s"], picture=512, pictured=True, **more) for k, z, a, n, more in (
+        ("jar", .26, 1, 2600, {}), ("lollipops", .5, 1, 3000, {}), ("frog", .15, 2, 2400, dict(dyed_all=(92, 46, 24))), ("chocbox", .3, 0, 2600, {}), ("fudge", .56, 1, 5000, {}), ("sweets", .52, 0, 4000, {}), ("wreath", .8, 0, 6000, {}),
+        ("bottle", .3, 1, 3000, {}), ("butterbeer", .19, 1, 2200, {}), ("cask", .92, 1, 4000, dict(turn="quarter")), ("stool", .64, 1, 2400, {}), ("round", .78, 1, 3000, {}), ("teatable", 1.02, 1, 4500, {}),
+        ("teapot", .21, 1, 2600, {}), ("teacup", .09, 1, 1800, {}), ("macarons", .4, 0, 4000, {}), ("biter", .15, 1, 2200, dict(turn="wall")), ("quill", .4, 1, 2400, {}), ("ink", .13, 1, 1800, {}),
+        ("scrolls", .36, 2, 2400, dict(dyed_all=(214, 192, 146))), ("cloth", .62, 2, 2400, {}), ("robe", 1.55, 1, 6000, {}), ("hatstand", 1.95, 1, 6000, {}), ("socks", .7, 0, 4000, {}), ("parcel", .62, 0, 3000, {}), ("letters", .2, 0, 1800, {}),
+        ("perch", 1.02, 1, 3600, {}), ("armillary", .56, 1, 6000, {}), ("top", .2, 1, 2400, {}), ("radio", .4, 1, 2600, {}), ("gadget", .62, 0, 5000, {}), ("gramophone", .72, 1, 4500, {}), ("box_", .42, 1, 3600, {}),
+        ("rocket", .52, 1, 5000, {}), ("bombs", .21, 1, 1600, {}), ("toychest", .62, 1, 6000, {}), ("till", .4, 1, 4500, {}), ("scales", .4, 1, 4500, {}), ("books", .26, 1, 2400, {}), ("spellbook", .5, 0, 3000, {}), ("balls", .62, 0, 3600, {}),
+        ("writingdesk", 1.2, 0, 3000, {}), ("boar", .8, 1, 5000, {}), ("cherub", .6, 1, 5000, {}))},
+    "counter": dict(fit=(1, 1, 1), levels=[902, "700q", "200s"], pictured=True, picture=1024), "shelf": dict(size=2.1, axis=1, levels=[5000, "2600q", "650s"], pictured=True, picture=1024),
+    "goat": dict(size=1.02, axis=1, levels=[6000, "2400q", "780s"], pictured=True, picture=1024, turn="quarter"),
+    # The railway. Everything looks along +z; carriages and motor cars lie along it.
+    "luggage-cart": dict(size=1.3, axis=2, levels=[4500, "1800q", "585s"], pictured=True, picture=512, turn="wall"), "iron-column": dict(fit=(.62, 1, .62), levels=[900, "700q", "200s"], pictured=True, picture=512), "platform-bench": dict(size=1.9, axis=0, levels=[6000, "2400q", "780s"], pictured=True, picture=512),
+    "platform-lamp": dict(size=3.6, axis=1, levels=[5000, "2000q", "650s"], pictured=True, picture=512), "newsstand": dict(size=1.9, axis=1, levels=[3600, "1800q", "468s"], pictured=True, picture=1024), "ticket-booth": dict(size=3.1, axis=1, levels=[8000, "4500q", "1040s"], pictured=True, picture=1024),
+    "buffer-stop": dict(size=2.7, axis=0, levels=[6000, "3000q", "780s"], pictured=True, picture=512), "phone-box": dict(size=2.4, axis=1, levels=[6000, "2400q", "780s"], pictured=True, picture=512), "post-box": dict(size=1.6, axis=1, levels=[3000, "1500q", "400s"], pictured=True, picture=512),
+    "station-clock": dict(size=4.2, axis=1, levels=[6000, "2400q", "780s"], pictured=True, picture=512), "london-taxi": dict(size=4.6, axis=2, levels=[8000, "4000q", "1040s"], pictured=True, picture=1024, turn="quarter"), "london-bus": dict(fit=(2.6, 4.4, 9.8), levels=[10000, "5500q", "1300s"], pictured=True, picture=1024, turn="quarter"),
+    "diesel": dict(fit=(2.75, 3.9, 19.5), levels=[10000, "5500q", "1300s"], pictured=True, picture=1024, turn="quarter"), "green-coach": dict(fit=(2.8, 3.7, 19.8), levels=[6000, "3500q", "900s"], pictured=True, picture=1024), "railcar": dict(fit=(2.8, 4.7, 19.8), levels=[10000, "5500q", "1300s"], pictured=True, picture=1024, turn="quarter"),
+    "goods-engine": dict(size=17, axis=2, levels=[10000, "5500q", "1300s"], pictured=True, picture=1024, turn="quarter"),
+    # The country along the line.
+    "barn": dict(size=15, axis=2, levels=[6000, "3500q", "900s"], pictured=True, picture=1024), "farmhouse": dict(size=13, axis=0, levels=[8000, "4500q", "1040s"], pictured=True, picture=1024), "country-station": dict(size=20, axis=0, levels=[12000, "7000q", "1560s"], pictured=True, picture=1024),
+    "terraced-houses": dict(size=44, axis=0, levels=[12000, "7000q", "1560s"], pictured=True, picture=1024), "warehouse": dict(size=19, axis=1, levels=[9000, "5000q", "1170s"], pictured=True, picture=1024), "ruined-tower": dict(size=13, axis=1, levels=[7000, "4000q", "910s"], pictured=True, picture=1024),
+    "signal-box": dict(size=4.6, axis=0, levels=[7000, "4000q", "910s"], pictured=True, picture=512), "signal": dict(size=4.6, axis=1, levels=[5000, "2600q", "650s"], pictured=True, picture=512), "telegraph-pole": dict(size=7.6, axis=1, levels=[1200, "480q", "160s"], pictured=True, picture=512),
+    "hay-bale": dict(size=1.5, axis=1, levels=[1500, "600q", "300s"], pictured=True, picture=512), "shed": dict(size=11, axis=0, levels=[2600, "1700q", "400s"], pictured=True, picture=512), "windmill": dict(size=17, axis=1, levels=[9000, "5000q", "1200s"], pictured=True, picture=1024),
+    "cow": dict(size=1.45, axis=1, levels=[4000, "1600q", "520s"], pictured=True, picture=512), "highland-cow": dict(size=1.3, axis=1, levels=[4000, "1600q", "520s"], pictured=True, picture=512), "sheep": dict(size=.95, axis=1, levels=[3600, "1440q", "468s"], pictured=True, picture=512), "stag": dict(size=1.95, axis=1, levels=[5000, "2000q", "650s"], pictured=True, picture=512, turn="quarter"),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
 # The jester's joints, in his own units, given for his left. The last figure is how far a bone's flesh reaches.
@@ -112,6 +136,7 @@ def strongest(W):
     w = np.where(w < .03, 0, w); return J.astype("u1"), (w / w.sum(1, keepdims=True)).astype("<f4")
 if K.get("turn") in ("wall", "ahead"):      # held out from the wall behind it, along z
     P, N = (np.stack([a[:, 2], a[:, 1], -a[:, 0]], 1) for a in (P, N))
+if K.get("turn") == "quarter": P, N = (np.stack([-a[:, 2], a[:, 1], a[:, 0]], 1) for a in (P, N))      # what looks along x looks along z
 if K.get("turn") == "broom":     # lying along z with its twigs behind, its bend upright
     a, c = np.linalg.svd(P[:, :2] - P[:, :2].mean(0), full_matrices=False)[2][0], P[:, :2].mean(0); a = a if a[0] > 0 else -a
     P, N = (np.stack([q[:, 2], q[:, :2] @ [-a[1], a[0]], -(q[:, :2] @ a)], 1).astype("<f4") for q in (P, N))
@@ -148,8 +173,12 @@ if K["levels"]:
         Q.tofile(d + "/p"); np.hstack([N, UV]).astype("<f4").tofile(d + "/a"); F.tofile(d + "/i")
         subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lods.mjs"), d, *map(str, K["levels"])], check=True)
         LEVELS = [np.fromfile(f"{d}/o{i}", "<u4") for i in range(len(K["levels"]))]
+        slack = [n if isinstance(n, str) or len(l) < 3 * n * 1.35 else f"{n}p" for n, l in zip(K["levels"], LEVELS)]     # what stayed too heavy is done again with a freer hand
+        if slack != K["levels"]:
+            subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lods.mjs"), d, *map(str, slack)], check=True)
+            LEVELS = [np.fromfile(f"{d}/o{i}", "<u4") for i in range(len(slack))]
 
-if K.get("turn") == "wall": Q[:, 2] -= Q[:, 2].min()
+if K.get("turn") == "wall" and kind == "torch": Q[:, 2] -= Q[:, 2].min()
 if "seat" in K: a, b = K["seat"]; h = Q[:, 1].max(); Q[:, 1] = np.interp(Q[:, 1], [0, a * h, h], [0, b, h])
 if fit is not None: Q = (Q * fit).astype("<f4"); N = N / fit; N = (N / np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))).astype("<f4")
 
@@ -170,6 +199,7 @@ def drape(im):
         for f in t[part]: q = [tuple((UV[i] % 1) * im.size[0]) for i in f]; pen.polygon(q, fill=255); pen.line(q + q[:1], fill=255, width=5)
         k = (np.asarray(mask) / 255 * np.clip((132 - lum) / 14, 0, 1) * np.clip((34 - (a[..., 0] - a[..., 2])) / 8, 0, 1))[..., None]; a = a * (1 - k) + k * (lum / light)[..., None] * np.array(colour)
     return Image.fromarray(a.clip(0, 255).astype("u1"))
+def tinted(im): a = np.asarray(im).astype(float).mean(-1, keepdims=True); return Image.fromarray((np.minimum(1.5, a / np.median(a)) ** .8 * np.array(K["dyed_all"], float)).clip(0, 255).astype("u1"))
 def picture(ref, size, lift=None):
     v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
     im = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB"); im = (drape(im) if K.get("cloth") else im).resize((size, size), Image.LANCZOS)
@@ -186,6 +216,8 @@ def picture(ref, size, lift=None):
         wood, soft = part((x < .8) & low & front), part((x < .93) & ~(low & front)) & (light < 46) & ~teal   # its back shows through in places, so that is red too
         a = np.where(wood, np.minimum(1.1, .25 + light / 130) * np.array((92, 46, 30.)), a); a = np.where(soft, np.minimum(1.5, .6 + light / 45) * np.array((104, 17, 25.)), a)
         im = Image.fromarray(a.clip(0, 255).astype("u1"))
+    if K.get("dyed_all"):      # one colour throughout, as light and dark as it was
+        im = tinted(im)
     if K.get("dyed"):
         a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.12) / .2, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
         im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 160 + .1) * np.array(K["dyed"])).clip(0, 255).astype("u1"))
@@ -193,10 +225,29 @@ def picture(ref, size, lift=None):
     f = io.BytesIO(); im.save(f, "JPEG", quality=86, optimize=True); return {"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"}
 m = doc["materials"][0]; images = [picture(m["pbrMetallicRoughness"]["baseColorTexture"], K["picture"], K.get("lift"))]
 if K.get("normal"): images.append(picture(m["normalTexture"], K["normal"]))
+def copied(f):
+    """A picture for a coarse level: two triangles to a square, each point coloured like the place on the full model nearest to it."""
+    from scipy.spatial import cKDTree
+    t = f.reshape(-1, 3); cols = int(np.ceil(np.sqrt((len(t) + 1) // 2))); size = 256 if cols <= 18 else 512; cell = size / cols; rng = np.random.default_rng(1)
+    v = doc["bufferViews"][doc["images"][(lambda q: q["source"] if "source" in q else q["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
+    art = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((1024, 1024), Image.BOX); art = np.asarray(tinted(art) if K.get("dyed_all") else art).astype(float)
+    whole = F.reshape(-1, 3); p, u = Q[whole], UV[whole]; n_ = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); area = np.linalg.norm(n_, axis=1); n_ = n_ / np.maximum(1e-12, area)[:, None]
+    k = rng.choice(len(whole), 260000, p=area / area.sum()); w = rng.random((len(k), 2)); w = np.where(w.sum(1, keepdims=True) > 1, 1 - w, w); w = np.c_[1 - w.sum(1), w]; reach = np.ptp(Q, 0).max() * .06
+    near = cKDTree(np.c_[np.einsum("ij,ijk->ik", w, p[k]), n_[k] * reach]); at = np.einsum("ij,ijk->ik", w, u[k]) % 1; paint = art[(at[:, 1] * 1023).astype(int), (at[:, 0] * 1023).astype(int)]
+    y, x = np.mgrid[:size, :size] + .5; i, j = np.minimum(cols - 1, (x / cell).astype(int)), np.minimum(cols - 1, (y / cell).astype(int)); a, b = ((x / cell - i) * cell - 1) / (cell - 3), ((y / cell - j) * cell - 1) / (cell - 3)
+    over = a + b > 1; which = np.minimum(len(t) - 1, (j * cols + i) * 2 + over); a, b = np.where(over, 1 - a, a), np.where(over, 1 - b, b); c = Q[t]; m_ = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]); m_ = m_ / np.maximum(1e-12, np.linalg.norm(m_, axis=1))[:, None]
+    q = c[which]; spot = q[..., 0, :] + a[..., None] * (q[..., 1, :] - q[..., 0, :]) + b[..., None] * (q[..., 2, :] - q[..., 0, :])
+    _, hit = near.query(np.c_[spot.reshape(-1, 3), m_[which].reshape(-1, 3) * reach], k=6); images.append(encoded(Image.fromarray(np.median(paint[hit], 1).reshape(size, size, 3).clip(0, 255).astype("u1"))))
+    e = np.arange(len(t)); left, top = (e // 2 % cols) * cell + 1, (e // 2 // cols) * cell + 1; far = cell - 3; flip = (e % 2)[:, None]
+    X, Y = left[:, None] + np.where(flip, [[far, 0, far]], [[0, far, 0]]), top[:, None] + np.where(flip, [[far, far, 0]], [[0, 0, far]])
+    return Q[t].reshape(-1, 3), N[t].reshape(-1, 3), (np.stack([X, Y], 2) / size).reshape(-1, 2).astype("<f4")
+def encoded(im): f = io.BytesIO(); im.save(f, "JPEG", quality=84, optimize=True); return {"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"}
 meshes = []
 for i, f in enumerate(LEVELS):
+    if i == 2 and K.get("pictured"):
+        p, n_, u = copied(f); meshes.append({"name": "L2", "primitives": [{"attributes": {"POSITION": accessor(p, "VEC3"), "NORMAL": accessor(n_, "VEC3"), "TEXCOORD_0": accessor(u, "VEC2")}, "indices": accessor(np.arange(len(p), dtype="<u2"), "SCALAR", 34963), "material": 1}]}); print(kind, "level", i, len(p) // 3); continue
     keep, f = np.unique(f, return_inverse=True); f = f.ravel().astype("<u2" if len(keep) < 65536 else "<u4"); at = {"POSITION": accessor(Q[keep], "VEC3"), "NORMAL": accessor(N[keep], "VEC3"), "TEXCOORD_0": accessor(UV[keep], "VEC2")}
-    if i == 2: # Too coarse for the picture, so each corner carries its own colour.
+    if i == 2 and not K.get("pictured"): # Too coarse for the picture, so each corner carries its own colour.
         im = np.asarray(FLAT).astype(float) / 255; h = len(im); q = im[(UV[keep][:, 1] % 1 * h).astype(int) % h, (UV[keep][:, 0] % 1 * h).astype(int) % h]
         at["COLOR_0"] = accessor((q ** 2.2).astype("<f4"), "VEC3")
     if K.get("bones"): at.update(JOINTS_0=accessor(JOINT[keep], "VEC4"), WEIGHTS_0=accessor(WEIGHT[keep], "VEC4"))
@@ -232,7 +283,7 @@ if K.get("bones"):
     I = np.tile(np.eye(4, dtype="<f4"), (len(BONES), 1, 1)); I[:, 3, :3] = -np.array(at); accessors.append({"bufferView": view(I.tobytes()), "componentType": 5126, "count": len(BONES), "type": "MAT4"})
     g["skins"] = [{"joints": list(range(first, first + len(BONES))), "inverseBindMatrices": len(accessors) - 1}]; roots.append(first)
 g.update(scenes=[{"nodes": roots}], accessors=accessors, bufferViews=views, images=images, samplers=[{}], textures=[{"source": i, "sampler": 0} for i in range(len(images))],
-         materials=[{"doubleSided": kind in ("knight", "clatter"), "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": .7}, **({"normalTexture": {"index": 1}} if K.get("normal") else {})}] + ([{"doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .45}}] if K.get("bones") else [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0, "roughnessFactor": .8}}] if K.get("card") else []))
+         materials=[{"doubleSided": kind in ("knight", "clatter"), "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0, "roughnessFactor": .7}, **({"normalTexture": {"index": 1}} if K.get("normal") else {})}] + ([{"doubleSided": True, "pbrMetallicRoughness": {"metallicFactor": 0, "roughnessFactor": .45}}] if K.get("bones") else [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 1}, "metallicFactor": 0, "roughnessFactor": .8}}] if K.get("card") or K.get("pictured") else []))
 while len(out) % 4: out.append(0)
 g["buffers"] = [{"byteLength": len(out)}]; j = json.dumps(g, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4)
 os.makedirs(os.path.dirname(target), exist_ok=True)

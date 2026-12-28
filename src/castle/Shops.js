@@ -6,6 +6,7 @@ import { shell, flat, drum } from "./Frame";
 import { armchair, bookcase, candles, chair, chandelier, rug, solidAt } from "./Props";
 import { warp } from "./Doorway";
 import { post } from "./Staff";
+import { figure } from "./Served";
 import { creature } from "../creatures";
 import { height } from "../land";
 import { clock } from "../kit";
@@ -18,14 +19,16 @@ const BRIGHT = [0xc8283c, 0xe0a020, 0x2f9a4c, 0x2f6cc4, 0xd0589c, 0xdc6a1c, 0x80
 // ---- Goods ---------------------------------------------------------------
 // Everything stands at the origin of the mason's place. `c` is a colour, `i` which one it is.
 // When a model of a thing arrives its name goes in MODELS, and it is served instead.
-const MODELS = new Set();
+const MODELS = new Set("jar lollipops frog fudge bottle butterbeer cask stool round teatable teapot teacup quill ink scrolls robe cloth parcel letters perch armillary top radio gadget box_ rocket bombs till scales books".split(" "));
+// How wide a place a model needs on a shelf, where that is not what its drawing needed.
+const WIDE = { lollipops: 0.42, bottle: 0.4, cloth: 0.5, parcel: 0.62, radio: 0.36, gadget: 0.64, armillary: 0.42, top: 0.21, box_: 0.32, rocket: 0.42, bombs: 0.17, books: 0.38, scales: 0.52, teacup: 0.16, quill: 0.28, letters: 0.22, hat: 0.46 };
 const goods = {
   jar(m, c = one(BRIGHT)) { m.tube("cloth", c, 0, 0.01, 0, 0.07, 0.17, 9).lathe("crystal", 0xffffff, 0, 0, 0, [[0.08, 0], [0.086, 0.03], [0.086, 0.18], [0.06, 0.215]], 10).tube("gilt", BRASS, 0, 0.215, 0, 0.066, 0.03, 10); for (let i = 0; i < 7; i++) m.ball("cloth", c, 0.045 * sin(i * 2.4), 0.18, 0.045 * cos(i * 2.4), 0.045, 0.045, 0.045, 5); },
   lollipops(m) { m.tube("cloth", 0xe8dcc8, 0, 0, 0, 0.09, 0.2, 10, 0.11); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = i ? 0.09 : 0, x = sin(a) * r, z = cos(a) * r; m.beam("cloth", 0xf2ead8, [x * 0.5, 0.1, z * 0.5], [x * 1.5, 0.46, z * 1.5], 0.012); m.at(x * 1.5, 0.5, z * 1.5, a * 0.3, () => m.ball("cloth", BRIGHT[i], 0, 0, 0, 0.12, 0.12, 0.035, 10).ball("cloth", 0xf6ead8, 0, 0, 0, 0.06, 0.06, 0.042, 8)); } },
   frog(m) { const c = 0x5a2d14; m.ball("gilt", c, 0, 0.045, 0, 0.08, 0.075, 0.11).ball("gilt", c, 0, 0.075, 0.045, 0.07, 0.055, 0.07); for (const e of [-1, 1]) m.ball("gilt", c, e * 0.022, 0.1, 0.05, 0.024).ball("gilt", c, e * 0.045, 0.03, -0.03, 0.035, 0.05, 0.085); },
   carton(m, c = one(BRIGHT)) { const h = chance(0.12, 0.2); m.box("cloth", c, 0, h / 2, 0, 0.17, h, 0.13).box("gilt", BRASS, 0, h / 2, 0, 0.175, 0.025, 0.135); },
   fudge(m) { for (let j = 0; j < 3; j++) { const r = 0.24 - j * 0.065, y = 0.04 + j * 0.17; m.tube("gilt", 0xd8d0c0, 0, y, 0, r, 0.014, 16); if (j < 2) m.tube("gilt", BRASS, 0, y, 0, 0.012, 0.17, 6); const n = 11 - j * 3; for (let i = 0; i < n; i++) m.at(sin(i / n * 2 * PI) * (r - 0.05), y + 0.035, cos(i / n * 2 * PI) * (r - 0.05), i, () => m.box("cloth", [0x8a4a22, 0xe8c4a0, 0xd88098, 0x5a2d14][(i + j) % 4], 0, 0, 0, 0.06, 0.05, 0.05)); } m.tube("gilt", BRASS, 0, 0, 0, 0.09, 0.04, 12); },
-  sack(m, c) { m.lathe("cloth", 0xa88a5c, 0, 0, 0, [[0.2, 0], [0.27, 0.12], [0.25, 0.36], [0.27, 0.42], [0.22, 0.42]], 12); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.2 * Math.sqrt(i / 26); m.ball("cloth", c ?? BRIGHT[i % 7], sin(a) * r, 0.42 + 0.05 * (1 - r / 0.2), cos(a) * r, 0.075, 0.06, 0.075, 6); } },
+  sack(m, c) { m.lathe("cloth", 0xa88a5c, 0, 0, 0, [[0.2, 0], [0.27, 0.12], [0.25, 0.36], [0.27, 0.42], [0.22, 0.42]], 12); if (c === undefined) return m.at(0, 0.33, 0, 0, () => m.stand("sweets"), 1.02); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.2 * Math.sqrt(i / 26); m.ball("cloth", c ?? BRIGHT[i % 7], sin(a) * r, 0.42 + 0.05 * (1 - r / 0.2), cos(a) * r, 0.075, 0.06, 0.075, 6); } },
   bottle(m, c = one([0x2d4a2a, 0x5a3416, 0x3a2a4a, 0x6a1f1a, 0x2a3a4a])) { const h = chance(0.2, 0.28); m.lathe("gilt", c, 0, 0, 0, [[0, 0], [0.042, 0], [0.045, h * 0.55], [0.016, h * 0.74], [0.016, h], [0, h]], 9).box("cloth", 0xd8c8a0, 0, h * 0.3, 0.04, 0.05, 0.06, 0.014); },
   butterbeer(m) { m.tube("oak", 0xd8a878, 0, 0, 0, 0.055, 0.15, 10, 0.05); for (const y of [0.02, 0.11]) m.tube("gilt", IRON, 0, y, 0, 0.0575, 0.015, 10); m.ball("cloth", 0xf4e6c0, 0, 0.15, 0, 0.11, 0.06, 0.11, 8); for (const [a, b] of [[[0.05, 0.12, 0], [0.1, 0.11, 0]], [[0.1, 0.115, 0], [0.1, 0.045, 0]], [[0.1, 0.05, 0], [0.05, 0.04, 0]]]) m.beam("oak", 0xc89868, a, b, 0.016); },
   barrel(m) { m.lathe("oak", 0xffd8b0, 0, 0, 0, [[0, 0], [0.27, 0], [0.33, 0.22], [0.345, 0.45], [0.33, 0.68], [0.27, 0.9], [0.25, 0.88], [0, 0.88]], 14); for (const [y, r] of [[0.07, 0.295], [0.26, 0.342], [0.6, 0.345], [0.8, 0.303]]) m.tube("plain", IRON, 0, y, 0, r, 0.045, 14); },
@@ -55,13 +58,29 @@ const goods = {
   scales(m) { m.lathe("gilt", BRASS, 0, 0, 0, [[0.1, 0], [0.09, 0.03], [0.015, 0.05], [0.012, 0.36]], 10).beam("gilt", BRASS, [-0.2, 0.36, 0], [0.2, 0.33, 0], 0.014); for (const [x, y] of [[-0.2, 0.36], [0.2, 0.33]]) { m.lathe("gilt", BRASS, x, y - 0.24, 0, [[0, 0], [0.05, 0.004], [0.08, 0.03]], 10); for (const e of [-1, 1]) m.beam("gilt", BRASS, [x, y, 0], [x + e * 0.075, y - 0.21, 0], 0.005); } },
   books(m) { let y = 0; for (let i = 0; i < 5; i++) { const h = chance(0.03, 0.06); m.at(0, y + h / 2, 0, chance(-0.3, 0.3), () => m.box("cloth", one([0x7a1f24, 0x1f4a3a, 0x24366e, 0x6b4420, 0x4a2660]), 0, 0, 0, 0.26, h, 0.19).box("cloth", 0xe0d2ac, 0.005, 0, 0.004, 0.255, h * 0.7, 0.19)); y += h; } },
 };
-const put = (m, kind, ...more) => (MODELS.has(kind) ? m.stand(kind) : goods[kind](m, ...more));
+const put = (m, kind, ...more) => {
+  if (!goods[kind]) return m.stand(kind);
+  if (!MODELS.has(kind) || (kind === "jar" && more[0])) return goods[kind](m, ...more);
+  if (kind === "round") { const k = (more[0] ?? 0.62) / 0.47; return m.at(0, 0, 0, 0, () => m.stand(kind), V(k, 0.99, k)); }
+  if (kind === "teatable") return m.at(0, 0, 0, 0, () => m.stand(kind), V(1.12, 1.18, 1.12));
+  if (kind === "robe") return m.stand(kind, more[0] ? [more[0], 0.8] : undefined);
+  return m.stand(kind);
+};
 
 // ---- Fittings ------------------------------------------------------------
 // Shelves against a wall, w wide and h high, with something on every one. `fill(m, row, i)`
 // sets one thing down, and says how wide a place it needs.
 const tone = (c, k) => new T.Color(c).multiplyScalar(k).getHex();
 function shelves(m, w, h, rows, fill, { d = 0.36, y0 = 0.12, wood } = {}) {
+  // Tall ones that nobody has painted are the old dresser, two or three in a row.
+  if (!wood && h > 2.4) {
+    const n = Math.round(w / 1.35), a = w / n, k = h / 2.1;
+    for (let j = 0; j < n; j++) m.at((j + 0.5) * a - w / 2, 0, 0.03, 0, () => {
+      m.at(0, 0, 0, 0, () => m.stand("shelf"), V(a / 1.5, k, (d + 0.08) / 0.8));
+      [0.13, 0.49, 0.84, 1.19, 1.5].forEach((y, r) => { for (let x = -a / 2 + 0.12, i = j; x < a / 2 - 0.12; i++) { const wide = fill(null, r, i); if (x + wide > a / 2 - 0.06) { if (x > -a / 2 + 0.13) break; } m.at(x + wide / 2, y * k, 0.03, chance(-0.12, 0.12), () => fill(m, r, i)); x += wide; } });
+    });
+    return;
+  }
   const mat = wood ? "plain" : "oak", dark = wood ? tone(wood, 0.45) : 0xc0a890; wood ??= 0xffe4c8;
   m.box(mat, dark, 0, h / 2, -d / 2 + 0.015, w, h, 0.03, "b");
   for (const e of [-1, 1]) m.box(mat, wood, e * (w / 2 - 0.03), h / 2, 0, 0.06, h, d);
@@ -74,12 +93,12 @@ function shelves(m, w, h, rows, fill, { d = 0.36, y0 = 0.12, wood } = {}) {
   }
 }
 // The filler for a list of kinds: [kind, room it takes, ...more].
-const stock = (...rows) => (m, r, i) => { const row = rows[r % rows.length], [kind, wide, ...more] = Array.isArray(row[0]) ? row[i % row.length] : row; if (m) put(m, kind, ...more.map((f) => (typeof f === "function" ? f(i) : f))); return wide; };
+const stock = (...rows) => (m, r, i) => { const row = rows[r % rows.length], [kind, wide, ...more] = Array.isArray(row[0]) ? row[i % row.length] : row; if (m) put(m, kind, ...more.map((f) => (typeof f === "function" ? f(i) : f))); return (MODELS.has(kind) && WIDE[kind]) || wide; };
 function counter(room, x, z, yaw, w, d = 0.7, wood) {
   const { m } = room;
   m.at(x, Y, z, yaw, () => { 
     if (wood) { m.box("plain", wood, 0, 0.5, 0, w, 1, d, "b"); const n = Math.round(w / 0.7); for (let i = 0; i < n; i++) m.box("plain", tone(wood, 0.78), ((i + 0.5) / n - 0.5) * w, 0.54, d / 2 + 0.004, w / n - 0.16, 0.66, 0.012).box("plain", wood, ((i + 0.5) / n - 0.5) * w, 0.54, d / 2 + 0.012, w / n - 0.26, 0.56, 0.012); }
-    else m.box("panel", 0xffe0c0, 0, 0.5, 0, w, 1, d, "b");
+    else { const n = max(1, Math.round(w / 1.9)); for (let i = 0; i < n; i++) m.at(((i + 0.5) / n - 0.5) * w, 0, 0, 0, () => m.stand("counter"), V(w / n, 1.065, d + 0.08)); return; }
     m.box("oak", 0xffe8d0, 0, 1.03, 0, w + 0.12, 0.07, d + 0.14).box("oak", 0xb09880, 0, 0.06, 0, w + 0.05, 0.12, d + 0.05);
   });
   solidAt(x, Y, z, w, 1.1, d, yaw);
@@ -154,7 +173,7 @@ function broomsticks() {
   for (const z of [-3.3, -1.6, 0.1]) m.at(u(-7.18), Y + 0.95, v(z), PI / 2, () => shelves(m, 1.6, 1.9, 4, stock(["bottle", 0.12], [["bottle", 0.13], ["butterbeer", 0.17]], ["bottle", 0.12], [["jar", 0.22], ["bottle", 0.13]]), { d: 0.3 }));
   m.at(u(-7.1), Y, v(-1.6), PI / 2, () => m.box("panel", 0xffe0c4, 0, 0.46, 0, 5.2, 0.92, 0.5).box("oak", 0xb88c68, 0, 0.94, 0, 5.3, 0.05, 0.56));
   for (const z of [-3.9, -3.1]) { m.at(u(-4.95), Y + 1.07, v(z), PI / 2, () => put(m, "cask"), 0.8); }
-  for (const [z, k] of [[-2, "butterbeer"], [-1.8, "butterbeer"], [-1.55, "butterbeer"], [-0.2, "till"], [0.5, "jar"]]) m.at(u(-4.85), Y + 1.07, v(z), PI / 2, () => put(m, k));
+  for (const [z, k] of [[-2, "butterbeer"], [-1.8, "butterbeer"], [-1.55, "butterbeer"], [-0.2, "till"], [0.5, "bottle"]]) m.at(u(-4.85), Y + 1.07, v(z), PI / 2, () => put(m, k));
   m.at(u(-4.8), Y + 1.07, v(-0.85), PI / 2, () => m.stand("jug"));
   for (const z of [-3, -2, -1, 0]) { m.at(u(-4.05), Y, v(z), z, () => put(m, "stool")); drum(u(-4.05), v(z), 0.2, Y, Y + 0.6); }
   // A fire with three old brooms over it.
@@ -175,6 +194,8 @@ function broomsticks() {
   for (let i = 0; i < 13; i++) m.box("oak", 0xffe4c8, u(3.2 + i * 0.27), Y + 0.13 + i * 0.26, v(-5.5), 0.3, 0.07, 1).box("oak", 0xc8ac90, u(3.2 + i * 0.27 - 0.13), Y + i * 0.26, v(-5.5), 0.03, 0.26, 1);
   m.beam("oak", 0x8a6a4c, [u(3), Y + 1, v(-4.95)], [u(6.6), Y + 4.4, v(-4.95)], 0.09); for (let i = 0; i < 13; i += 1) m.beam("oak", 0x8a6a4c, [u(3.2 + i * 0.27), Y + 0.15 + i * 0.26, v(-4.95)], [u(3.2 + i * 0.27), Y + 1.18 + i * 0.255, v(-4.95)], 0.035); m.slab("panel", 0xffe0c4, u(4.6), u(7.4), Y, Y + 1.4, v(-5.02), v(-4.99)); solidAt(u(5.1), Y, v(-5.5), 4.5, 3, 1.1);
   post(r, "rosmerta", { x: u(-6), y: Y, z: v(-1), yaw: PI / 2, reach: 3.4 });
+  m.at(u(-1.6), Y, v(5.4), 2.6, () => m.stand("hatstand")); drum(u(-1.6), v(5.4), 0.25, Y, Y + 1.8);
+  m.at(u(-6.05), Y + 1.07, v(1.35), 0.4, () => m.stand("gramophone"));
   r.drinks = true;
 }
 
@@ -185,12 +206,15 @@ function honeydukes() {
   for (const x of [-3.4, -1.1, 1.2, 3.5]) m.at(u(x), Y, v(-4.18), 0, () => shelves(m, 2.2, 2.75, 6, sweets, { wood: MINT })); solidAt(u(0), Y, v(-4.2), 10, 2.7, 0.45);
   for (const z of [-2.2, 0.1]) m.at(u(-4.78), Y, v(z), PI / 2, () => shelves(m, 2.2, 2.75, 6, sweets, { wood: MINT })); solidAt(u(-4.8), Y, v(-1), 0.45, 2.7, 4.6);
   counter(r, u(3.1), v(-1.5), -PI / 2, 3.6, 0.65, MINT);
-  for (const [z, k] of [[-2.9, "lollipops"], [-2.3, "scales"], [-1.5, "till"], [-0.7, "fudge"], [-0.1, "jar"], [0.1, "jar"]]) m.at(u(3.05), Y + 1.07, v(z), -PI / 2, () => put(m, k));
+  for (const [z, k] of [[-2.9, "lollipops"], [-2.3, "scales"], [-1.5, "till"], [-0.75, "chocbox"], [-0.3, "macarons"], [0.1, "jar"]]) m.at(u(3.05), Y + 1.07, v(z), -PI / 2, () => put(m, k));
   m.at(u(4.78), Y, v(-1.4), -PI / 2, () => shelves(m, 3.4, 2.4, 5, sweets, { wood: MINT }));
   // Tables heaped with the best of it, and frogs trying to leave.
-  for (const [x, z] of [[-1.5, -1.3], [0.7, 0.7]]) { m.at(u(x), Y, v(z), 0, () => { put(m, "round", 0.75); m.at(0, 0.77, 0, 0, () => put(m, "fudge"), 1.35); for (let i = 0; i < 9; i++) m.at(sin(i * 0.7) * 0.56, 0.77, cos(i * 0.7) * 0.56, i, () => put(m, i % 3 ? "carton" : "jar"), 0.85); }); drum(u(x), v(z), 0.7, Y, Y + 0.9); }
-  for (const [x, z, c] of [[-4.3, 1.9], [-3.7, 2.4, 0xd0589c], [-4.4, 2.7, 0xe0a020], [4.4, 1.1, 0x2f9a4c], [4.3, 1.8]]) { m.at(u(x), Y, v(z), x, () => put(m, "sack", c)); drum(u(x), v(z), 0.27, Y, Y + 0.5); }
+  for (const [x, z] of [[-1.5, -1.3], [0.7, 0.7]]) { m.at(u(x), Y, v(z), 0, () => { put(m, "round", 0.75); m.at(0, 0.77, 0, 0, () => put(m, "fudge"), 1.35); for (let i = 0; i < 9; i++) m.at(sin(i * 0.7) * 0.56, 0.77, cos(i * 0.7) * 0.56, i, () => put(m, ["chocbox", "jar", "carton"][i % 3]), 0.85); }); drum(u(x), v(z), 0.7, Y, Y + 0.9); }
+  for (const [x, z, c] of [[-4.3, 1.9], [-3.7, 2.4], [-4.4, 2.7, 0xe0a020], [4.4, 1.1], [4.3, 1.8]]) { m.at(u(x), Y, v(z), x, () => put(m, "sack", c)); drum(u(x), v(z), 0.27, Y, Y + 0.5); }
   for (let i = 0; i < 5; i++) m.at(u(0.6 + i * 0.5), Y + 0.88, v(4.6), PI + i, () => put(m, i % 2 ? "lollipops" : "jar"));
+  // Wreaths of sugar canes, and more to eat by the window.
+  for (const x of [-2.25, 0.05, 2.35]) m.at(u(x), Y + 2.82, v(-4.24), 0, () => m.stand("wreath"), 0.86); m.at(u(-1.9), Y + 2.42, v(4.2), PI, () => m.stand("wreath"), 1.1);
+  m.at(u(3.6), Y, v(3), 0, () => { put(m, "round", 0.6); m.at(0, 0.77, 0, 0.3, () => m.stand("macarons"), 1.5); for (let i = 0; i < 4; i++) m.at(sin(i * 1.57) * 0.43, 0.77, cos(i * 1.57) * 0.43, i * 1.57, () => m.stand(i % 2 ? "chocbox" : "frog")); }); drum(u(3.6), v(3), 0.55, Y, Y + 0.9);
   frogs(r, [[u(0.7), Y + 0.79, v(0.7), 0.42], [u(-1.5), Y + 0.79, v(-1.3), 0.42], [u(-0.4), Y, v(2.4), 0.8]]);
   floating(r, u(-0.4), Y + 2.7, v(-0.4), 1.7);
   chandelier(r, u(-0.4), Y + 2.55, v(-0.4), 0.8, 1.2, 9); lantern(r, u(3.5), Y + 2.5, v(-1.5), 1.2, 6); lantern(r, u(-3.4), Y + 2.5, v(1.4), 1.2, 6); r.lamp(u(0), Y + 2.4, v(-3), 6);
@@ -199,17 +223,14 @@ function honeydukes() {
 }
 // Chocolate frogs, which will not stay where they are put.
 function frogs(r, spots) {
-  const make = (x, y, z) => { const o = new T.Mesh(new T.SphereGeometry(1, 10, 8), brown); o.scale.set(x, y, z); return o; }, brown = new T.MeshStandardMaterial({ color: 0x4a220e, roughness: 0.35 });
   const list = spots.map(([x, y, z, far], i) => {
-    const g = new T.Group(), body = make(0.042, 0.038, 0.058), head = make(0.034, 0.027, 0.034); body.position.y = 0.04; head.position.set(0, 0.066, 0.04); g.add(body, head);
-    for (const e of [-1, 1]) { const eye = make(0.012, 0.012, 0.012), leg = make(0.018, 0.026, 0.044); eye.position.set(e * 0.02, 0.09, 0.045); leg.position.set(e * 0.043, 0.028, -0.024); g.add(eye, leg); }
-    g.scale.setScalar(1.25); r.extras.push(g);
+    const g = figure(r, "frog", 0, 0, 0, -1);
     return { g, x, y, z, far, from: [x, z], to: [x, z], next: i, start: -9, a: 0 };
   });
   r.updates.push((dt, p, t) => { for (const f of list) {
     if (t > f.next || f.next - t > 9) { f.from = f.to; const a = chance(0, 6.28), q = f.far * Math.sqrt(chance()); f.to = [f.x + sin(a) * q, f.z + cos(a) * q]; f.a = Math.atan2(f.to[0] - f.from[0], f.to[1] - f.from[1]); f.start = t; f.next = t + chance(1.2, 5); }
     const k = min(1, (t - f.start) / 0.42);
-    f.g.position.set(f.from[0] + (f.to[0] - f.from[0]) * k, f.y + 0.9 * k * (1 - k), f.from[1] + (f.to[1] - f.from[1]) * k); f.g.rotation.y = f.a; f.g.scale.y = 1.25 * (k < 1 ? 1.12 : 1 + 0.04 * sin(t * 7));
+    f.g.position.set(f.from[0] + (f.to[0] - f.from[0]) * k, f.y + 0.9 * k * (1 - k), f.from[1] + (f.to[1] - f.from[1]) * k); f.g.rotation.y = f.a; f.g.scale.y = k < 1 ? 1.12 : 1 + 0.04 * sin(t * 7); f.g.rotation.x = k < 1 ? 0.5 * (2 * k - 1) : 0;
   } });
 }
 // Wrapped sweets, or anything small, going round overhead.
@@ -223,14 +244,15 @@ function floating(r, x, y, z, R, colours = BRIGHT, n = 26) {
 // ---- Zonko's -------------------------------------------------------------
 function zonkos() {
   const r = premises("zonkos", "Zonko’s Joke Shop", 4.6, 4.2, 3.9, { door: 1.7, win: -1.3, wide: 2.8, walls: ["plain", 0xd8a8d8], painted: true, dado: 0x7a4a9a, floor: ["planks", 0xffe8d8], beams: 0xffd080, ceiling: 0x7a5490, gloom: [0.2, 0.15, 0.17], light: 8 }), { m, u, v } = r, GOLD = 0xe0a83c, PURPLE = 0x9a68b8;
-  const jokes = stock(["rocket", 0.13], [["box_", 0.36], ["carton", 0.21], ["carton", 0.21]], [["bombs", 0.36], ["jar", 0.22]], [["carton", 0.21], ["teacup", 0.18], ["teapot", 0.32]], [["jar", 0.21], ["top", 0.24]]);
+  const jokes = stock(["rocket", 0.13], [["box_", 0.36], ["carton", 0.21], ["carton", 0.21]], [["bombs", 0.36], ["jar", 0.22]], [["carton", 0.21], ["biter", 0.2], ["biter", 0.2]], [["jar", 0.21], ["top", 0.24]]);
   for (const [x, w] of [[-2.9, PURPLE], [-0.5, GOLD], [1.9, PURPLE]]) m.at(u(x), Y, v(-3.98), 0, () => shelves(m, 2.3, 2.85, 5, jokes, { wood: w })); solidAt(u(-0.5), Y, v(-4), 7.4, 2.8, 0.45);
   m.at(u(-4.38), Y, v(-0.6), PI / 2, () => shelves(m, 3.2, 2.85, 5, jokes, { wood: GOLD })); solidAt(u(-4.4), Y, v(-0.6), 0.45, 2.8, 3.3);
   counter(r, u(3), v(-1.6), -PI / 2, 2.8, 0.65, PURPLE);
-  for (const [z, k] of [[-2.7, "box_"], [-2, "bombs"], [-1.3, "till"], [-0.6, "top"]]) m.at(u(2.95), Y + 1.07, v(z), -PI / 2, () => put(m, k));
+  for (const [z, k] of [[-2.7, "box_"], [-2, "bombs"], [-1.3, "till"], [-0.75, "biter"], [-0.5, "top"]]) m.at(u(2.95), Y + 1.07, v(z), -PI / 2, () => put(m, k));
   // A chequered table with the loud things on it, and rockets by the barrel.
-  m.at(u(-0.9), Y, v(-0.5), 0.3, () => { m.box("oak", 0xb88c68, 0, 0.72, 0, 2, 0.06, 1.05); for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) m.box("cloth", (i + j) % 2 ? 0xe0a83c : 0x5a2470, -0.9 + i * 0.2, 0.755, -0.42 + j * 0.21, 0.2, 0.012, 0.21, "d"); for (const a of [-1, 1]) for (const b of [-1, 1]) m.box("oak", 0xb88c68, a * 0.92, 0.35, b * 0.44, 0.08, 0.7, 0.08); [["box_", -0.65, 0], ["bombs", 0, 0.15], ["box_", 0.66, 0.05], ["top", 0.3, -0.3], ["jar", -0.25, -0.3], ["teapot", 0.05, -0.22]].forEach(([k, x, z]) => m.at(x, 0.762, z, x * 2, () => put(m, k), k === "box_" ? 1.2 : 1)); }); solidAt(u(-0.9), Y, v(-0.5), 2, 0.9, 1.1, 0.3);
-  for (const [x, z] of [[-4, 2.3], [-3.9, 3.2], [4, 1]]) { m.at(u(x), Y, v(z), 0, () => { put(m, "barrel"); for (let i = 0; i < 9; i++) m.at(sin(i * 2.4) * 0.16, 0.7, cos(i * 2.4) * 0.16, i, () => put(m, "rocket"), 1.25); }); drum(u(x), v(z), 0.34, Y, Y + 0.9); }
+  m.at(u(-0.9), Y, v(-0.5), 0.3, () => { m.box("oak", 0xb88c68, 0, 0.72, 0, 2, 0.06, 1.05); for (let i = 0; i < 10; i++) for (let j = 0; j < 5; j++) m.box("cloth", (i + j) % 2 ? 0xe0a83c : 0x5a2470, -0.9 + i * 0.2, 0.755, -0.42 + j * 0.21, 0.2, 0.012, 0.21, "d"); for (const a of [-1, 1]) for (const b of [-1, 1]) m.box("oak", 0xb88c68, a * 0.92, 0.35, b * 0.44, 0.08, 0.7, 0.08); [["box_", -0.65, 0], ["bombs", 0, 0.15], ["box_", 0.66, 0.05], ["top", 0.3, -0.3], ["biter", -0.25, -0.3], ["biter", 0.05, -0.22]].forEach(([k, x, z]) => m.at(x, 0.762, z, x * 2, () => put(m, k), k === "box_" ? 1.2 : 1)); }); solidAt(u(-0.9), Y, v(-0.5), 2, 0.9, 1.1, 0.3);
+  for (const [x, z] of [[-4, 2.3], [-3.9, 3.2], [4, 1]]) { m.at(u(x), Y, v(z), 0, () => { put(m, "barrel"); for (let i = 0; i < 9; i++) m.at(sin(i * 2.4) * 0.16, 0.7, cos(i * 2.4) * 0.16, i, () => goods.rocket(m), 1.25); }); drum(u(x), v(z), 0.34, Y, Y + 0.9); }
+  for (const [x, z, a] of [[-3.7, 1.2, 1.4], [1.1, 1.5, -0.6]]) { m.at(u(x), Y, v(z), a, () => m.stand("toychest"), 1.15); solidAt(u(x), Y, v(z), 0.75, 0.7, 0.8, a); }
   // Bunting from beam to beam.
   for (const [ax, az, bx, bz] of [[-4.5, -3.4, 4.5, 0.4], [-4.5, 2.6, 4.5, -2.4], [-4.5, 0.4, 4.5, 3.9]]) for (let i = 0; i < 22; i++) { const k = (i + 0.5) / 22, y = Y + 3.4 - 0.55 * sin(k * PI); m.at(u(ax + (bx - ax) * k), y, v(az + (bz - az) * k), -Math.atan2(bz - az, bx - ax), () => m.poly("cloth", BRIGHT[i % 7], [V(-0.14, 0, 0), V(0, -0.27, 0), V(0.14, 0, 0)])); }
   floating(r, u(-0.6), Y + 2.35, v(-0.4), 1.5, BRIGHT, 12);
@@ -247,9 +269,9 @@ function scrivenshafts() {
   for (const x of [-2.75, 0, 2.75]) m.at(u(x), Y, v(-3.98), 0, () => shelves(m, 2.6, 2.7, 6, paper)); solidAt(u(0), Y, v(-4), 8.4, 2.7, 0.45);
   m.at(u(3.98), Y, v(-0.6), -PI / 2, () => shelves(m, 3, 2.7, 6, paper)); solidAt(u(4), Y, v(-0.6), 0.45, 2.7, 3.1);
   counter(r, u(-0.4), v(-2.3), 0, 3.6, 0.6);
-  for (const [x, k] of [[-1.7, "books"], [-1, "quill"], [-0.7, "quill"], [0.3, "scales"], [1, "till"]]) m.at(u(x), Y + 1.07, v(-2.3), 0, () => put(m, k));
+  for (const [x, k] of [[-1.7, "books"], [-1, "quill"], [-0.7, "quill"], [-0.2, "spellbook"], [0.4, "scales"], [1, "till"]]) m.at(u(x), Y + 1.07, v(-2.3), 0, () => put(m, k));
   // A desk to try them at, where a quill goes on by itself.
-  m.at(u(-3.4), Y, v(0.6), PI / 2, () => m.stand("desk"), V(1.7, 0.78, 0.85)); solidAt(u(-3.4), Y, v(0.6), 0.9, 0.9, 1.7); m.at(u(-2.6), Y, v(0.6), -PI / 2, () => chair(m));
+  m.at(u(-3.4), Y, v(0.6), PI / 2, () => m.stand("writingdesk"), V(1.42, 0.9, 1.15)); solidAt(u(-3.4), Y, v(0.6), 0.9, 0.9, 1.7); m.at(u(-2.6), Y, v(0.6), -PI / 2, () => chair(m));
   m.at(u(-3.4), Y + 0.79, v(0.6), PI / 2, () => { m.box("cloth", 0xeadcb8, 0, 0.004, 0.05, 0.5, 0.006, 0.36).at(-0.62, 0, 0, 0, () => put(m, "ink")).at(0.6, 0, -0.1, 0, () => put(m, "scrolls")); });
   writing(r, u(-3.35), Y + 0.8, v(0.6));
   m.at(u(0.3), Y, v(0.4), 0, () => { put(m, "round", 0.7); for (let i = 0; i < 9; i++) m.at(sin(i * 0.7) * 0.5, 0.77, cos(i * 0.7) * 0.5, i, () => put(m, "quill"), 1.15); m.at(0, 0.77, 0, 0.4, () => put(m, "scrolls"), 1.2); }); drum(u(0.3), v(0.4), 0.65, Y, Y + 0.9);
@@ -272,13 +294,14 @@ function dervish() {
   for (const x of [-2.9, -0.2]) m.at(u(x), Y, v(-3.98), 0, () => shelves(m, 2.6, 2.75, 5, kit)); solidAt(u(-1.5), Y, v(-4), 5.4, 2.7, 0.45);
   m.at(u(-4.18), Y, v(-0.7), PI / 2, () => shelves(m, 3.4, 2.75, 5, kit)); solidAt(u(-4.2), Y, v(-0.7), 0.45, 2.7, 3.5);
   counter(r, u(1.4), v(-2.2), 0, 3, 0.65);
-  for (const [x, k] of [[0.3, "gadget"], [0.9, "top"], [1.5, "till"], [2.5, "armillary"]]) m.at(u(x), Y + 1.07, v(-2.2), 0, () => put(m, k));
+  for (const [x, k] of [[0.3, "gadget"], [1, "top"], [1.6, "till"], [2.4, "gramophone"]]) m.at(u(x), Y + 1.07, v(-2.2), 0, () => put(m, k));
   // The bench where things get mended, more or less.
   m.at(u(3.8), Y, v(0.2), -PI / 2, () => m.stand("desk"), V(2.2, 0.85, 0.9)); solidAt(u(3.8), Y, v(0.2), 0.9, 1, 2.2);
   for (const [z, k] of [[-0.6, "radio"], [0.1, "gadget"], [0.8, "scales"]]) m.at(u(3.8), Y + 0.86, v(z), -PI / 2, () => put(m, k));
   m.at(u(4.36), Y + 1.9, v(0.2), -PI / 2, () => { m.box("oak", 0x8a6a4c, 0, 0, 0, 2.2, 1, 0.04); for (let i = 0; i < 9; i++) m.beam(i % 2 ? "gilt" : "oak", i % 2 ? BRASS : OAK, [-0.95 + i * 0.24, 0.36, 0.04], [-0.95 + i * 0.24, 0.36 - 0.25 - 0.14 * (i % 3), 0.04], 0.035).ball("gilt", 0x7a7a80, -0.95 + i * 0.24, 0.02 - 0.13 * (i % 3), 0.05, 0.1, 0.08, 0.04); });
   m.at(u(-1.2), Y, v(0.3), 0.6, () => m.stand("telescope")); drum(u(-1.2), v(0.3), 0.65, Y, Y + 1.6);
   m.at(u(0.9), Y, v(0.9), 0, () => { put(m, "round", 0.6); m.at(0, 0.77, 0, 0, () => put(m, "armillary"), 1.7); for (let i = 0; i < 4; i++) m.at(sin(i * 1.6 + 1) * 0.42, 0.77, cos(i * 1.6 + 1) * 0.42, i, () => put(m, i % 2 ? "gadget" : "top"), 0.9); }); drum(u(0.9), v(0.9), 0.6, Y, Y + 1.4);
+  m.at(u(-3.2), Y, v(2.9), 2, () => m.stand("balls"), 1.1); solidAt(u(-3.2), Y, v(2.9), 0.6, 0.5, 0.6);
   // Clocks, no two agreeing.
   const hands = [];
   for (const [x, y, s] of [[1.7, 2.5, 0.42], [2.6, 2.9, 0.3], [2.7, 2.1, 0.34], [3.6, 2.5, 0.38], [1.75, 3.2, 0.24]]) { m.at(u(x), Y + y, v(-4.14), 0, () => m.at(0, 0, 0, 0, () => m.lathe("gilt", BRASS, 0, 0, 0, [[s, 0], [s, 0.08], [s * 0.88, 0.08]], 20).lathe("cloth", 0xf0e6cc, 0, 0.05, 0, [[s * 0.9, 0], [0, 0.001]], 20), 1, PI / 2).at(0, 0, 0.075, 0, () => { for (let i = 0; i < 12; i++) m.box("cloth", 0x1a1614, sin(i * PI / 6) * s * 0.74, cos(i * PI / 6) * s * 0.74, 0, 0.018, 0.018, 0.006); })); for (const [l, sp] of [[0.6, 1], [0.4, 0.083]]) { const h = new T.Mesh(new T.BoxGeometry(0.02, s * l, 0.008).translate(0, s * l / 2, 0), new T.MeshBasicMaterial({ color: 0x1a1412 })); h.position.set(u(x), Y + y, v(-4.04) + sp * 0.006); hands.push([h, sp * (x > 2.5 ? -1 : 1) * (0.4 + y * 0.3), x * 3]); r.extras.push(h); } }
@@ -297,9 +320,12 @@ function gladrags() {
   for (let i = 0; i < 20; i++) { const c = [0x26242e, 0x4a1d5c, 0x174a3c, 0x5c1c26, 0x1d2f55, 0x6a4a1c][i % 6]; m.at(u(-4.1), Y + 1.9, v(-2.45 + i * 0.2), chance(-0.1, 0.1), () => m.poly("cloth", c, [V(-0.05, 0, 0), V(-0.26, -0.12, 0.02), V(-0.36, -1.45, 0.04), V(0.36, -1.45, -0.04), V(0.26, -0.12, -0.02), V(0.05, 0, 0)]).box("cloth", BRASS, 0, -1.42, 0, 0.7, 0.03, 0.06)); }
   solidAt(u(-4.1), Y, v(-0.5), 0.8, 2, 4.3);
   // Finished ones on stands.
-  for (const [x, z, c, h] of [[-1.9, -0.4, 0x4a1d5c, 0x3a1a4a], [-0.6, 0.5, 0x174a3c, 0x14402f], [-2.1, 1.7, 0x7a1c28, 0x4c1820]]) { m.at(u(x), Y, v(z), 0.4 + x * 0.2, () => { put(m, "robe", c); m.at(0, 1.67, 0, 0, () => put(m, "hat", h)); }); drum(u(x), v(z), 0.28, Y, Y + 1.7); }
+  for (const [x, z, c, h] of [[-1.9, -0.4, 0x4a1d5c, 0x3a1a4a], [-0.6, 0.5, 0x174a3c, 0x14402f], [-2.1, 1.7, 0x7a1c28, 0x4c1820]]) { m.at(u(x), Y, v(z), 0.4 + x * 0.2, () => { put(m, "robe", c); if (!MODELS.has("robe")) m.at(0, 1.67, 0, 0, () => put(m, "hat", h)); }); drum(u(x), v(z), 0.28, Y, Y + 1.7); }
   counter(r, u(2.6), v(-2.1), 0, 3.2, 0.75);
-  for (const [x, k] of [[1.4, "cloth"], [1.62, "cloth"], [1.84, "cloth"], [2.7, "till"], [3.6, "hat"]]) m.at(u(x), Y + 1.07, v(-2.1), 0, () => put(m, k));
+  for (const [x, k] of [[1.5, "cloth"], [2.7, "till"], [3.6, "hat"]]) m.at(u(x), Y + 1.07, v(-2.1), 0, () => put(m, k));
+  // Odd socks by the heap, and somewhere to hang a hat.
+  m.at(u(0.9), Y, v(-0.7), 0, () => { put(m, "round", 0.6); m.at(0, 0.77, 0, 0.4, () => m.stand("socks"), 1.35); }); drum(u(0.9), v(-0.7), 0.55, Y, Y + 0.9);
+  for (const [x, z] of [[4.1, -3.7], [2.9, 3.8]]) { m.at(u(x), Y, v(z), x, () => m.stand("hatstand")); drum(u(x), v(z), 0.25, Y, Y + 1.8); }
   // Two looking glasses and a stool to be pinned on.
   m.at(u(4.5), Y + 1.25, v(0.6), -PI / 2, () => m.box("gilt", BRASS, 0, 0, 0, 1, 2.1, 0.08).box("gilt", 0xb8c8d0, 0, 0, 0.03, 0.84, 1.94, 0.05)); m.tube("cloth", 0x8a3050, u(3.2), Y, v(0.6), 0.42, 0.16, 16); drum(u(3.2), v(0.6), 0.4, Y, Y + 0.16);
   tape(r, u(3.2), Y + 1.3, v(0.6));
@@ -322,8 +348,8 @@ function postOffice() {
   counter(r, u(-0.6), v(-1.9), 0, 5.6, 0.7);
   // Brass bars, with a gap to push things through.
   for (let i = 0; i <= 28; i++) if (i % 9 < 6) m.beam("gilt", BRASS, [u(-3.4 + i * 0.2), Y + 1.07, v(-1.75)], [u(-3.4 + i * 0.2), Y + 2.2, v(-1.75)], 0.018); m.beam("oak", 0xffe4c8, [u(-3.45), Y + 2.24, v(-1.75)], [u(2.25), Y + 2.24, v(-1.75)], 0.1, 0.08);
-  for (const [x, k] of [[-2.8, "parcel"], [-2.3, "letters"], [-1.2, "scales"], [0, "letters"], [0.6, "till"], [1.7, "parcel"]]) m.at(u(x), Y + 1.07, v(-2), 0, () => put(m, k));
-  const heap = (x, z, n) => { for (let i = 0; i < n; i++) m.at(u(x + chance(-0.32, 0.32)), Y + (i < n / 2 ? 0 : 0.2), v(z + chance(-0.3, 0.3)), chance(0, 6), () => put(m, "parcel"), 1.25); solidAt(u(x), Y, v(z), 0.9, 0.7, 0.9); };
+  for (const [x, k] of [[-2.8, "parcel"], [-2.3, "letters"], [-1.2, "scales"], [0, "letters"], [0.6, "till"], [1.8, "parcel"]]) m.at(u(x), Y + 1.07, v(-2), 0, () => put(m, k), k === "parcel" ? 0.8 : 1);
+  const heap = (x, z, n) => { for (let i = 0; i < n / 3; i++) m.at(u(x + (i ? 0.42 * sin(i * 2.6) : 0)), Y, v(z + (i ? 0.42 * cos(i * 2.6) : 0)), x + i * 2.2, () => put(m, "parcel"), i ? 1.1 : 1.7); solidAt(u(x), Y, v(z), 0.9, 0.7, 0.9); };
   heap(4.1, -2.9, 9); heap(-4.1, 3.4, 8); heap(4.1, 1.4, 6);
   m.at(u(3), Y, v(-0.5), 0.6, () => m.stand("suitcases")); solidAt(u(3), Y, v(-0.5), 0.8, 1, 0.8);
   // A desk for writing at.
@@ -331,7 +357,7 @@ function postOffice() {
   m.at(u(4.74), Y + 2.3, v(-0.6), -PI / 2, () => framed(m, 1.8, 1.2, 0xd8c8a0, () => { for (let i = 0; i < 16; i++) m.box("cloth", [0x8a9a6a, 0x6a8a9a, 0xb87a4a][i % 3], chance(-0.75, 0.75), chance(-0.45, 0.45), 0.035, chance(0.1, 0.4), chance(0.08, 0.26), 0.008); }));
   // Owls: on perches, on the counter, and one on the lamp.
   const owls = [];
-  for (const [x, z] of [[2.9, 2.4], [-3.4, -0.2 + 2.6]]) { m.at(u(x), Y, v(z), x, () => put(m, "perch")); drum(u(x), v(z), 0.2, Y, Y + 1.4); owls.push([u(x), Y + 1.42, v(z), x + PI, 0.95]); }
+  for (const [x, z] of [[2.9, 2.4], [-3.4, -0.2 + 2.6]]) { m.at(u(x), Y, v(z), x, () => put(m, "perch"), 1.4); drum(u(x), v(z), 0.3, Y, Y + 1.4); owls.push([u(x), Y + 1.33, v(z), x + PI, 0.95]); }
   owls.push([u(-3.1), Y + 1.07, v(-2), 0.5, 0.75], [u(-2.1), Y + 2.17, v(-4.02), 0.2, 0.8], [u(0.3), Y + 2.73, v(-4.02), -0.3, 0.75], [u(2.1), Y + 1.6, v(-4.02), -0.5, 0.8]);
   const box = new T.Group(); r.extras.push(box);
   owls.map(([x, y, z, yaw, s], i) => { const o = creature(box, "owl", s, i * 1.9); o.range = 30; o.root.position.set(x, y, z); o.root.rotation.y = yaw; return o; });
@@ -348,19 +374,19 @@ function puddifoots() {
   T_.forEach(([x, z, a, b], i) => {
     m.at(u(x), Y, v(z), i, () => put(m, "teatable", i % 2 ? 0xf0b4c4 : 0xe894ac)); drum(u(x), v(z), 0.45, Y, Y + 0.8);
     const t = 0.5 + i * 0.9; r.guest(a, u(x), v(z), t, 0.84, ["Hufflepuff", "Gryffindor"][i % 2]); r.guest(b, u(x), v(z), t + PI, 0.84, ["Ravenclaw", "Hufflepuff"][i % 2]);
-    m.at(u(x), Y + 0.77, v(z), i, () => { m.at(0, 0, 0, 0, () => put(m, i % 2 ? "fudge" : "teapot"), i % 2 ? 0.62 : 1); for (const e of [0, PI]) m.at(sin(t - i + e) * 0.26, 0, cos(t - i + e) * 0.26, 0, () => put(m, "teacup")); }); r.candle(u(x) + 0.16, Y + 1.05, v(z) - 0.12, 0, 0.05);
+    m.at(u(x), Y + 0.77, v(z), i, () => { m.at(0, 0, 0, 0, () => m.at(0.24, 0, 0, 0, () => put(m, i % 2 ? "macarons" : "teapot"), i % 2 ? 0.7 : 0.9)); for (const e of [0, PI]) m.at(sin(t - i + e) * 0.26, 0, cos(t - i + e) * 0.3, 0, () => put(m, "teacup")); }); r.candle(u(x) + 0.16, Y + 1.05, v(z) - 0.12, 0, 0.05);
   });
   counter(r, u(2.9), v(-3.2), 0, 2.9, 0.6, 0xf0c0cc);
-  for (const [x, k] of [[1.8, "fudge"], [2.4, "teapot"], [2.75, "teacup"], [2.95, "teacup"], [3.6, "till"]]) m.at(u(x), Y + 1.07, v(-3.2), 0, () => put(m, k));
+  for (const [x, k] of [[1.8, "fudge"], [2.4, "teapot"], [2.75, "teacup"], [2.95, "teacup"], [3.2, "macarons"], [3.8, "till"]]) m.at(u(x), Y + 1.07, v(-3.2), 0, () => put(m, k));
   m.at(u(4.2), Y, v(1.9), -PI / 2, () => shelves(m, 2.6, 2.2, 5, stock([["teapot", 0.32, 0xf0dce4], ["teapot", 0.32, 0xc8dce8]], ["teacup", 0.17], ["jar", 0.22, 0x6a4a2c], ["teacup", 0.17], [["teapot", 0.32, 0xe8d8b8]]), { wood: 0xf0c8d0 })); solidAt(u(4.2), Y, v(1.9), 0.45, 2.2, 2.7);
   // Frills on everything. Bows, swags, doilies.
   for (const [ax, az, bx, bz, n] of [[-4.36, -4.14, 4.36, -4.14, 9], [-4.34, -4.1, -4.34, 4.1, 8], [4.34, -4.1, 4.34, 4.1, 8]]) for (let i = 0; i < n; i++) for (let k = 0; k < 7; k++) { const f = (q) => { const w = (i + q / 7) / n; return [u(ax + (bx - ax) * w), Y + 2.95 - 0.34 * sin((q / 7) * PI), v(az + (bz - az) * w)]; }; m.beam("cloth", k % 2 ? 0xf8a8c0 : 0xe88aa8, f(k), f(k + 1), 0.05, 0.16); if (!k) m.ball("cloth", ROSE, ...f(0), 0.14, 0.2, 0.14); }
   m.at(u(-0.2), Y, v(-0.4), 0, () => rug(m, 5.6, 4.6, 0xc8607e, 0xf4d8dc));
   // Golden cherubs over each table, dropping confetti.
-  const cherubs = T_.slice(0, 4).map(([x, z], i) => { const g = new T.Group(), gold = new T.MeshStandardMaterial({ color: 0xe8b84c, roughness: 0.35, metalness: 0.4 }), bit = (a, b, c, s, q) => { const o = new T.Mesh(new T.SphereGeometry(1, 12, 9), gold); o.position.set(a, b, c); o.scale.set(...s); if (q) o.rotation.z = q; g.add(o); }; bit(0, 0, 0, [0.075, 0.1, 0.07]); bit(0, 0.15, 0.02, [0.062, 0.066, 0.062]); for (const e of [-1, 1]) { bit(e * 0.15, 0.09, -0.06, [0.12, 0.05, 0.016], e * 0.5); bit(e * 0.1, 0, 0.05, [0.055, 0.024, 0.024], e * 0.5); bit(e * 0.045, -0.12, 0.02, [0.03, 0.065, 0.03], e * 0.2); } r.extras.push(g); return [g, u(x), v(z), i]; });
+  const cherubs = T_.slice(0, 4).map(([x, z], i) => { const g = figure(r, "cherub", 0, 0, 0, -1); g.scale.setScalar(0.72); return [g, u(x), v(z), i]; });
   const bits = new T.InstancedMesh(new T.PlaneGeometry(0.022, 0.022), new T.MeshBasicMaterial({ side: T.DoubleSide }), 100), o = new T.Object3D(), c = new T.Color(); for (let i = 0; i < 100; i++) bits.setColorAt(i, c.set([0xf080a4, 0xf8d0dc, 0xe8b84c][i % 3])); bits.frustumCulled = false; r.extras.push(bits);
   r.updates.push((dt, p, t) => {
-    for (const [g, x, z, i] of cherubs) { g.position.set(x + 0.3 * sin(t * 0.5 + i), Y + 2.15 + 0.07 * sin(t * 1.7 + i), z + 0.3 * cos(t * 0.5 + i)); g.rotation.y = t * 0.5 + i + PI / 2; }
+    for (const [g, x, z, i] of cherubs) { g.position.set(x + 0.3 * sin(t * 0.5 + i), Y + 1.98 + 0.07 * sin(t * 1.7 + i), z + 0.3 * cos(t * 0.5 + i)); g.rotation.y = t * 0.5 + i + PI / 2; }
     for (let i = 0; i < 100; i++) { const [, x, z] = cherubs[i % 4], k = (t * 0.16 + i * 0.0618) % 1; o.position.set(x + 0.45 * sin(i * 2.4) * (0.4 + k), Y + 2.05 - k * 2.02, z + 0.45 * cos(i * 2.4) * (0.4 + k)); o.rotation.set(t * 3 + i, t * 2 + i, 0); o.updateMatrix(); bits.setMatrixAt(i, o.matrix); } bits.instanceMatrix.needsUpdate = true;
   });
   for (const [x, z] of [[-2.6, -0.8], [0.6, -0.8], [2.6, -2.4], [-1, 2.6]]) lantern(r, u(x), Y + 2.4, v(z), 0.8, 6, [1, 0.62, 0.5]);
@@ -368,6 +394,15 @@ function puddifoots() {
   r.drinks = true;
 }
 
+// Aberforth's goat. It has the run of the place, and stands looking at whoever comes in.
+function goats(r, x, y, z) {
+  const g = figure(r, "goat", x, y, z, -1); let face = 1.2;
+  drum(x, z, 0.4, y, y + 0.9);
+  r.updates.push((dt, p, t) => {
+    const d = hypot(p.x - x, p.z - z), want = d < 4 ? Math.atan2(p.x - x, p.z - z) : 1.2 + 0.7 * sin(t * 0.11); let turn = want - face; turn -= 2 * PI * Math.round(turn / (2 * PI)); const step = turn * (1 - Math.exp(-dt * 1.4)); face += step;
+    g.rotation.y = face; g.rotation.x = 0.02 * sin(t * 0.7); g.position.y = abs(step) > 0.002 ? 0.015 * abs(sin(t * 9)) : 0; g.scale.set(1 + 0.012 * sin(t * 2.1), 1, 1);
+  });
+}
 // ---- The Hog's Head ------------------------------------------------------
 function hogshead() {
   const r = premises("hogshead", "The Hog’s Head", 5, 4.4, 3, { door: 2, win: -1.6, wide: 1.8, studs: false, walls: ["rubble", 0x9a8c7c], floor: ["planks", 0x6a5c50], beams: 0x5a4a3c, ceiling: 0x5a4c42, gloom: [0.12, 0.098, 0.075], light: 2.4 }), { m, u, v } = r;
@@ -375,17 +410,17 @@ function hogshead() {
   for (let i = 0; i < 90; i++) m.at(u(chance(-4.8, 4.8)), Y + 0.004 + i * 0.00005, v(chance(-4.2, 4.2)), chance(0, 6), () => m.box("cloth", one([0x5a4a34, 0x6a583c, 0x3a3026]), 0, 0, 0, chance(0.1, 0.5), 0.004, chance(0.05, 0.3), "d"));
   counter(r, u(-0.8), v(-2.3), 0, 5.2, 0.65, 0x7a6250);
   m.at(u(-0.8), Y + 0.9, v(-4.2), 0, () => shelves(m, 5, 1.7, 4, stock([["bottle", 0.13], ["bottle", 0.15], ["jar", 0.23, 0x4a4030]], ["bottle", 0.14], [["bottle", 0.17], ["butterbeer", 0.2]], ["bottle", 0.13]), { d: 0.3, }));
-  for (const [x, k] of [[-2.9, "cask"], [-1.5, "butterbeer"], [-0.6, "bottle"], [-0.4, "bottle"], [0.8, "till"]]) m.at(u(x), Y + 1.07, v(-2.3), 0, () => put(m, k), k === "cask" ? 0.8 : 1);
+  for (const [x, k] of [[-2.9, "cask"], [-1.5, "butterbeer"], [-0.4, "bottle"], [0.8, "till"]]) m.at(u(x), Y + 1.07, v(-2.3), 0, () => put(m, k), k === "cask" ? 0.8 : 1);
   for (const x of [-2.4, -1.2, 0, 1.2]) { m.at(u(x), Y, v(-1.5), x, () => put(m, "stool", 0x6a5444)); drum(u(x), v(-1.5), 0.2, Y, Y + 0.6); }
   // The head itself, over the bar.
-  m.at(u(-0.8), Y + 2.68, v(-3.98), 0, () => { m.at(0, -0.16, 0, 0, () => m.lathe("oak", 0x7a5a40, 0, 0, 0, [[0.34, 0], [0.32, 0.05], [0, 0.05]], 14), 1, PI / 2); m.ball("cloth", 0x4a3626, 0, -0.14, 0.2, 0.42, 0.44, 0.44, 10).ball("cloth", 0x5a4230, 0, -0.24, 0.44, 0.22, 0.2, 0.34, 9).ball("cloth", 0x7a5a4c, 0, -0.24, 0.61, 0.17, 0.15, 0.05, 9); for (const e of [-1, 1]) m.ball("gilt", 0x120c08, e * 0.12, -0.08, 0.38, 0.045).beam("cloth", 0x4a3626, [e * 0.14, 0.02, 0.16], [e * 0.24, 0.13, 0.12], 0.09, 0.03).beam("cloth", 0xe0d4b4, [e * 0.1, -0.31, 0.5], [e * 0.16, -0.16, 0.56], 0.03); });
+  m.at(u(-0.8), Y + 2.13, v(-3.76), 0, () => m.stand("boar")); goats(r, u(-3.1), Y, v(-0.4));
   hearth(r, u(-4.5), v(0.6), PI / 2, 0.52);
   const T_ = [[-2.5, 1.6, [[300, 0.7], [303, 3.5]]], [2.6, -0.6, [[306, 2.2], [null, 5]]], [0.1, 1.9, [[null, 1], [null, 3.6]]], [4, 2.6, []]];
   T_.forEach(([x, z, who], i) => { m.at(u(x), Y, v(z), i, () => put(m, "round", 0.55), V(1, 1, 1), 0, i === 2 ? 0.03 : 0); drum(u(x), v(z), 0.5, Y, Y + 0.8); who.forEach(([id, a], k) => { r.guest(id, u(x), v(z), a, 0.92, "Slytherin"); if (id !== null) m.at(u(x) + sin(a) * 0.3, Y + 0.77, v(z) + cos(a) * 0.3, k, () => m.stand("goblet")); }); m.tube("cloth", 0xd8c8a0, u(x), Y + 0.77, v(z), 0.035, 0.06, 8); r.flame(u(x), Y + 0.88, v(z), 0.07, i < 3 ? 3 : 0, WARM); });
   for (const [x, z] of [[4.3, -3.6], [4.4, -2.8], [3.6, -3.9], [-4.5, 3.8]]) { m.at(u(x), Y, v(z), x, () => put(m, "barrel")); drum(u(x), v(z), 0.33, Y, Y + 0.9); }
   // A portrait of a girl, who is not always in it.
   m.at(u(1.9), Y + 1.85, v(-4.36), 0, () => framed(m, 0.7, 0.9, 0x2a3a34, () => m.ball("cloth", 0xe0c0a0, 0, 0.1, 0.03, 0.17, 0.22, 0.02, 10).ball("cloth", 0xd8b060, 0, 0.16, 0.025, 0.26, 0.26, 0.02, 10).ball("cloth", 0x6a8ab0, 0, -0.28, 0.03, 0.4, 0.5, 0.02, 10)));
-  lantern(r, u(-0.8), Y + 2, v(-2.9), 0.8, 4, [1, 0.62, 0.3]); lantern(r, u(3), Y + 2, v(1.6), 0.8, 3, [1, 0.62, 0.3]);
+  lantern(r, u(-2.2), Y + 2, v(-2.8), 0.8, 4, [1, 0.62, 0.3]); lantern(r, u(0.7), Y + 2, v(-2.8), 0.8, 4, [1, 0.62, 0.3]); lantern(r, u(3), Y + 2, v(1.6), 0.8, 3, [1, 0.62, 0.3]);
   post(r, "aberforth", { x: u(-0.5), y: Y, z: v(-3.2), yaw: 0, reach: 3 });
   r.drinks = true;
 }

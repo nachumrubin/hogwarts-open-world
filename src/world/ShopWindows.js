@@ -3,6 +3,7 @@
 // draw glass there, and shopWindows() builds a small lit stage behind each one.
 // All the movement is worked out on the graphics card, one draw for each trade.
 import * as T from "three";
+import { fetchModel } from "../castle/Served";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { camera, clock, day, lampPower, paint, scene } from "../kit";
 
@@ -90,18 +91,19 @@ const move = `
  else if(k==${STIR}){float a=.24*m.z;q.xz+=(q.y+.12)*a*vec2(cos(t),sin(t));}
  p=q+o;}
 `;
-const stuff = new T.ShaderMaterial({
-  side: T.DoubleSide, uniforms: { ...shared, backs: { value: null } },
+const backdrop = { value: null };
+const stuff = (wares) => Object.assign(new T.ShaderMaterial({
+  side: T.DoubleSide, uniforms: { ...shared, backs: backdrop, wares: { value: wares } },
   vertexShader: `attribute vec4 tone,actA,actB;attribute vec3 pivotA,pivotB;attribute vec3 mood;varying vec4 vTone;varying vec3 vSpot,vN,vSee;varying vec2 vUv;varying float far,vHue;${move}
  void main(){vec3 p=position,n=normal;act(p,n,pivotA,actA,mood.x);act(p,n,pivotB,actB,mood.x);
  vTone=tone;vSpot=p;vN=n;vUv=uv;vHue=mood.y;
  vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);vSee=transpose(mat3(instanceMatrix))*(cameraPosition-w.xyz);
  vec4 mv=viewMatrix*w;far=-mv.z;gl_Position=projectionMatrix*mv;}`,
-  fragmentShader: `uniform sampler2D backs;uniform vec3 fogColor;uniform float haze,day,clock;varying vec4 vTone;varying vec3 vSpot,vN,vSee;varying vec2 vUv;varying float far,vHue;
+  fragmentShader: `uniform sampler2D backs,wares;uniform vec3 fogColor;uniform float haze,day,clock;varying vec4 vTone;varying vec3 vSpot,vN,vSee;varying vec2 vUv;varying float far,vHue;
  void main(){
  vec3 see=normalize(vSee),n=normalize(vN);if(dot(n,see)<0.)n=-n;
  vec3 skin=vTone.rgb;
- if(vUv.x>=0.)skin=pow(texture2D(backs,vUv).rgb,vec3(2.2))*2.3+vec3(.032,.018,.008);
+ if(vUv.x>1.5)skin*=pow(texture2D(wares,vUv-vec2(2.,0.)).rgb,vec3(2.2))*1.25+.004;else if(vUv.x>=0.)skin=pow(texture2D(backs,vUv).rgb,vec3(2.2))*2.3+vec3(.032,.018,.008);
  // A lamp under the lintel and a little daylight through the glass.
  vec3 way=vec3(0.,1.62,.3)-vSpot;float d=length(way);way/=d;
  float flick=1.+.03*sin(clock*9.+vHue*30.)+.02*sin(clock*23.);
@@ -109,16 +111,33 @@ const stuff = new T.ShaderMaterial({
  float front=max(0.,n.z*.8+n.y*.25)*.34;
  vec3 light=vec3(1.18,.83,.52)*(lamp+.12)+vec3(.55,.62,.72)*front*(.25+.75*day);
  float gleam=pow(max(0.,dot(reflect(-way,n),see)),26.)*.5+.16*pow(1.-max(0.,dot(n,see)),3.);
- vec3 col=skin*light+vec3(1.,.85,.62)*gleam*step(vUv.x,-.5)*(1.-vTone.a)+skin*vTone.a*1.9;
+ vec3 col=skin*light+vec3(1.,.85,.62)*gleam*(vUv.x>1.5?.35:step(vUv.x,-.5))*(1.-vTone.a)+skin*vTone.a*1.9;
  float alpha=1.;
  ${haze}}`,
-});
-stuff.onBeforeRender = glass.onBeforeRender;
+}), { onBeforeRender: glass.onBeforeRender });
 
 // ---- Making things -------------------------------------------------------
 const tint = new T.Color(), xyz = new T.Vector3();
-function workshop() {
+// The real goods. Those of one trade share a sheet of pictures, so a window is still drawn in one go.
+const WARES = {
+  sweets: ["jar", "lollipops", "frog", "chocbox", "macarons", "fudge"], brooms: ["broom", "balls"], quills: ["quill", "ink", "scrolls"], books: ["books", "spellbook"], cauldrons: ["cauldron"], potions: ["bottle", "potions"], post: ["parcel", "letters", "scales"],
+  tea: ["teapot", "teacup", "macarons", "fudge"], stars: ["armillary", "gadget"], jokes: ["box_", "rocket", "bombs", "biter"], robes: ["robe", "cloth", "socks"],
+};
+async function stockUp(name) {
+  const kinds = WARES[name], n = Math.ceil(sqrt(kinds.length)), size = 1024, cell = size / n, sheet = document.createElement("canvas"), stock = {}; sheet.width = sheet.height = size; const g = sheet.getContext("2d");
+  (await Promise.all(kinds.map(fetchModel))).forEach(({ scene: model }, i) => {
+    let found, art; model.traverse((o) => { if (o.name === "L1") found = o.geometry; if (o.name === "L0") art = o.material.map.image; });
+    const x = i % n, y = floor(i / n); g.drawImage(art, x * cell, y * cell, cell, cell);
+    const own = new T.BufferGeometry(), uv = found.attributes.uv.clone(); own.setIndex(found.index); own.setAttribute("position", found.attributes.position); own.setAttribute("normal", found.attributes.normal);
+    for (let k = 0; k < uv.count; k++) { const at = (v) => 0.004 + 0.992 * (v - floor(v)); uv.setXY(k, 2 + (x + at(uv.getX(k))) / n, (y + at(uv.getY(k))) / n); }
+    own.setAttribute("uv", uv); stock[kinds[i]] = own;
+  });
+  const wares = new T.CanvasTexture(sheet); wares.flipY = false; wares.anisotropy = 4;
+  return { stock, wares };
+}
+function workshop(stock) {
   const parts = [];
+  const model = (kind, x, y, z, turn = 0, size = 1, more = {}) => put(stock[kind], { at: [x, y, z], rot: [0, turn, 0], size, uv: () => {}, ...more });
   // c: a colour, or (x, y, z) => colour in the shape's own space. a, b: [kind, speed, size, phase, x, y, z].
   const put = (g, { at = [0, 0, 0], rot = [0, 0, 0], size = 1, c = 0xffffff, glow = 0, a, b, uv }) => {
     g = g.index ? g.toNonIndexed() : g.clone();
@@ -136,7 +155,7 @@ function workshop() {
     if (uv) uv(g); else fill("uv", [-1, -1]);
     parts.push(g);
   };
-  return { put, done: () => { const g = mergeGeometries(parts); for (const p of parts) p.dispose(); return g; } };
+  return { put, model, stock, done: () => { const g = mergeGeometries(parts); for (const p of parts) p.dispose(); return g; } };
 }
 const ball = new T.SphereGeometry(1, 14, 10), small = new T.IcosahedronGeometry(1, 1), bead = new T.SphereGeometry(1, 7, 5), disc = new T.RingGeometry(0.01, 1, 44, 9), cube = new T.BoxGeometry(1, 1, 1), rod = new T.CylinderGeometry(1, 1, 1, 10), cone = new T.ConeGeometry(1, 1, 10), ring = (r = 0.12) => new T.TorusGeometry(1, r, 7, 22);
 const turned = (points, n = 18) => new T.LatheGeometry(points.map(([x, y]) => new T.Vector2(x, y)), n);
@@ -176,28 +195,13 @@ const table = (w, x, y, z, r, c) => { w.put(rod, { at: [x, y - 0.012, z], size: 
 const TRADES = {
   sweets(w) {
     const bright = [0xe23b4e, 0xf2b631, 0x3fae5a, 0x3f7fd6, 0xe86fb0, 0xf27f2c, 0x9a5bd0];
-    // Jars of boiled sweets.
-    [[-0.52, 0, 0.02, 0.15, 0.36], [0.5, 0, 0, 0.16, 0.42], [-0.22, 0, -0.2, 0.13, 0.52]].forEach(([x, y, z, r, h], j) => {
-      many(84, () => { const a = chance(0, 6.28), q = r * 0.88, e = chance(); w.put(bead, { at: [x + cos(a) * q, y + 0.03 + e * h * 0.8, z + sin(a) * q], size: r * 0.21, c: j === 1 ? bright[floor(e * 6.99)] : one(bright), glow: 0.1 }); });
-      w.put(rod, { at: [x, y + h * 0.42, z], size: [r * 0.84, h * 0.8, r * 0.84], c: 0x7a3444 });
-      w.put(rod, { at: [x, y + h * 0.93, z], size: [r * 1.05, 0.045, r * 1.05], c: 0xc79a3e });
-      w.put(ball, { at: [x, y + h * 0.93 + 0.04, z], size: 0.03, c: 0xc79a3e });
-    });
-    // Lollipops that turn on their sticks.
-    [[-0.68, 0.62, 0.14, 0xe23b4e], [0.7, 0.72, 0.13, 0x3f7fd6], [0.16, 0.95, 0.17, 0xe86fb0], [-0.36, 1.12, 0.12, 0x3fae5a]].forEach(([x, y, r, c], i) => {
-      const a = [TURN, 0.9 + i * 0.13, 0, i, x, y, -0.12];
-      w.put(new T.CylinderGeometry(1, 1, 1, 36, 1, true).rotateX(PI / 2), { at: [x, y, -0.12], size: [r, r, 0.04], c, a });
-      // Three stripes wound outward from the middle.
-      for (const e of [-1, 1]) w.put(disc, { at: [x, y, -0.12 + e * 0.02], size: [r, r, 1], c: (X, Y) => (sin(3 * (Math.atan2(Y, X) - 5.4 * hypot(X, Y))) > 0.1 ? c : 0xf6ead8), a });
-      w.put(rod, { at: [x, (y - r) / 2, -0.12], size: [0.011, y - r, 0.011], c: 0xf0e8da });
-    });
+    w.model("jar", -0.56, 0, 0.0, 0.35, 1.45); w.model("jar", 0.56, 0, -0.06, -0.3, 1.7); w.model("jar", -0.26, 0, -0.2, 0.1, 1.25);
+    // A stand of cakes, chocolates, and lollipops that turn.
+    table(w, 0.12, 0.26, -0.18, 0.24, 0x5b2f1b); w.model("fudge", 0.12, 0.26, -0.18, 0.2, 1.05, { a: [TURN, 0.3, 0, 0] });
+    w.model("chocbox", 0.5, 0, 0.19, -0.5, 0.95); w.model("macarons", -0.3, 0, 0.17, 0.4, 0.8);
+    [[-0.64, 0.86, 0], [0.62, 0.92, 2]].forEach(([x, y, k]) => w.model("lollipops", x, y, -0.16, 0, 0.95, { a: [TURN, 0.8, 0.02, k] }));
     // Chocolate frogs, which will not stay in a row.
-    [[0.02, 0.14, 0], [0.02, 0.14, 0.37], [0.02, 0.14, 0.7]].forEach(([x, z, k], i) => {
-      const o = [HOP, 0.42, 0.17, i * 2 + k, x, 0, z], X = x + 0.16, c = 0x5a2d14;
-      const bit = (g, at, size, rot) => w.put(g, { at: [X + at[0], at[1], z + at[2]], size, rot, c, a: o });
-      bit(ball, [0, 0.043, 0], [0.04, 0.036, 0.055]); bit(ball, [0, 0.068, 0.04], [0.034, 0.026, 0.034]);
-      for (const e of [-1, 1]) { bit(small, [e * 0.02, 0.092, 0.045], 0.012); bit(ball, [e * 0.042, 0.03, -0.025], [0.018, 0.025, 0.042]); bit(ball, [e * 0.036, 0.018, 0.04], [0.011, 0.02, 0.012]); }
-    });
+    [[0.02, 0.2, 0], [0.02, 0.2, 0.37], [0.02, 0.2, 0.7]].forEach(([x, z, k], i) => w.model("frog", x + 0.16, 0, z, 0.2, 0.92, { a: [HOP, 0.42, 0.17, i * 2 + k, x, 0, z] }));
     // Wrapped sweets going round overhead.
     many(9, (i, t) => {
       const o = [0, 1.42, 0], a = [NOD, 2.2, 0.8, i], b = [ORBIT, 0.42, 0.24, t * 2 * PI, ...o], c = bright[i % 7];
@@ -206,10 +210,8 @@ const TRADES = {
     });
   },
   brooms(w) {
-    const broom = (put, long = 1) => {
-      put(rod, { at: [0.2, 0, 0], rot: [0, 0, PI / 2], size: [0.016, 0.86 * long, 0.016], c: (x, y) => (y < -0.38 ? 0xc79a3e : 0x6e4020) });
-      many(34, () => { const a = chance(0, 6.28), q = chance(0.2, 1) * 0.062, l = chance(0.26, 0.34); put(cone, { at: [-0.23 - l * 0.45, cos(a) * q, sin(a) * q], rot: [0, 0, -PI / 2 + cos(a) * q * 1.4], size: [0.012, l, 0.012], c: one([0xa8793a, 0x8d602c, 0xbd8f4c]) }); });
-      for (const x of [-0.24, -0.29]) put(ring(0.3), { at: [x, 0, 0], rot: [0, PI / 2, 0], size: x < -0.26 ? 0.052 : 0.03, c: 0xc79a3e });
+    const stock_ = w.stock.broom.clone().rotateY(-PI / 2);
+    const broom = (put, long = 1) => { put(stock_, { at: [0, 0, 0], size: 0.62 * long, uv: () => {} });
     };
     // The best one hangs in the air and sways as if it wanted to be off.
     const set = (o, tilt, a, b, scale = 1) => (g, m) => {
@@ -224,9 +226,8 @@ const TRADES = {
     const o = [0, 0.6, 0.02], orbit = [ORBIT, 1.25, 0.24, 0, ...o];
     w.put(ball, { at: o, size: 0.034, c: 0xffc23c, glow: 0.5, b: orbit });
     for (const e of [-1, 1]) { const f = feather(0.17, 0.028); w.put(f, { at: [0, 0.6, e * 0.03], rot: [e * 1.35, 0, 0.3], c: 0xf6e7b8, glow: 0.35, a: [NOD, 34, 0.55, e > 0 ? 0 : PI, ...o], b: orbit }); }
-    // Balls in their case, one of them straining at its strap.
-    w.put(cube, { at: [0.02, 0.07, 0.17], size: [0.62, 0.14, 0.26], c: 0x5b2f1b }); w.put(cube, { at: [0.02, 0.143, 0.17], size: [0.57, 0.012, 0.21], c: 0x7a1d22 });
-    [[-0.17, 0x8e2b20, 0], [0.02, 0x2a2a30, 1], [0.2, 0x2a2a30, 2]].forEach(([x, c, k]) => w.put(ball, { at: [x, 0.19, 0.17], size: k ? 0.066 : 0.08, c, a: k ? [BOB, 17, 0.007, k * 2] : undefined }));
+    // A bag with balls in it. One of them would like to be out.
+    w.model("balls", 0.05, 0, 0.12, 0.25, 0.85, { a: [BOB, 15, 0.004, 0] });
     // Pennants under the lintel.
     many(9, (i) => { const s = new T.Shape([[-0.07, 0], [0.07, 0], [0, -0.17]].map((p) => new T.Vector2(...p))); w.put(from(s, 0.006), { at: [-0.68 + i * 0.17, 1.6 - 0.05 * sin((i / 8) * PI), -0.1], c: [0x8e1f24, 0xc79a3e, 0x1f5a3a, 0x27457f][i % 4], a: [NOD, 1.4, 0.14, i * 0.7] }); });
   },
@@ -240,18 +241,15 @@ const TRADES = {
     w.put(feather(0.62, 0.085), { at: [0, 0.93, -0.07], rot: [0.35, 0.25, -0.5], c: (x, y) => (y < 0.15 ? 0xe9e2d0 : 0xb3202f), glow: 0.12, a: [WRITE, 1.5, 0.29, 0] });
     // More of them drift above, trying out flourishes.
     many(5, (i) => { const x = -0.62 + i * 0.31, y = 1.12 + 0.1 * abs(i - 2); w.put(feather(0.42, 0.06), { at: [x, y, -0.02 + 0.1 * (i % 2)], rot: [0, 0.4 * (i - 2), 0.5 - i * 0.25], c: (a, b) => (b < 0.1 ? 0xe9e2d0 : b > 0.34 ? 0xf0e4c0 : dye[i]), glow: 0.08, a: [SWING, 1.1 + i * 0.13, 0.25, i * 1.3], b: [BOB, 0.9 + i * 0.1, 0.05, i * 2, x, y, 0] }); });
-    // Ink, in bottles that glow a little.
-    [[-0.6, 0x2d5fa8], [-0.42, 0x9c2434], [0.44, 0x2d9a62], [0.62, 0x7a3fc0], [0.24, 0xc98a2c], [-0.2, 0x1c1c26]].forEach(([x, c], i) => {
-      const z = 0.06 + 0.07 * (i % 2);
-      w.put(turned([[0, 0], [0.072, 0], [0.078, 0.03], [0.07, 0.09], [0.028, 0.112], [0.028, 0.14], [0.036, 0.145], [0, 0.146]]), { at: [x, 0, z], c, glow: 0.45 });
-      if (i % 2) w.put(feather(0.34, 0.045), { at: [x, 0.08, z], rot: [0, i, -0.35], c: (a, b) => (b < 0.09 ? 0xe9e2d0 : dye[(i + 2) % 6]) });
-    });
+    // Ink and quills, and parchment by the roll.
+    [[-0.66, 0.02, 1.2], [-0.45, 0.14, 1], [0.24, 0.16, 1.1], [-0.2, 0.2, 0.9]].forEach(([x, z, k], i) => w.model("ink", x, 0, z, i * 0.4 - 0.6, k));
+    w.model("quill", 0.45, 0, 0.14, 0.3, 1.1); w.model("quill", -0.6, 0, -0.16, -0.4, 1.3); w.model("quill", 0.7, 0, -0.06, 2.6, 1.2); w.model("scrolls", 0.02, 0, 0.08, 1.2, 0.9); w.model("scrolls", 0.44, 0, -0.18, 1.7, 1);
     sparks(w, 8, [0, 0.95, 0], 0.32, 0.5, [0xffd27a, 0x9ec4ff]);
   },
   books(w) {
     const hides = [0x7a1f24, 0x1f4a3a, 0x24366e, 0x6b4420, 0x4a2660, 0x8a6a22, 0x2a2a30];
     // Piles to either side.
-    for (const x of [-0.56, 0.56]) { let y = 0; many(x < 0 ? 7 : 5, (i) => { const h = chance(0.045, 0.085); book(w, [x + chance(-0.03, 0.03), y + h / 2, chance(-0.12, -0.02)], [chance(0.26, 0.34), h, chance(0.2, 0.24)], hides[(i + (x > 0 ? 3 : 0)) % 7], { rot: [0, chance(-0.35, 0.35), 0] }); y += h; }); if (x > 0) candle(w, x, -0.06 + 0, 0.14 + y); }
+    w.model("books", -0.58, 0, -0.1, 0.3, 1.2); w.model("books", -0.56, 0.31, -0.1, -0.4, 0.95); w.model("books", 0.58, 0, -0.08, -0.3, 1.3); w.model("books", 0.36, 0, 0.18, 0.9, 0.55);
     // One great book open in the middle, turning its own pages.
     const spread = (o, s, c, flap, b, glow = 0) => {
       for (const e of [-1, 1]) {
@@ -266,16 +264,15 @@ const TRADES = {
     w.put(cube, { at: [0, 0.46, 0.0], rot: [0.5, 0, 0], size: [0.6, 0.02, 0.42], c: 0x4a2c14 });
     const g = [0, 0.5, 0.02];
     many(4, (i) => { const page = new T.PlaneGeometry(0.285, 0.36, 5, 1).rotateX(-PI / 2).translate(0.143, 0, 0).rotateZ(PI / 2); w.put(page, { at: g, c: 0xf1e6c8, glow: 0.14, a: [SWING, 0.8, 1.45, i * 0.4], b: [NOD, 0, 0.5, PI / 2] }); });
-    for (const e of [-1, 1]) w.put(new T.PlaneGeometry(0.29, 0.38).rotateX(-PI / 2 + 0.5).translate(e * 0.147, 0.008, 0), { at: g, c: 0xefe2c0, glow: 0.1 });
-    many(14, (i) => w.put(cube, { at: [(i % 2 ? 0.06 : -0.24) + 0.09, 0.625 - (i >> 1) * 0.026, -0.085 + (i >> 1) * 0.044], rot: [0.5, 0, 0], size: [chance(0.12, 0.19), 0.004, 0.007], c: 0x3a2c22 }));
+    w.model("spellbook", 0, 0.385, 0.05, 0, 1.25, { rot: [0.5, 0, 0] });
     // Small ones that have learnt to fly.
     many(5, (i, t) => { const o = [0, 1.12 + 0.12 * (i % 3), 0]; spread(o, 0.115, hides[i], 7 + i, [ORBIT, 0.5, 0.22 + 0.03 * (i % 2), t * 2 * PI, ...o]); });
     sparks(w, 12, [0, 0.55, 0], 0.2, 0.75, [0xffd27a, 0xffb35a]);
   },
   cauldrons(w) {
-    const pot = (x, y, z, s, c, more) => { w.put(turned([[0, 0.02], [0.1, 0.03], [0.17, 0.09], [0.195, 0.17], [0.18, 0.25], [0.165, 0.275], [0.195, 0.3], [0.2, 0.315], [0.185, 0.315], [0.16, 0.29], [0.165, 0.255]], 22), { at: [x, y, z], size: s, c, ...more }); many(3, (i) => w.put(cone, { at: [x + 0.11 * s * cos(i * 2.1 + 0.5), y + 0.012 * s, z + 0.11 * s * sin(i * 2.1 + 0.5)], rot: [PI, 0, 0], size: [0.024 * s, 0.07 * s, 0.024 * s], c })); for (const e of [-1, 1]) w.put(ring(0.16), { at: [x + e * 0.2 * s, y + 0.23 * s, z], rot: [0, 0, 0], size: 0.034 * s, c }); };
+    const pot = (x, y, z, s, c) => w.model("cauldron", x, y + 0.01, z, x * 3, 0.4 * s, { c });
     // The big one is on the boil, with a ladle that stirs by itself.
-    pot(0, 0.12, 0, 1.55, 0x2b2c31);
+    pot(0, 0.12, 0, 1.55, 0xffffff);
     many(7, (i) => w.put(rod, { at: [cos(i * 0.9) * 0.13, 0.04, sin(i * 0.9) * 0.09], rot: [0, -i * 0.9, PI / 2 - 0.2], size: [0.022, 0.28, 0.022], c: 0x3a2416 }));
     many(12, (i) => w.put(cone, { at: [chance(-0.17, 0.17), 0.09, chance(-0.1, 0.1)], size: [0.028, chance(0.1, 0.17), 0.028], c: one([0xff7a1f, 0xffb13a, 0xff5313]), glow: 1.05, a: [PULSE, chance(7, 13), 0.25, i] }));
     w.put(rod, { at: [0, 0.553, 0], size: [0.262, 0.012, 0.262], c: 0x4fc04a, glow: 0.75 });
@@ -283,8 +280,8 @@ const TRADES = {
     w.put(rod, { at: [0, 0.83, 0], size: [0.013, 0.62, 0.013], c: 0xb98a3a, a: [STIR, 1.9, 1, 0, 0, 0.55, 0] });
     w.put(ball, { at: [0, 1.15, 0], size: 0.026, c: 0xb98a3a, a: [STIR, 1.9, 1, 0, 0, 0.55, 0] });
     // The rest of the stock.
-    pot(-0.55, 0, 0.0, 0.85, 0x8a5a2a); pot(-0.55, 0.262, 0, 0.68, 0x9a9da3); pot(-0.55, 0.472, 0, 0.5, 0xb98a3a);
-    pot(0.56, 0, 0.0, 0.95, 0x4a4c52);
+    pot(-0.55, 0, 0.0, 0.85, 0xffd0a0); pot(-0.55, 0.262, 0, 0.68, 0xe8f0ff); pot(-0.55, 0.472, 0, 0.5, 0xffd890);
+    pot(0.56, 0, 0.0, 0.95, 0xffffff);
     many(12, (i) => w.put(small, { at: [0.56 + chance(-0.1, 0.1), 0.29, chance(-0.08, 0.08)], size: chance(0.015, 0.035), c: one([0xb06be8, 0xd9a0ff]), glow: 0.8, a: [RISE, chance(0.2, 0.4), chance(0.1, 0.5), chance()] }));
     w.put(rod, { at: [0.56, 0.286, 0], size: [0.158, 0.01, 0.158], c: 0x8a3fd0, glow: 0.7 });
     // Ladles on a rail, swinging.
@@ -305,22 +302,18 @@ const TRADES = {
     w.put(turned([[0.07, 0], [0.045, 0.08], [0.045, 0.2], [0.065, 0.215], [0, 0.22]]), { at: [0, 0.78, 0], c: 0xcfdcd8 });
     many(16, (i) => { const a = chance(0, 6.28); w.put(bead, { at: [cos(a) * 0.05, 0.98, sin(a) * 0.05], size: chance(0.02, 0.05), c: one([0x5fd8b8, 0x7fe8cc, 0x3fb898]), glow: 0.35, a: [RISE, chance(0.12, 0.26), chance(0.3, 0.6), chance()] }); });
     many(20, (i) => { const a = i * 0.8, y = 0.44 + i * 0.013, r = sqrt(max(0, 0.207 ** 2 - (y - 0.6) ** 2)) + 0.004; w.put(small, { at: [cos(a) * r, y, sin(a) * r], size: 0.011, c: 0x7ff0c8, glow: 0.7, a: [TURN, 1.3, 0, 0, 0, 0.6, 0] }); });
+    // Old bottles nobody has asked for.
+    w.model("bottle", -0.3, 0, 0.2, 0.2, 0.85); w.model("bottle", 0.28, 0, 0.21, -0.4, 0.75); w.model("potions", 0.02, 0, 0.27, 0, 0.7);
     // Vials that go round it in the air.
     many(7, (i, t) => { const o = [0, 0.98 + 0.05 * (i % 2), 0]; flask(o, 0.55, hues[i], [NOD, 1.3, 0.25, i], [ORBIT, 0.36, 0.26, t * 2 * PI, ...o], i % 2 === 0); });
     // Bottles on the shelf, each fuming a little.
     [[-0.66, 1.2, 3], [-0.46, 0.95, 0], [-0.58, 0.8, 4], [0.48, 1.05, 1], [0.66, 1.3, 2], [0.57, 0.75, 5]].forEach(([x, s, c], i) => { const z = i % 3 === 2 ? 0.14 : -0.1; flask([x, 0, z], s, hues[c], null, null, i % 2 === 0); many(3, (k) => w.put(small, { at: [x, 0.33 * s, z], size: 0.02, c: hues[c], glow: 0.6, a: [RISE, 0.2, 0.3, k / 3 + i * 0.13] })); });
   },
   post(w) {
-    // Parcels tied with string, and a pair of scales that cannot make up its mind.
-    [[-0.56, 0, 0.36, 0.2, 0.26, 0x9a7446], [-0.58, 0.2, 0.26, 0.15, 0.2, 0xb08a58], [-0.54, 0.35, 0.18, 0.11, 0.14, 0x7a2a2a], [0.6, 0, 0.28, 0.26, 0.24, 0xa8804e], [0.62, 0.26, 0.2, 0.12, 0.18, 0x2f4a6e]].forEach(([x, y, l, h, d, c], i) => {
-      const at = [x, y + h / 2, -0.04], rot = [0, 0.3 * sin(i * 2), 0];
-      w.put(cube, { at, rot, size: [l, h, d], c });
-      w.put(cube, { at, rot, size: [l * 1.015, h * 1.015, 0.012], c: 0xe8dcc0 }); w.put(cube, { at, rot, size: [0.012, h * 1.015, d * 1.015], c: 0xe8dcc0 });
-    });
-    const o = [0, 0.5, 0], brass = 0xc79a3e, a = [SWING, 1.1, 0.17, 0, ...o];
-    w.put(turned([[0, 0], [0.13, 0], [0.12, 0.03], [0.03, 0.05], [0.018, 0.08], [0.018, 0.5], [0, 0.52]]), { at: [0, 0, 0.0], c: brass });
-    w.put(rod, { at: o, rot: [0, 0, PI / 2], size: [0.013, 0.56, 0.013], c: brass, a });
-    for (const e of [-1, 1]) { w.put(turned([[0, 0], [0.09, 0.012], [0.11, 0.035]]), { at: [e * 0.27, 0.24, 0], c: brass, a }); for (const q of [-1, 1]) w.put(rod, { at: [e * 0.27 + q * 0.05, 0.38, 0], rot: [0, 0, q * 0.36], size: [0.003, 0.27, 0.003], c: brass, a }); envelope(w, [e * 0.27, 0.285, 0], e < 0 ? 0.12 : 0.09, { rot: [-1.3, 0.3, 0], a }); }
+    // Parcels tied with string, a pair of scales, and yesterday's letters.
+    const brass = 0xc79a3e;
+    w.model("parcel", -0.5, 0, -0.08, 0.25, 1); w.model("parcel", 0.56, 0, -0.12, -0.3, 1.1); w.model("letters", -0.4, 0, 0.23, 0.5, 1); w.model("letters", 0.5, 0, 0.22, -0.4, 1.1); w.model("letters", 0.49, 0.075, 0.22, 0.1, 0.95);
+    table(w, 0, 0.2, 0.02, 0.2, 0x5b3a20); w.model("scales", 0, 0.2, 0.02, 0, 1.15);
     // Letters that deliver themselves.
     many(7, (i, t) => {
       const p = [0, 0.86 + 0.13 * (i % 4), 0], b = [ORBIT, i % 2 ? 0.55 : 0.48, 0.2 + 0.03 * (i % 3), t * 2 * PI, ...p];
@@ -333,29 +326,17 @@ const TRADES = {
     envelope(w, [-0.2, 0.05, 0.2], 0.18, { rot: [-1.1, 0.4, 0] }); envelope(w, [-0.27, 0.03, 0.13], 0.18, { rot: [-1.35, -0.3, 0] });
   },
   tea(w) {
-    const china = 0xe9ecf2, blue = 0x34568f, gold = 0xc79a3e;
-    const cup = (at, s, more = {}) => { w.put(turned([[0, 0], [0.03, 0], [0.034, 0.008], [0.055, 0.03], [0.068, 0.075], [0.064, 0.075], [0.05, 0.034], [0, 0.03]]), { at, size: s, c: (x, y) => (y > 0.05 ? blue : china), ...more }); w.put(turned([[0, 0], [0.05, 0], [0.095, 0.014], [0.09, 0.017], [0, 0.006]]), { at: [at[0], at[1] - 0.012 * s, at[2]], size: s, c: china, ...more, a: more.a && [...more.a.slice(0, 4), ...at] }); w.put(ring(0.18), { at: [at[0] + 0.076 * s, at[1] + 0.043 * s, at[2]], size: 0.021 * s, c: china, ...more, a: more.a && [...more.a.slice(0, 4), ...at] }); };
     // A pot that tips itself over a cup, stops, and does it again.
     const o = [0.17, 0.98, 0.04], a = [POUR, 0.16, 0.62, 0, ...o];
-    w.put(turned([[0, 0], [0.09, 0], [0.15, 0.05], [0.17, 0.12], [0.14, 0.19], [0.08, 0.225], [0, 0.23]], 22), { at: [0.17, 0.87, 0.04], c: (x, y) => (y > 0.085 && y < 0.13 ? blue : china), a });
-    w.put(turned([[0.085, 0], [0.06, 0.03], [0.015, 0.045], [0.02, 0.065], [0, 0.075]]), { at: [0.17, 1.09, 0.04], c: gold, a });
-    w.put(new T.TubeGeometry(new T.CatmullRomCurve3([[0.02, 0.93], [-0.06, 0.95], [-0.09, 1.04], [-0.14, 1.09]].map(([x, y]) => new T.Vector3(x, y, 0.04))), 12, 0.02, 8), { at: [0, 0, 0], c: china, a });
-    w.put(ring(0.14), { at: [0.36, 0.98, 0.04], size: [0.06, 0.075, 0.06], c: china, a });
-    const spout = [-0.215, 0.88, 0.04];
-    w.put(new T.CylinderGeometry(0.008, 0.011, 0.44, 8).translate(0, -0.22, 0), { at: spout, c: 0xa85a1e, glow: 0.35, a: [STREAM, 0.16, 0, 0] });
-    table(w, -0.215, 0.4, 0.04, 0.17, 0x6b4526);
-    cup([-0.215, 0.415, 0.04], 1.25);
-    w.put(rod, { at: [-0.215, 0.48, 0.04], size: [0.066, 0.006, 0.066], c: 0x8a4516 });
+    w.model("teapot", 0.14, 0.86, 0.04, 0, 1.45, { a });
+    w.put(new T.CylinderGeometry(0.008, 0.011, 0.44, 8).translate(0, -0.22, 0), { at: [-0.215, 0.88, 0.04], c: 0xa85a1e, glow: 0.35, a: [STREAM, 0.16, 0, 0] });
+    table(w, -0.215, 0.36, 0.04, 0.17, 0x6b4526); w.model("teacup", -0.215, 0.36, 0.04, 0, 1.5);
     many(9, (i) => w.put(small, { at: [-0.215 + chance(-0.03, 0.03), 0.5, 0.04], size: chance(0.012, 0.024), c: 0xf0ece4, glow: 0.25, a: [RISE, chance(0.2, 0.34), chance(0.2, 0.34), i / 9] }));
-    // Cakes on a stand that turns.
-    const x = 0.5, z = -0.02;
-    [[0, 0.26], [0.26, 0.19], [0.47, 0.12]].forEach(([y, r], k) => {
-      w.put(turned([[0, 0], [r, 0.004], [r + 0.012, 0.018], [r, 0.014], [0, 0.012]], 26), { at: [x, y + 0.08, z], c: china }); w.put(rod, { at: [x, y + 0.17, z], size: [0.011, 0.24, 0.011], c: gold });
-      many([8, 6, 3][k], (i, t) => { const g = t * 2 * PI, q = r * 0.72, m = [TURN, 0.45, 0, 0, x, 0, z], c = one([0xe86fb0, 0xf6ead8, 0x5a2d14, 0xf2b631, 0xb8406a]); w.put(rod, { at: [x + cos(g) * q, y + 0.115, z + sin(g) * q], size: [0.042, 0.05, 0.042], c: 0xc98f4a, a: m }); w.put(ball, { at: [x + cos(g) * q, y + 0.145, z + sin(g) * q], size: [0.047, 0.03, 0.047], c, a: m }); w.put(small, { at: [x + cos(g) * q, y + 0.178, z + sin(g) * q], size: 0.013, c: 0xc2202c, a: m }); });
-    });
+    // Cakes that turn, and a plate of small ones.
+    table(w, 0.52, 0.22, -0.06, 0.24, 0x6b4526); w.model("fudge", 0.52, 0.22, -0.06, 0, 0.95, { a: [TURN, 0.35, 0, 0] }); w.model("macarons", 0.24, 0, 0.2, 0, 0.9);
     // Cups that drift about, waiting their turn.
-    [[-0.6, 0.72, 0], [-0.52, 1.18, 1.7], [-0.12, 1.42, 3.1], [0.42, 1.38, 4.4]].forEach(([X, y, k], i) => cup([X, y, -0.02], 1.1, { a: [BOB, 1.1 + 0.12 * i, 0.045, k] }));
-    [[-0.58, 0], [-0.58, 0.08], [-0.58, 0.16]].forEach(([X, y]) => cup([X, y + 0.015, 0], 1.25));
+    [[-0.6, 0.72, 0], [-0.52, 1.18, 1.7], [-0.12, 1.42, 3.1], [0.42, 1.38, 4.4]].forEach(([X, y, k], i) => w.model("teacup", X, y, -0.02, i, 1.25, { a: [BOB, 1.1 + 0.12 * i, 0.045, k] }));
+    [[-0.58, 0], [-0.58, 0.08], [-0.58, 0.16]].forEach(([X, y]) => w.model("teacup", X, y + 0.002, 0, y * 9, 1.4));
   },
   stars(w) {
     const brass = 0xc79a3e, o = [0, 0.86, 0];
@@ -373,10 +354,8 @@ const TRADES = {
     w.put(turned([[0, 0], [0.13, 0], [0.12, 0.03], [0.08, 0.06], [0.1, 0.1]]), { at: [-0.54, 0, 0.02], c: 0x4a2c14 });
     w.put(ball, { at: [-0.54, 0.23, 0.02], size: 0.15, c: (x, y) => (y + 0.3 * sin(x * 6) > 0.1 ? 0x9ab4ff : 0x5a3fb8), glow: 0.75, a: [TURN, 0.5, 0, 0] });
     many(14, (i) => { const a = i * 2.4, y = -0.12 + i * 0.018, r = sqrt(max(0, 0.151 ** 2 - y * y)) + 0.003; w.put(small, { at: [-0.54 + cos(a) * r, 0.23 + y, 0.02 + sin(a) * r], size: [0.016, 0.01, 0.016], c: 0xdfe6ff, glow: 0.9, a: [TURN, -0.8, 0, 0, -0.54, 0, 0.02] }); });
-    // A telescope that follows something.
-    const t = [0.55, 0.42, 0.0], turn = [SWING, 0.5, 0.2, 0, ...t];
-    many(3, (i) => w.put(rod, { at: [0.55 + 0.08 * cos(i * 2.09), 0.2, 0.08 * sin(i * 2.09)], rot: [0.36 * sin(i * 2.09) * -1, 0, 0.36 * cos(i * 2.09)], size: [0.011, 0.44, 0.011], c: 0x4a2c14 }));
-    for (const [l, r, d] of [[-0.12, 0.034, 0.2], [0.04, 0.045, 0.2], [0.2, 0.056, 0.18]]) w.put(rod, { at: [0.55 + l * 0.8, 0.44 + l * 0.6, 0], rot: [0, 0, -0.93], size: [r, d, r], c: brass, a: turn });
+    // A brass globe of rings that turns the other way, and an instrument nobody has explained.
+    table(w, 0.56, 0.24, -0.04, 0.2, 0x3a2416); w.model("armillary", 0.56, 0.24, -0.04, 0, 1, { a: [TURN, -0.35, 0, 0] }); w.model("gadget", 0.02, 0, 0.22, 0, 0.6);
     // Moon and stars on threads.
     w.put(moonShape(0.13), { at: [-0.5, 1.2, -0.02], rot: [0, 0, 0.4], c: 0xffe6a0, glow: 0.8, a: [TURN, 0.55, 0, 0] });
     [[0.52, 1.22, 0.085], [-0.22, 1.42, 0.055], [0.25, 1.46, 0.06], [0.68, 0.95, 0.045], [-0.7, 0.86, 0.05], [0.02, 1.32, 0.04]].forEach(([x, y, r], i) => { w.put(star(r), { at: [x, y, -0.05], c: 0xffd86a, glow: 0.9, a: [TURN, 0.7 + i * 0.1, 0, i], b: [PULSE, 2 + i * 0.4, 0.12, i, x, y, -0.05] }); w.put(rod, { at: [x, (y + 1.72) / 2, -0.05], size: [0.0016, 1.72 - y, 0.0016], c: 0xb0a080 }); });
@@ -386,37 +365,26 @@ const TRADES = {
 Object.assign(TRADES, {
   jokes(w) {
     const loud = [0xe23b4e, 0xf2b631, 0x3fae5a, 0x3f7fd6, 0x9a5bd0, 0xf27f2c];
-    // A box with somebody in it on a spring.
-    const o = [-0.42, 0.3, 0.04], sway = [SWING, 2.6, 0.22, 0, ...o];
-    w.put(cube, { at: [-0.42, 0.15, 0.04], size: 0.3, c: (x, y) => (sin(x * 26) * sin(y * 26) > 0 ? 0xc22a3a : 0xf0c040) });
-    w.put(cube, { at: [-0.42, 0.42, -0.14], rot: [-0.5, 0, 0], size: [0.3, 0.02, 0.28], c: 0x3f7fd6 });
-    many(7, (i) => w.put(ring(0.25), { at: [-0.42, 0.33 + i * 0.05, 0.04], rot: [PI / 2, 0, 0], size: 0.07, c: 0xc79a3e, a: sway }));
-    w.put(ball, { at: [-0.42, 0.76, 0.04], size: 0.1, c: 0xf2d6b8, a: sway });
-    w.put(ball, { at: [-0.42, 0.75, 0.14], size: 0.026, c: 0xe23b4e, a: sway });
-    for (const e of [-1, 1]) { w.put(small, { at: [-0.42 + e * 0.036, 0.79, 0.126], size: 0.014, c: 0x1c1c26, a: sway }); w.put(cone, { at: [-0.42 + e * 0.09, 0.89, 0.04], rot: [0, 0, -e * 0.7], size: [0.05, 0.13, 0.05], c: e > 0 ? 0x3fae5a : 0x9a5bd0, a: sway }); }
+    // A box with somebody in it, who will not keep still.
+    w.model("box_", -0.46, 0, 0.0, 0.35, 1.5, { a: [NOD, 5.2, 0.05, 0] }); w.model("biter", -0.12, 0, 0.2, 0.3, 1.25, { a: [HOP, 0.55, 0.06, 0.4] }); w.model("biter", -0.72, 0, 0.0, 0.9, 1, { a: [HOP, 0.5, 0.05, 0.9] });
     // Rockets that would rather not wait.
-    many(5, (i) => { const x = 0.26 + i * 0.13, y = 0.34 + 0.06 * (i % 2), a = i % 2 ? [BOB, 15, 0.008, i] : [RISE, 0.21, 1.1, i * 0.23, x, y, -0.08], c = loud[i]; w.put(rod, { at: [x, y, -0.08], size: [0.035, 0.24, 0.035], c, a, glow: 0.1 }); w.put(cone, { at: [x, y + 0.17, -0.08], size: [0.048, 0.1, 0.048], c: loud[(i + 2) % 6], a }); w.put(rod, { at: [x + 0.03, y - 0.14, -0.08], size: [0.006, 0.34, 0.006], c: 0xc9a36a, a }); });
+    table(w, 0.5, 0.2, -0.12, 0.22, 0x5a2470); w.model("rocket", 0.5, 0.2, -0.12, -0.3, 1.05, { a: [BOB, 15, 0.006, 0] });
+    many(3, (i) => { const x = 0.28 + i * 0.2, y = 0.6, a = [RISE, 0.21, 1.0, i * 0.33, x, y, -0.12], c = loud[i]; w.put(rod, { at: [x, y, -0.12], size: [0.026, 0.18, 0.026], c, a, glow: 0.1 }); w.put(cone, { at: [x, y + 0.13, -0.12], size: [0.034, 0.08, 0.034], c: loud[i + 2], a, glow: 0.1 }); });
     // Round black ones, fuses lit.
-    [[0.12, 0.17], [0.31, 0.2], [0.5, 0.16]].forEach(([x, z], i) => { w.put(ball, { at: [x, 0.08, z], size: 0.08, c: 0x26262e, a: [HOP, 0.5, 0.04, i * 0.33] }); sparks(w, 3, [x + 0.02, 0.18, z], 0.02, 0.12, [0xffd27a, 0xff8a3a]); });
+    [[0.12, 0.17], [0.32, 0.2], [0.54, 0.16]].forEach(([x, z], i) => { w.model("bombs", x, 0, z, i, 0.95, { a: [HOP, 0.5, 0.04, i * 0.33] }); sparks(w, 3, [x + 0.02, 0.2, z], 0.02, 0.12, [0xffd27a, 0xff8a3a]); });
     // Things that ought not to fly.
     many(6, (i, t) => { const at = [0, 1.3, 0], b = [ORBIT, 0.6, 0.23, t * 2 * PI, ...at]; w.put(i % 2 ? star(0.06) : ball, { at, size: i % 2 ? 1 : 0.042, c: loud[i], glow: 0.35, a: [TURN, 2.4, 0.03, i], b }); });
     many(9, (i) => { const s = new T.Shape([[-0.07, 0], [0.07, 0], [0, -0.15]].map((p) => new T.Vector2(...p))); w.put(from(s, 0.006), { at: [-0.68 + i * 0.17, 1.63 - 0.05 * sin((i / 8) * PI), -0.1], c: loud[i % 6], a: [NOD, 1.8, 0.14, i] }); });
   },
   robes(w) {
     // Two robes on stands, turning to be looked at.
-    [[-0.44, 0x4a1d5c, 0xc79a3e], [0.44, 0x174a3c, 0xb8c0c4]].forEach(([x, c, trim], i) => {
-      const o = [x, 0, -0.04], a = [TURN, 0.42, 0, i * 2, ...o];
-      w.put(turned([[0.26, 0.1], [0.24, 0.3], [0.17, 0.62], [0.115, 0.8], [0.135, 0.98], [0.14, 1.04], [0.06, 1.12], [0.04, 1.16]], 24), { at: o, c: (X, Y, Z) => (Y < 0.14 || (Z > 0.04 && abs(X) < 0.02) || Y > 1.1 ? trim : c), a });
-      for (const e of [-1, 1]) w.put(new T.CylinderGeometry(0.035, 0.1, 0.5, 10), { at: [x + e * 0.19, 0.8, -0.04], rot: [0, 0, e * 0.32], c, a });
-      w.put(rod, { at: [x, 0.08, -0.04], size: [0.02, 0.16, 0.02], c: 0x3a2416 }); w.put(rod, { at: [x, 0.012, -0.04], size: [0.13, 0.024, 0.13], c: 0x3a2416 });
-      w.put(ball, { at: [x, 1.2, -0.04], size: [0.07, 0.085, 0.07], c: 0xd9c4a0, a });
-    });
+    [[-0.46, 0xffffff], [0.46, 0xd070e8]].forEach(([x, c], i) => w.model("robe", x, 0, -0.06, 0, 0.82, { c, a: [TURN, 0.42, 0, i * 2] }));
     // Pointed hats, one of them unsure of itself.
     const hat = (x, y, z, c, size, m) => { w.put(rod, { at: [x, y, z], size: [0.17 * size, 0.012, 0.17 * size], c, ...m }); w.put(cone, { at: [x, y + 0.15 * size, z], size: [0.095 * size, 0.3 * size, 0.095 * size], c, ...m }); w.put(rod, { at: [x, y + 0.03 * size, z], size: [0.094 * size, 0.035 * size, 0.094 * size], c: 0xc79a3e, ...m }); };
     hat(0, 0.36, 0.12, 0x24222c, 1, { a: [HOP, 0.3, 0.06, 0, 0, 0.36, 0.12] }); table(w, 0, 0.35, 0.12, 0.13, 0x5b2f1b);
-    hat(-0.44, 1.28, -0.04, 0x4a1d5c, 0.95); hat(0.44, 1.28, -0.04, 0x174a3c, 0.95);
+    hat(-0.46, 1.36, -0.06, 0x174a3c, 0.8, { a: [BOB, 1.1, 0.02, 0] }); hat(0.46, 1.36, -0.06, 0x4a1d5c, 0.8, { a: [BOB, 1.1, 0.02, 2] });
     // Cloth by the roll, and a tape measure about its business.
-    many(5, (i) => w.put(rod, { at: [(i % 3 - 1) * 0.12 + (i > 2 ? 0.06 : 0), 0.06 + (i > 2 ? 0.1 : 0), 0.27], rot: [PI / 2, 0, 0], size: [0.055, 0.2, 0.055], c: [0x8e1f2c, 0x2d5fa8, 0xc98a2c, 0x6a3d96, 0x2d7a52][i] }));
+    w.model("cloth", 0.62, 0, 0.12, 1.35, 0.62); w.model("socks", -0.4, 0, 0.21, 0, 0.62);
     many(16, (i) => w.put(cube, { at: [-0.3 + i * 0.04, 1.42 + 0.06 * sin(i * 0.8), 0.02], rot: [0, 0, 0.35 * cos(i * 0.8)], size: [0.043, 0.028, 0.003], c: i % 2 ? 0xf2d879 : 0xe6c452, a: [BOB, 2.1, 0.05, i * 0.4], b: [ORBIT, 0.5, 0.12, 0, 0, 1.42, 0] }));
   },
 });
@@ -496,20 +464,22 @@ export function shopWindows(shops) {
     return { l, m: spot.matrix.clone(), at: spot.position.clone(), out: [sin(l.yaw), cos(l.yaw)], time: 11 + i * 3.7, hue: (i * 0.37) % 1, stir: 0, rang: -99 };
   });
   // Each trade is made the first time one of its shops comes near.
-  function make(name) {
-    stuff.uniforms.backs.value ??= Object.assign(backs(), { anisotropy: 4 });
+  const coming = new Set();
+  async function make(name) {
+    if (coming.has(name)) return; coming.add(name);
+    const { stock, wares } = await stockUp(name);
+    backdrop.value ??= Object.assign(backs(), { anisotropy: 4 });
     seed = 97 + names.indexOf(name) * 131;
-    const w = workshop();
+    const w = workshop(stock);
     stage(w, name);
     TRADES[name](w);
-    const count = shops.filter((l) => l.trade === name).length, mesh = new T.InstancedMesh(w.done(), stuff, count);
+    const count = shops.filter((l) => l.trade === name).length, mesh = new T.InstancedMesh(w.done(), stuff(wares), count);
     mesh.name = name;
     mesh.mood = new T.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage);
     mesh.geometry.setAttribute("mood", mesh.mood);
     mesh.frustumCulled = false;
     root.add(mesh);
     kinds.set(name, mesh);
-    return mesh;
   }
   return {
     calls, views, kinds, root,
@@ -527,7 +497,7 @@ export function shopWindows(shops) {
         if (d > near[1] + 1 || dx * o.out[0] + dz * o.out[1] < 0) continue;
         let mesh = kinds.get(o.l.trade);
         // One at a time, so that a walk up the street never stutters.
-        if (!mesh) { if (made) continue; made = true; mesh = make(o.l.trade); }
+        if (!mesh) { if (!made && !coming.has(o.l.trade)) { made = true; make(o.l.trade).catch((e) => { coming.delete(o.l.trade); console.warn("An empty window", e); }); } continue; }
         mesh.setMatrixAt(mesh.count, o.m);
         mesh.mood.setXYZ(mesh.count++, o.time, o.hue, o.stir);
         mesh.instanceMatrix.needsUpdate = mesh.mood.needsUpdate = true;

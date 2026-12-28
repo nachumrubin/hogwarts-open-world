@@ -12,6 +12,8 @@ export const SCALE = { wall: 3.4, rubble: 3.2, floor: 3, marble: 3.2, planks: 2.
 const ART = { wall: "ashlar", trim: "ashlar", rubble: "rubble", floor: "flags", marble: "marble", planks: "planks", oak: "oak", timber: "timber", panel: "panel", slates: "slates" };
 // How strongly the relief shows, and how light the stone is.
 const LOOK = { wall: [1.1, 1.75], trim: [0.35, 2.05], rubble: [1.1, 1.5], floor: [0.8, 1.35], marble: [0.4, 1.35], planks: [0.8, 1.6], oak: [0.7, 1.35], timber: [1, 2.1], panel: [1, 2.3], earth: [0, 2.1] };
+// Within it is a little greyer than the scans too, though the fires still warm it.
+const GREY = { ashlar: [0.9, 1.03, 1.28], rubble: [0.93, 1.02, 1.24] };
 const bumps = new Map();
 export function relief(name) {
   if (!bumps.has(name)) {
@@ -59,7 +61,7 @@ const VERT = `varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;attribute vec
 void main(){vec4 w=modelMatrix*vec4(position,1.);vAt=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vUv=uv;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp sampler3D;
 varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;
-uniform sampler3D light,way;uniform vec3 lo,hi,skylight;uniform vec4 round_;uniform float clock,bump,gain,sheen;
+uniform sampler3D light,way;uniform vec3 lo,hi,skylight;uniform vec4 round_;uniform float clock,bump,gain,sheen;uniform vec3 tint;
 ${GLIM_HEAD}#ifdef MAPPED
 uniform sampler2D map,relief;
 #endif
@@ -68,7 +70,7 @@ void main(){
  vec3 c=vC;
 #ifdef MAPPED
  vec3 t=texture2D(map,vUv).rgb;
- c*=t*gain;
+ c*=t*gain*tint;
  // Big blocks of slightly different tone, so the repeat is never plain to see.
  c*=.9+.2*fract(sin(dot(floor(vUv*.5),vec2(12.9,78.2)))*437.5)*.5+.05;
 #ifdef BUMPED
@@ -99,14 +101,14 @@ ${GLIM_ROOM} vec3 o=c*E*ao;
  #include <colorspace_fragment>
 }`;
 export function interior(cell) {
-  const [light, way] = volume(cell), mats = {}, own = { light: { value: light }, way: { value: way }, lo: { value: cell.lo }, hi: { value: cell.hi }, round_: { value: cell.round ?? new T.Vector4() }, skylight, clock, glim, glimHue };
+  const [light, way] = volume(cell), mats = {}, own = { light: { value: light }, way: { value: way }, lo: { value: cell.lo }, hi: { value: cell.hi }, round_: { value: cell.round ?? new T.Vector4() }, skylight, clock, glim, glimHue, tint: { value: new T.Vector3(1, 1, 1) } };
   for (const name of Object.keys(SCALE)) {
     const art = ART[name], [bump, gain] = LOOK[name] ?? [0, 1];
     const map = art ? picture(art) : name === "books" ? bookSpines() : name === "earth" ? texture("brown_mud_03") : null;
     mats[name] = new T.ShaderMaterial({
       name: "Castle " + name,
       defines: { ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }) },
-      uniforms: { ...own, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }) },
+      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }) },
       vertexShader: VERT, fragmentShader: FRAG, side: name === "cloth" ? T.DoubleSide : T.FrontSide,
     });
   }
