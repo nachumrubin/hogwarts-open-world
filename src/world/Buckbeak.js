@@ -141,7 +141,7 @@ export function buckbeak(actor, field) {
     me.since += dt;
     const done = me.since > me.until, player = atan2(p.x - me.x, p.z - me.z), near = d < 11 && p.y - me.y < 5;
     me.want = 0;
-    const bowTo = me.mode === "bow" ? ramp(0.2, 1.1, me.since) * ramp(me.until, me.until - 0.9, me.since) : 0;
+    const bowTo = me.mode === "bow" ? ramp(1.5, 2.5, me.since) * ramp(me.until, me.until - 0.9, me.since) : 0;
     me.bow = ease(me.bow, bowTo, 9, dt);
     me.preen = ease(me.preen, me.mode === "preen" ? 1 : 0, 3, dt);
     me.peck = ease(me.peck, me.mode === "peck" ? 1 : 0, 3.4, dt);
@@ -447,7 +447,7 @@ export function buckbeak(actor, field) {
       shape(dt); shade();
     },
     get position() { return a.set(me.x, me.y, me.z); },
-    bow() { if (me.mode !== "fly" && me.mode !== "run") { set("bow", 4.2); look.next = 0; } },
+    bow() { if (me.mode !== "fly" && me.mode !== "run") { set("bow", 5.6); look.next = 0; } },
     send(mode, until = 9, goal) { me.goal = goal; set(mode, until); }, leap,
     update(dt, p, shadow) {
       const d = hypot(p.x - me.x, p.z - me.z);

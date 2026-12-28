@@ -5,6 +5,8 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { camera, clock } from "./kit";
+import { light } from "./light";
+import { drawn } from "./placing";
 import { robe, gaits } from "./player/Student";
 import { eyeMaterial, face } from "./face";
 import { hands } from "./handheld";
@@ -16,7 +18,7 @@ const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c
 const SHINE = [1, 0.7, 1.7, 3.6, 0.6, 2.2];
 const SKIN = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0x9e8571, 0xeccdb6].map((c) => new T.Color(c));
 // Distances at which the simpler shapes take over.
-const NEAR = 13, FAR = 38, CLOTH = 45;
+const NEAR = light ? 8 : 13, FAR = light ? 26 : 38, CLOTH = light ? 24 : 45;
 
 export function tints(look) {
   return { hair: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]), skin: SKIN[look.skin], main: new T.Color(HOUSE[look.house][0]) };
@@ -134,6 +136,15 @@ function prepare({ scene: model, animations }, id) {
       o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.3);
       levels[+o.name.slice(4)] = o;
     });
+    // The shapes for near and far hang on the same joints, so these are worked out once, and not at
+    // all in a picture for which he has not moved.
+    const skins = []; actor.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
+    const one = skins[0].skeleton, same = (s) => s.bones.length === one.bones.length && s.bones.every((b, i) => b === one.bones[i] && s.boneInverses[i].equals(one.boneInverses[i]));
+    for (const o of skins) {
+      if (o.skeleton !== one && same(o.skeleton)) { o.skeleton = one; continue; }
+      const s = o.skeleton, work = s.update; let at = -1;
+      s.update = function () { if (at === drawn.n || (at >= 0 && actor.still === drawn.n)) return; at = drawn.n; work.call(this); };
+    }
     // Whoever casts them moves the actor. A spell moves the body within it.
     const body = new T.Group(); body.name = "Body"; for (const o of [...actor.children]) body.add(o); actor.add(body);
     actor.scale.setScalar(look.scale);
@@ -146,7 +157,7 @@ function prepare({ scene: model, animations }, id) {
     wand.translateY(0.1);
     wand.visible = false;
     bones.FingersR.add(wand);
-    const hang = robe(bones, body), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
+    const hang = robe(bones, body, light), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let held = 0;
     // The player's own running stride, once his model has come.
     function running() {
@@ -162,7 +173,7 @@ function prepare({ scene: model, animations }, id) {
     // The shape for this distance, and the face. Returns the distance.
     function show(dt, t, talking) {
       const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
-      levels.forEach((m, i) => { m.visible = i === level; });
+      levels.forEach((m, i) => { m.visible = i === level; if (light) m.castShadow = d < 36; });
       live(dt, t, level === 0, talking);
       return d;
     }
@@ -197,8 +208,8 @@ function prepare({ scene: model, animations }, id) {
         ahead.setFromMatrixPosition(actor.matrixWorld).sub(camera.position);
         away = ahead.length();
         const e = camera.matrixWorld.elements, unseen = away > 7 && -(ahead.x * e[8] + ahead.y * e[9] + ahead.z * e[10]) < -2;
-        const every = unseen ? 6 : away > 75 ? 4 : away > 34 ? 2 : 1;
-        if (playing && ++turn % every && owed < 0.2 && !self.hex) return;
+        const every = unseen ? 6 : away > 75 ? 4 : away > (light ? 16 : 34) ? 2 : 1;
+        if (playing && ++turn % every && owed < 0.2 && !self.hex) { actor.still = drawn.n; return; }
         dt = owed; owed = 0;
         const moment = (t + number * 7.7) % 36;
         const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? (name === "Run" ? running() : acts.Idle);

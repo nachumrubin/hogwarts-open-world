@@ -156,3 +156,18 @@ if (light) {
   const parse = GLTFLoader.prototype.parse;
   GLTFLoader.prototype.parse = function (data, path, done, fail) { return parse.call(this, data, path, (g) => { emptied(g); done(g); }, fail); };
 }
+
+// In the forest the mist hides everything beyond a certain distance. A phone is not made to draw
+// what is lost in it: trees, rocks and growth, that is, for the land itself still shows as mist.
+export const haze = { far: Infinity };
+if (light) {
+  const { Frustum } = T, usual = Frustum.prototype.intersectsObject, look = Frustum.prototype.setFromProjectionMatrix, ball = new T.Sphere();
+  // The sun looks straight, without perspective, and what throws a shadow is still wanted.
+  Frustum.prototype.setFromProjectionMatrix = function (m, ...more) { const e = m.elements; this.eye = Math.abs(e[3]) + Math.abs(e[7]) + Math.abs(e[11]) > 0.5; return look.call(this, m, ...more); };
+  Frustum.prototype.intersectsObject = function (o) {
+    if (!usual.call(this, o)) return false;
+    if (!o.isInstancedMesh || !this.eye || haze.far > 1000 || !o.boundingSphere) return true;
+    ball.copy(o.boundingSphere).applyMatrix4(o.matrixWorld);
+    return ball.center.distanceTo(haze.eye) - ball.radius < haze.far;
+  };
+}

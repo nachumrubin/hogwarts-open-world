@@ -1,3 +1,4 @@
+import { light } from "./light";
 import { falling } from "./world/Falling";
 import { sky, yearly } from "./season";
 import { loadPeople } from "./students";
@@ -378,7 +379,7 @@ function person(i) {
         console.warn("Student model unavailable", error);
       });
     }
-    group.visible = !!student && distance < 115 &&
+    group.visible = !!student && distance < (light ? 75 : 115) &&
       ((p.hour > 5.7 && p.hour < 21.5) || i % 6 === 0);
     if (!group.visible) return;
     group.position.set(

@@ -1,5 +1,5 @@
-import { careful, forget, light, stoop } from "./light";
-import { place } from "./placing";
+import { careful, forget, haze, light, stoop } from "./light";
+import { drawn, place, strip } from "./placing";
 import { plainer } from "./castle/Mason";
 import { quiet, tend } from "./quiet";
 import { clouds } from "./world/Clouds";
@@ -624,7 +624,7 @@ function draw(t = performance.now()) {
     keys.clear();
     return;
   }
-  clock.value += dt;
+  clock.value += dt; drawn.n++;
   p.hour = (p.hour + (dt * p.speed) / 60) % 24;
   turnYear(p, dt);
   rail(dt);
@@ -687,7 +687,9 @@ function draw(t = performance.now()) {
     scene.fog.density += cold * 0.0016;
     scene.fog.color.lerp(murk.setRGB(0.015 + day.value * (0.4 - 0.1 * dusk), 0.021 + day.value * (0.48 - 0.27 * dusk), 0.04 + day.value * (0.58 - 0.34 * dusk)), near * 0.8);
   }
+  haze.eye = camera.position; haze.far = !p.fly && dread > 0.05 || mist > 0.3 && !p.fly ? 2.4 / Math.max(scene.fog.density, 1e-4) : Infinity;
   // Everything is placed once, however many times it is drawn.
+  strip(scene);
   for (const o of scene.children) place(o);
   if (school.deep || south(p.z)) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
 

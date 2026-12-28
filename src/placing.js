@@ -1,7 +1,10 @@
 // Where everything is, worked out once a frame. Three does this for every object every time,
 // though nearly all of them have not moved. Here only what has changed is done again, and
 // nothing that is hidden: it is caught up with when it is shown.
-import { Object3D } from "three";
+import { Bone, Object3D } from "three";
+
+// Counts the pictures, so that a thing can be marked as done, or as not needed, for this one.
+export const drawn = { n: 0 };
 
 const usual = Object3D.prototype.updateMatrixWorld, seen = new WeakMap();
 function moved(o) {
@@ -21,7 +24,9 @@ function moved(o) {
   return !same;
 }
 export function place(o, force = false) {
-  if (!o.visible) { if (force) o.matrixWorldNeedsUpdate = true; return; }
+  if (!o.visible && !o.isBone) { if (force) o.matrixWorldNeedsUpdate = true; return; }
+  // Somebody far off who has not taken a step in this picture is left as he was, joints and all.
+  if (o.still === drawn.n) { if (force) o.matrixWorldNeedsUpdate = true; return; }
   if (o.updateMatrixWorld !== usual) { o.updateMatrixWorld(force); return; }
   if (moved(o) || o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate !== false) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); }
@@ -29,4 +34,18 @@ export function place(o, force = false) {
   }
   const kids = o.children;
   for (let i = 0; i < kids.length; i++) place(kids[i], force);
+}
+
+// A joint is nothing to look at, but whoever draws the picture or its shadows asks every one of
+// them, fifty to a person. Those with nothing hung on them are marked as not to be asked.
+const bare = (o) => { let has = !o.isBone && (o.isMesh || o.isSprite || o.isPoints || o.isLine || o.isLight); for (const c of o.children) if (bare(c)) has = true; if (o.isBone) o.visible = !!has; return has; };
+const add = Object3D.prototype.add;
+Bone.prototype.add = function (...all) { add.apply(this, all); if (all.some((o) => o && !o.isBone)) for (let o = this; o?.isBone; o = o.parent) o.visible = true; return this; };
+let todo = [];
+export function strip(scene) {
+  if (!todo.length) todo = [...scene.children];
+  for (let n = 0; n < 160 && todo.length; n++) {
+    const o = todo.pop();
+    if (o.isBone) { bare(o); n += 12; } else for (const c of o.children) todo.push(c);
+  }
 }

@@ -23,7 +23,7 @@ export function frame(q, down, side) {
 export const STRIPS = ["FrontR", "SideR", "BackR", "Back", "BackL", "SideL", "FrontL"];
 // The way each strip faces, and so the way a leg pushes it.
 const FACING = { FrontR: [-0.7, 0, 0.7], SideR: [-1, 0, -0.1], BackR: [-0.2, 0, -1], Back: [0, 0, -1], BackL: [0.2, 0, -1], SideL: [1, 0, -0.1], FrontL: [0.7, 0, 0.7] };
-export function robe(bones, body) {
+export function robe(bones, body, coarse = false) {
   const hips = bones.Hips;
   const strips = STRIPS.map((name) => {
     const joints = [1, 2, 3].map((k) => bones[name + k]);
@@ -108,7 +108,7 @@ export function robe(bones, body) {
       s.p[0].copy(s.at[0]).applyQuaternion(whole);
       if (fresh) for (let k = 1; k < 4; k++) { s.p[k].copy(s.at[k]).applyQuaternion(turned); s.was[k].copy(s.p[k]); }
     }
-    if (dt > 0) { const n = min(4, max(1, Math.ceil(dt / 0.017))), h = min(dt / n, 0.025); for (let i = 0; i < n; i++) { time += h; step(h, air, ease, seat, over && ((p) => over(p, here))); } }
+    if (dt > 0) { const n = min(4, max(1, Math.ceil(dt / (coarse ? 0.036 : 0.017)))), h = min(dt / n, coarse ? 0.036 : 0.025); for (let i = 0; i < n; i++) { time += h; step(h, air, ease, seat, over && ((p) => over(p, here))); } }
     fresh = false;
     for (const s of strips) {
       let above = whole;
@@ -213,11 +213,12 @@ export async function student() {
       limb(["Thigh" + n, "Shin" + n, "Foot" + n], V(s * 0.47, -0.52 + jolt * 0.5, 0.06), V(s * 0.75, 0.25, 1), { was: X, now: V(1, 0, -s * 0.55) }, turn(0.12, s * 0.35, 0));
     }
   }
+  const plain = list.map(() => Q()), plainHips = V(); let bowed = false;
   const standing = V(), held = list.map(() => Q()), hipsHeld = V();
   return {
     body, HEIGHT: home.y, offset: home.clone().negate(), bones, memory,
     // `seat` is 1 on the broom and 0 on foot.
-    pose(dt, t, { pace = 0, swimming = 0, seat = 0, shaft, bank = 0, dive = 0, jump = false, astride = 0, going = 0 }) {
+    pose(dt, t, { pace = 0, swimming = 0, seat = 0, shaft, bank = 0, dive = 0, jump = false, astride = 0, going = 0, bow = 0 }) {
       const m = memory;
       m.pace += (pace - m.pace) * (1 - exp(-dt * 8));
       const v = m.pace, move = ramp(0.08, 0.9, v), jog = v < 4.3 ? 0.5 * ramp(1.5, 4.3, v) : mix(0.5, 1, ramp(4.3, 6, v)), sprint = ramp(5.2, 8, v);
@@ -232,6 +233,8 @@ export async function student() {
         acts[n].setEffectiveWeight(weigh[n]);
         acts[n].time = (n in share ? m.phase : n === "Swim" ? m.stroke : (t / length(n)) % 1) * length(n);
       }
+      // The clips only write what has changed since they last wrote it, so a bow is taken off again first.
+      if (bowed) { list.forEach((b, i) => b.quaternion.copy(plain[i])); bones.Hips.position.copy(plainHips); bowed = false; }
       if (seat < 1) {
         mixer.update(0);
         // In water the holder decides how deep he floats.
@@ -239,6 +242,26 @@ export async function student() {
         // Hold the wide sleeves clear of the robe and his chin up.
         for (const [n, s] of [["ArmL", 1], ["ArmR", -1]]) bones[n].quaternion.premultiply(q1.setFromAxisAngle(UP.set(0, 0, 1), s * 0.09 * dry));
         bones.Head.quaternion.premultiply(q1.setFromAxisAngle(X, -0.07 * dry));
+      }
+      if (bow > 0.001 && seat < 0.01) {
+        list.forEach((b, i) => plain[i].copy(b.quaternion)); plainHips.copy(bones.Hips.position); bowed = true;
+        // From the hips, with a long back: the seat goes back, the legs stay straight, one hand comes to the waist.
+        const tip = (n, x, y = 0, z = 0) => bones[n].quaternion.premultiply(q1.setFromEuler(spin.set(x * bow, y * bow, z * bow, "YXZ")));
+        tip("Hips", 0.36); bones.Hips.position.z -= 0.13 * bow; bones.Hips.position.y -= 0.025 * bow;
+        for (const n of ["ThighL", "ThighR"]) tip(n, -0.27);
+        for (const n of ["FootL", "FootR"]) tip(n, -0.09);
+        tip("Spine1", 0.12); tip("Spine2", 0.13); tip("Chest", 0.08); tip("Neck", -0.14); tip("Head", -0.4);
+        body.updateWorldMatrix(true, true);
+        for (const [n, goal, pole] of [["R", V(-0.02, 0.98, 0.3), V(-1, -0.5, -0.2)], ["L", V(0.3, 0.84, -0.22), V(1, 0.2, -0.6)]]) {
+          const arm = bones["Arm" + n], fore = bones["Forearm" + n], hand = bones["Hand" + n], from = body.worldToLocal(arm.getWorldPosition(V())), l1 = fore.position.length(), l2 = hand.position.length();
+          const to = goal.sub(from), D = min(to.length(), (l1 + l2) * 0.99); to.normalize(); pole.addScaledVector(to, -pole.dot(to)).normalize();
+          const along = (l1 * l1 + D * D - l2 * l2) / (2 * D), up = to.clone().multiplyScalar(along).addScaledVector(pole, sqrt(max(0, l1 * l1 - along * along))), low = to.multiplyScalar(D).sub(up);
+          const base = body.getWorldQuaternion(Q());
+          for (const [b, next, way] of [[arm, fore, up], [fore, hand, low]]) {
+            const was = b.getWorldQuaternion(Q()), now = next.position.clone().normalize().applyQuaternion(was), wish = way.normalize().applyQuaternion(base);
+            const turn = Q().setFromUnitVectors(now, wish); b.quaternion.copy(b.parent.getWorldQuaternion(q2).invert().multiply(Q().slerp(turn, bow)).multiply(was)); b.updateWorldMatrix(false, true);
+          }
+        }
       }
       if (seat > 0 && shaft) {
         const part = seat < 1;

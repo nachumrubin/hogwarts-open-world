@@ -1,5 +1,6 @@
 // Hogwarts, inside and out. This file joins the rooms together: which of them are drawn,
 // how visitors are lit in them, and the names of the places.
+import { light as phone } from "../light";
 import * as T from "three";
 import { scene, camera, clock } from "../kit";
 import { locators, seeded } from "../land";
@@ -76,6 +77,8 @@ export function hogwarts() {
     r.group.userData.indoors = true;
     scene.add(r.group);
   }
+  // What shows through the open front doors. A phone is spared everybody at table until the visitor is at the step.
+  const indoorsFrom = (d) => [d < (phone ? 65 : 1e9) && "Entrance Hall", d < (phone ? 15 : 1e9) && "Great Hall"].filter(Boolean).map((n) => byName.get(n));
   const warmth = new T.Color(), lamps = [];
   let quiet = 0;
   let room, deep = false, light = 0, fetched = false;
@@ -97,7 +100,7 @@ export function hogwarts() {
         if (next) open(next);
       } else if (away < 160 && waiting.length && p.z > -152 && !p.fly && (quiet += dt) > 0.35) { quiet = 0; open(waiting[0]); }
       if (room && waiting.length && (quiet += dt) > 1.2) { quiet = 0; open(waiting[0]); }
-      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? [byName.get("Entrance Hall"), byName.get("Great Hall")] : []);
+      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? indoorsFrom(Math.hypot(p.x + 300, p.z + 146)) : []);
       for (const r of seen) if (!r.group && (r === room || room || waiting[0] === r)) open(r);
       for (const r of all) {
         if (!r.group) continue;

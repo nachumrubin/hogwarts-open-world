@@ -9,6 +9,8 @@ const PERIOD = [0.028, 0.13, 1.6], SLIP = [0.03, 0.035, 0.05];
 // On a broom the ground goes by so fast that the wide rings would be drawn many times a second,
 // and each time is felt. They reach well past what is seen, so in the air they may lag behind.
 const GLIDE = [0.028, 0.7, 5], DRIFT = [0.03, 0.1, phone ? 0.4 : 0.27];
+// A phone draws one ring in a picture at the most: the near one every other time, the rest between.
+if (phone) { PERIOD[0] = 0.06; PERIOD[1] = 0.2; PERIOD[2] = 2.4; SLIP[0] = 0.12; }
 const { tan, sqrt, floor, PI } = Math;
 const up = new T.Vector3(0, 1, 0), turn = new T.Matrix4(), back = new T.Matrix4(), at = new T.Vector3(), none = new T.Vector3();
 
@@ -47,7 +49,7 @@ export function shadowRings(csm, camera) {
         const jumped = s.at.distanceTo(camera.position) > s.radius * (i === 2 ? 0.45 : 0.3) || s.facing.dot(csm.lightDirection) < 0.98;
         // Two large rings in one frame would be felt, unless you have just travelled.
         if (!(jumped || age < 0 || moved || age > period[i]) || (busy && i && !jumped)) return;
-        if (i) busy = true;
+        if (i || phone) busy = true;
         s.time = now;
         s.at.copy(camera.position);
         s.facing.copy(csm.lightDirection);
