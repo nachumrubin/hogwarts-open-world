@@ -7,10 +7,11 @@ import { seeded, rand, range, pick } from "../land";
 import { firCrown, oakCrown, heath, meadowGrass, boulder } from "../nature";
 import { treeCards } from "./specimens";
 import { BED, BRIDGE, END, FARMS, LOCH, RIVER, TOWN, TRACK, EDGE, country, lineHeight, riverAt, rough } from "./LineLand";
-import { ballast, backs, board, coachSide, easel, fronts, lightUp, redbrick, station, stock, tarmac, warehouse } from "./LineKit";
+import { ballast, backs, board, easel, fronts, lightUp, mill, stage, redbrick, station, stock, tarmac, warehouse } from "./LineKit";
 import { kingsCross } from "./KingsCross";
 
 const { sin, cos, abs, min, max, hypot, floor, PI, round } = Math;
+let models;
 const X = (u) => TRACK + u, soil = (u, z) => lineHeight(X(u), z);
 const FIR = [0x537364, 0x627660, 0x485d51, 0x5d6b52], OAK = [0x8f9a45, 0xa3963c, 0x77883c, 0xb08a38, 0x6d8040];
 
@@ -59,30 +60,15 @@ function track(u, from, to, parent) {
 function poles(from, to) {
   for (let z = from; z < to; z += 40) {
     const y = soil(-7.6, z);
-    cyl(plain, 0x3f3027, X(-7.6), y + 3.6, z, 0.13, 7.6, 0.7, 6);
-    for (const h of [6.4, 7]) { box(plain, 0x3f3027, X(-7.6), y + h, z, 1.7, 0.12, 0.12); for (const a of [-0.7, 0.7]) { cyl(plain, 0xaaa188, X(-7.6) + a, y + h + 0.13, z, 0.06, 0.18, 1, 5); if (z + 40 < to) rod(plain, 0x242123, X(-7.6) + a, y + h + 0.2, z, X(-7.6) + a, soil(-7.6, z + 40) + h + 0.2, z + 40, 0.022, 1, 3); } }
+    models.place("telegraph-pole", X(-7.6), y - 0.1, z);
+    for (const h of [6.4, 7]) { for (const a of [-0.7, 0.7]) { if (z + 40 < to) rod(plain, 0x242123, X(-7.6) + a, y + h + 0.2, z, X(-7.6) + a, soil(-7.6, z + 40) + h + 0.2, z + 40, 0.022, 1, 3); } }
   }
 }
 function fence(u, from, to) {
   for (let z = from; z < to; z += 4) { const y = soil(u, z), Y = soil(u, z + 4); cyl(plain, 0x6b5b48, X(u), y + 0.5, z, 0.06, 1.3, 1, 5); for (const h of [0.45, 0.95]) rod(plain, 0x7b6a55, X(u), y + h, z, X(u), Y + h, z + 4, 0.03, 1, 4); }
 }
-function signal(u, z, s = 1, off = false) {
-  const e = easel(X(u), BED, z, s > 0 ? PI : 0);
-  e.cyl(plain, 0xe5e1d6, 0, 3.4, 0, 0.12, 6.8, 0.7, 8); e.cyl(plain, 0x23262a, 0, 0.6, 0, 0.19, 1.2, 1, 8); e.cyl(plain, 0x23262a, 0, 6.95, 0, 0.11, 0.3, 0, 6);
-  const a = off ? 0.7 : 0, L = 1.5;
-  e.box(plain, 0xb3261f, -0.1 - (L / 2) * cos(a), 6.2 + (L / 2) * sin(a), 0.12, L, 0.32, 0.04, 0, 0, -a); e.box(plain, 0xf2eee2, -0.1 - L * 0.74 * cos(a), 6.2 + L * 0.74 * sin(a), 0.125, 0.16, 0.325, 0.045, 0, 0, -a);
-  e.box(plain, 0x23262a, 0.22, 6.2, 0.1, 0.3, 0.55, 0.12); e.ball(lit, off ? 0x59ff9a : 0xff4a30, 0.22, 6.2, 0.2, 0.17);
-  for (let h = 1.4; h < 6; h += 0.45) e.box(plain, 0x3a3d40, 0, h, -0.22, 0.34, 0.04, 0.04);
-}
-function signalBox(u, z) {
-  const y = BED, e = easel(X(u), y, z, u < 0 ? PI / 2 : -PI / 2);
-  e.box(redbrick, 0xffffff, 0, 1.3, 0, 7, 3, 3.6); e.box(plain, 0xe6dfca, 0, 3.55, 0, 7.1, 1.6, 3.7);
-  for (let i = -3; i <= 3; i++) { e.plane(lit, 0x59676c, i * 0.98, 3.75, 1.87, 0.84, 1.05); }
-  for (const s of [-1, 1]) for (const i of [-0.9, 0.9]) e.plane(lit, 0x59676c, s * 3.57, 3.75, i, 1.5, 1.05, s * PI / 2);
-  for (const s of [-1, 1]) e.box(slate, 0x777a80, 0, 4.95, s * 1.05, 8, 0.14, 2.5, 0, s * 0.42);
-  e.plane(board("Thistledown", 2.6, 0.5, { field: "#26452f", font: "bold 60px Georgia" }), 0xffffff, 0, 2.92, 1.88, 2.6, 0.5);
-  for (let i = 0; i < 9; i++) e.box(plain, 0x7a5c40, 4 + i * 0.3, 2.5 - i * 0.3, -1, 0.34, 0.08, 1);
-}
+const signal = (u, z, s = 1) => models.place("signal", X(u), BED, z, s > 0 ? PI : 0, 1.3);
+const signalBox = (u, z) => models.place("signal-box", X(u), BED, z, u < 0 ? PI / 2 : -PI / 2, 1.45);
 // The mouth of a tunnel, looking out along `s`. `bores`: where the tracks go in. `top`: how high the wall stands.
 function portal(z, s, bores, left, right, top) {
   const H = top - BED, cuts = [left, ...bores.flatMap((b) => [b - 3.75, b + 3.75]), right];
@@ -106,23 +92,9 @@ const wet = (u, z) => soil(u, z) < 16.4 && z < 2300;
 function heather(from, to, n) {
   for (let i = 0; i < n; i++) { const s = rand() < 0.5 ? -1 : 1, u = s * (5.5 + 70 * rand() ** 1.6), z = range(from, to), h = range(0.4, 1); if (wet(u, z)) continue; plane(rand() < 0.3 ? heath : meadowGrass, pick([0x939453, 0x96994b, 0x737843]), X(u), soil(u, z) + 0.35 * h, z, h * 2.4, h, rand() * PI); }
 }
-function beast(u, z, kind) {
-  const e = easel(X(u), soil(u, z), z, rand() * 2 * PI), graze = rand() < 0.6;
-  if (kind === "sheep") { const c = pick([0xe4ddcb, 0xd8d0bd]); e.ball(plain, c, 0, 0.72, 0, 0.66, 0.66, 1.05); e.ball(plain, c, 0, 0.8, -0.2, 0.7, 0.6, 0.7); e.ball(plain, 0x2c2724, 0, graze ? 0.32 : 0.98, 0.66, 0.24, 0.28, 0.38); for (const a of [-0.18, 0.18]) for (const b of [-0.3, 0.3]) e.cyl(plain, 0x2c2724, a, 0.24, b, 0.045, 0.5, 1, 5); return; }
-  const shaggy = kind === "highland", c = shaggy ? pick([0xa9622c, 0x8c4d22, 0xc08a4e]) : pick([0x3b2a22, 0xe6e0d2, 0x6d3a22, 0x2a2523]);
-  e.ball(plain, c, 0, 1.05, 0, 0.86, 0.95, 1.9); e.ball(plain, c, 0, 1.15, 0.5, 0.8, 0.95, 0.9); e.ball(plain, c, 0, 1.05, -0.6, 0.8, 0.95, 0.8);
-  if (!shaggy && c !== 0x2a2523) e.ball(plain, 0xf0ebe0, 0.08, 1.05, -0.1, 0.84, 0.7, 0.8);
-  const hy = graze ? 0.5 : 1.45; e.rod(plain, c, 0, 1.25, 0.8, 0, hy, 1.3, 0.2, 0.7); e.ball(plain, c, 0, hy, 1.42, 0.34, 0.42, 0.62);
-  if (shaggy) for (const s of [-1, 1]) { e.rod(plain, 0xd8ccae, s * 0.14, hy + 0.14, 1.3, s * 0.55, hy + 0.2, 1.36, 0.035); e.rod(plain, 0xd8ccae, s * 0.55, hy + 0.2, 1.36, s * 0.72, hy + 0.5, 1.4, 0.028, 0.3); }
-  for (const a of [-0.26, 0.26]) for (const b of [-0.62, 0.6]) e.cyl(plain, c, a, 0.36, b, 0.085, 0.76, 0.8, 6);
-}
+const beast = (u, z, kind) => models.place(kind === "highland" ? "highland-cow" : kind, X(u), soil(u, z) - 0.03, z, rand() * 2 * PI, range(0.88, 1.08));
 const herd = (u, z, n, kind, r = 14) => { for (let i = 0; i < n; i++) { const a = rand() * 6.28, q = r * Math.sqrt(rand()); beast(u + cos(a) * q, z + sin(a) * q * 1.3, kind); } };
-function stag(u, z, yaw) {
-  const e = easel(X(u), soil(u, z), z, yaw), c = 0x7a4a2c;
-  e.ball(plain, c, 0, 1.12, 0, 0.5, 0.6, 1.35); e.rod(plain, c, 0, 1.2, 0.5, 0, 1.95, 0.86, 0.17, 0.6); e.ball(plain, c, 0, 2.02, 1, 0.2, 0.24, 0.46); e.ball(plain, 0xd8c8ae, 0, 1.22, -0.66, 0.26, 0.3, 0.16);
-  for (const a of [-0.15, 0.15]) for (const b of [-0.48, 0.44]) e.cyl(plain, c, a, 0.5, b, 0.055, 1.02, 0.7, 5);
-  for (const s of [-1, 1]) { e.rod(plain, 0x6b5138, s * 0.06, 2.1, 0.92, s * 0.36, 2.55, 0.78, 0.028); e.rod(plain, 0x6b5138, s * 0.36, 2.55, 0.78, s * 0.3, 3, 0.86, 0.022, 0.4); e.rod(plain, 0x6b5138, s * 0.2, 2.32, 0.85, s * 0.26, 2.55, 1.06, 0.018, 0.4); e.rod(plain, 0x6b5138, s * 0.34, 2.65, 0.8, s * 0.52, 2.85, 0.84, 0.018, 0.4); }
-}
+const stag = (u, z, yaw) => models.place("stag", X(u), soil(u, z) - 0.03, z, yaw);
 // ---- buildings
 function roof(e, y, w, d, h, tint, over = 0.5, m = slate) { for (const s of [-1, 1]) e.box(m, tint, 0, y + h / 2, (s * d) / 4 + s * over * 0.3, w + over * 2, 0.22, hypot(h, d / 2) + over, 0, s * Math.atan2(h, d / 2)); }
 // A row of small houses, backs to the line if `yaw` turns them so.
@@ -139,6 +111,8 @@ function gasholder(u, z, r, h) {
   for (let i = 0; i < 18; i++) { const a = (i / 18) * 2 * PI, b = ((i + 1) / 18) * 2 * PI, q = (t, k) => [X(u) + r * cos(t), y + k, z + r * sin(t)]; cyl(plain, c, X(u) + r * cos(a), y + h / 2, z + r * sin(a), 0.24, h, 0.8, 7); for (const k of [h * 0.36, h * 0.68, h]) rod(plain, c, ...q(a, k), ...q(b, k), 0.16, 1, 5); rod(plain, c, ...q(a, h * 0.36), ...q(b, h * 0.68), 0.05, 1, 4); rod(plain, c, ...q(b, h * 0.36), ...q(a, h * 0.68), 0.05, 1, 4); }
 }
 function factory(u, z, yaw, w, d, h) {
+  // On one side of the line they are of tarred boards, with a water tank on the roof.
+  if (u < 0) { for (const k of [-1, 1]) models.place("warehouse", X(u + 5), soil(u, z) - 0.3, z + k * 9.4, yaw, [1.05, 0.9, 1.5]); return; }
   const y = soil(u, z), e = easel(X(u), y, z, yaw);
   e.box(redbrick, 0xd2bcae, 0, h / 2 - 0.5, 0, w, h + 1, d);
   for (let i = 0; i < round(w / 13); i++) for (const s of [-1, 1]) e.plane(warehouse, 0xffffff, -w / 2 + 6.5 + (i * (w - 13)) / max(1, round(w / 13) - 1), h / 2, s * (d / 2 + 0.03), 13, h, s > 0 ? 0 : PI);
@@ -147,30 +121,17 @@ function factory(u, z, yaw, w, d, h) {
 }
 function chimney(u, z, h) { const y = soil(u, z); cyl(redbrick, 0xc4a594, X(u), y + h / 2, z, 1.7, h, 0.62, 14); cyl(stock, 0xd9c9ae, X(u), y + h - 0.8, z, 1.25, 1, 1, 14); }
 function farm(u, z, s) {
-  const y = soil(u, z) - 0.1, yaw = s > 0 ? -PI / 2 : PI / 2, e = easel(X(u), y, z, yaw);
-  e.box(stone, 0xd8c8aa, 0, 2.7, 0, 13, 6, 7); roof(e, 5.7, 13, 7, 3.2, 0x7b6c5c);
-  for (const a of [-5.6, 5.6]) { e.box(stone, 0xc4b294, a, 8.6, 0, 1.2, 2.6, 1.6); e.cyl(plain, 0xb0683f, a, 10.2, 0, 0.17, 0.6, 0.8, 8); }
-  for (const h of [1.7, 4.3]) for (const a of [-4.6, -2, 2, 4.6]) { e.box(plain, 0xeae4d4, a, h, 3.52, 1.3, 1.35, 0.08); e.box(plain, 0x38444a, a, h, 3.57, 1.04, 1.1, 0.06); e.box(plain, 0xeae4d4, a, h, 3.6, 0.06, 1.1, 0.06); }
-  e.box(plain, 0x35543f, 0, 1.1, 3.55, 1.1, 2.2, 0.12);
-  // The barn.
-  const b = easel(X(u + s * 3), soil(u + s * 3, z + 24), z + 24, yaw + PI / 2);
-  b.box(plain, 0x7a3a2a, 0, 2.6, 0, 15, 5.6, 9); roof(b, 5.4, 15, 9, 3.6, 0x6d6257); for (let i = -7; i <= 7; i++) b.box(plain, 0x6a3123, i, 2.6, 4.53, 0.07, 5.4, 0.05); b.box(plain, 0x241c18, 0, 2, 4.54, 4, 4, 0.06);
-  for (let k = 0; k < 3; k++) for (const q of [-1, 1]) b.box(plain, 0x7a3a2a, q * 7.4, 5.8 + k * 1.1, 0, 0.3, 1.2, 7 - k * 2.4);
+  const y = soil(u, z) - 0.15, yaw = s > 0 ? -PI / 2 : PI / 2;
+  models.place("farmhouse", X(u), y, z, yaw); models.place("barn", X(u + s * 3), soil(u + s * 3, z + 24) - 0.15, z + 24, yaw - 0.3);
   for (let i = 0; i < 5; i++) tree(u + range(-6, 14) * s, z - range(10, 22), range(9, 14), false);
   boxWall(u - s * 9, z - 14, z + 34);
 }
 function boxWall(u, from, to) { for (let z = from; z < to; z += 4) box(stone, 0xb5ab98, X(u), soil(u, z + 2) + 0.35, z + 2, 0.45, 1.3, 4.1); }
 let sails;
-function windmill(u, z, root) {
-  const y = soil(u, z);
-  cyl(plain, 0xe9e4d6, X(u), y + 6, z, 3.6, 13, 0.68, 14); cyl(plain, 0x3a3431, X(u), y + 13.4, z, 2.8, 2.2, 0.35, 14); cyl(plain, 0x6a5240, X(u), y + 4.6, z, 4.4, 0.2, 1, 16);
-  for (const [a, h] of [[0, 2], [0.5, 7], [-0.5, 10]]) box(plain, 0x31393d, X(u) + (u > 0 ? -1 : 1) * (3.2 - h * 0.09), y + h, z + a, 0.3, 1.4, 0.9);
-  const s = new T.Group(), side = u > 0 ? -1 : 1; s.position.set(X(u) + side * 3.1, y + 13.2, z); s.rotation.y = (side * PI) / 2;
-  return () => { for (let i = 0; i < 4; i++) { const a = (i * PI) / 2; box(plain, 0x57483a, -sin(a) * 4.2, cos(a) * 4.2, 0, 0.18, 8.6, 0.14, 0, 0, a); for (let k = 0; k < 8; k++) box(plain, 0xf0ebdd, -sin(a) * (1.7 + k * 0.85) + cos(a) * 0.68, cos(a) * (1.7 + k * 0.85) + sin(a) * 0.68, 0, 1.2, 0.72, 0.05, 0, 0, a); } flush(true, s); root.add(s); sails = s; };
-}
+const windmill = (u, z, root) => mill(root, X(u), soil(u, z) - 0.2, z, u > 0 ? -PI / 2 + 0.25 : PI / 2 - 0.25).then((s) => { sails = s; }).catch((e) => console.warn("No windmill", e));
 function ruin(u, z) {
   const y = soil(u, z);
-  for (let i = 0; i < 22; i++) { const a = (i / 22) * 2 * PI, h = 9 + 6 * sin(a * 1.0 + 1) + 2 * sin(a * 3.1); box(stone, 0x9d9789, X(u) + 5 * cos(a), y + h / 2 - 1, z + 5 * sin(a), 1.7, h, 1.5, -a + PI / 2); if (i % 5 === 1) box(plain, 0x1a1816, X(u) + 5.05 * cos(a), y + 4.5, z + 5.05 * sin(a), 0.5, 1.7, 1.6, -a + PI / 2); }
+  models.place("ruined-tower", X(u), y - 0.4, z, u > 0 ? -PI / 2 : PI / 2, 1.3);
   box(stone, 0x9d9789, X(u) + 13, y + 1.6, z + 2, 16, 5, 1.6, 0.2); box(stone, 0x8f8a7e, X(u) + 21, y + 2.6, z + 6, 1.6, 7, 9, 0.2);
   for (let i = 0; i < 16; i++) { const a = rand() * 6.28, r = range(6, 18), s = range(0.6, 1.9); boulder(X(u) + r * cos(a), soil(u + r * cos(a), z + r * sin(a)), z + r * sin(a), s, s * 0.7, s); }
 }
@@ -182,10 +143,7 @@ function halt(z) {
     for (const k of [-12, 12]) { const e = easel(X(s * 6.6), BED + 1.05, z + k, s > 0 ? -PI / 2 : PI / 2); e.box(plain, 0x35543f, 0, 0.45, 0, 2.4, 0.08, 0.5); e.box(plain, 0x35543f, 0, 0.85, -0.28, 2.4, 0.5, 0.07); for (const a of [-1, 1]) e.box(plain, 0x2a2d2c, a, 0.22, 0, 0.09, 0.45, 0.5); e.cyl(plain, 0x26452f, 3, 1.7, 0, 0.06, 3.4, 0.7, 7); e.ball(lit, 0xffdf9c, 3, 3.5, 0, 0.42); }
     fence(s * 8.3, z - 32, z + 32);
   }
-  const e = easel(X(14.4), soil(14.4, z) + 0.7, z, -PI / 2);
-  e.box(redbrick, 0xffffff, 0, 2, 0, 20, 4.6, 7); for (const s of [-1, 1]) for (const a of [-5, 5]) e.plane(station, 0xffffff, a, 2.1, s * 3.54, 10, 4.4, s > 0 ? 0 : PI);
-  roof(e, 4.3, 20, 7, 2.8, 0x62656c); for (const a of [-8, 8]) { e.box(redbrick, 0xffffff, a, 7, 0, 1, 2.4, 1.4); }
-  e.box(slate, 0x70737a, 0, 3.7, 5, 20, 0.12, 3.4, 0, 0.14); for (let i = 0; i < 40; i++) e.box(plain, 0xf0ebdd, -9.75 + i * 0.5, 3.3, 6.68, 0.32, 0.5, 0.04); for (const a of [-9, -3, 3, 9]) e.cyl(plain, 0x26452f, a, 1.7, 6.4, 0.08, 3.4, 1, 8);
+  models.place("country-station", X(16.6), soil(16.6, z) + 0.2, z, -PI / 2); models.place("station-clock", X(-6.4), BED + 1.05, z - 6, PI / 2, 0.9);
   // The footbridge.
   const f = z + 26; for (const s of [-1, 1]) for (const q of [-1, 1]) box(plain, 0x35543f, X(s * 6.6), BED + 3.9, f + q * 0.9, 0.24, 6, 0.24); box(plain, 0x4c5d52, X(0), BED + 6.8, f, 14.4, 0.2, 2); for (const q of [-1, 1]) box(plain, 0x35543f, X(0), BED + 7.5, f + q, 14.4, 1.2, 0.08);
 }
@@ -234,16 +192,16 @@ const PIECES = [
       for (let z = FARMS[0] + LONG / 2; z < FARMS[1]; z += LONG) if (near(z)) for (const u of [68, 170]) {
         const f = crop(s * u, z).kind;
         if (f === "pasture") herd(s * (u - 14), z, 9, rand() < 0.62 ? "sheep" : "cow", 30);
-        if (f === "stubble") for (let i = 0; i < 16; i++) { const a = s * (u + range(-40, 40)), b = z + range(-46, 46), q = rand() * PI; const e = easel(X(a), soil(a, b), b, q); e.rod(plain, 0xc9a552, -0.65, 0.72, 0, 0.65, 0.72, 0, 0.74, 1, 14); }
+        if (f === "stubble") for (let i = 0; i < 16; i++) { const a = s * (u + range(-40, 40)), b = z + range(-46, 46), q = rand() * PI; models.place("hay-bale", X(a), soil(a, b) - 0.04, b, q); }
         if (f === "wheat" || f === "meadow") for (let i = 0; i < 260; i++) { const a = s * (u + range(-48, 48)), b = z + range(-54, 54), h = range(0.6, 0.95); plane(meadowGrass, f === "wheat" ? 0xe0bd62 : 0xa7ae55, X(a), soil(a, b) + 0.3 * h, b, h * 2.6, h, rand() * PI); }
       }
       // Copses on the hills.
       for (let i = 0; i < 90; i++) { const u = s * range(232, 420), z = range(from, to); if (rough(u * 0.02, z * 0.02) > 0.55) tree(u, z, range(10, 17), rand() < 0.25); }
     }
-    if (near(2560)) farm(62, 2520, 1);
+    if (near(2560)) { farm(62, 2520, 1); models.place("shed", X(46), soil(46, 2572) - 0.1, 2572, 0.5); }
     if (near(2400)) farm(-88, 2402, -1);
-    if (near(2884)) { halt(2884); signalBox(-8.6, 2952); signal(3.7, 2830, 1, true); signal(-3.7, 2960, -1, true); }
-    if (near(3180)) { const s = windmill(76, 3172, root); flush(true, root); s(); farm(-70, 3090, -1); }
+    if (near(2884)) { halt(2884); signalBox(-11.4, 2952); models.place("shed", X(-17), soil(-17, 2925) - 0.1, 2925, PI / 2); signal(3.7, 2830, 1, true); signal(-3.7, 2960, -1, true); }
+    if (near(3180)) { windmill(76, 3172, root); farm(-70, 3090, -1); }
     if (near(3700)) { farm(74, 3690, 1); for (let i = 0; i < 9; i++) cottage(range(-105, -52), 3560 + i * 21); church(-88, 3640); signal(3.7, 3800, 1, true); }
   }]; }),
   [3990, 4300, (root) => town(root, 3990, 4300)],
@@ -262,19 +220,13 @@ const PIECES = [
     for (const [u, w] of [[-44, 1], [110, -1]]) for (let i = 0; i < 3; i++) terrace(X(u), BED + 11.4, 4732 + i * 56, (w * PI) / 2, 5, i % 2 ? fronts : backs, { high: 9 });
     for (const [u, w] of [[-44, 1], [110, -1]]) box(plain, 0x6a645a, X(u - w * 2), BED + 5, 4790, 18, 12.6, 190);
     // Two spare trains, and a gantry of signals.
-    coaches(14, 4790, 3); coaches(27, 4774, 4);
+    train(models, "railcar", "railcar", 14, 4790, 3); train(models, "diesel", "green-coach", 27, 4774, 4); models.place("shed", X(39.6), BED, 4835, PI / 2);
     for (const z of [4742, 4860]) { for (const u of [-5.5, 45.5, 60, 74.5]) cyl(plain, 0x3a3f42, X(u), BED + 4, z, 0.2, 8, 1, 8); box(plain, 0x3a3f42, X(34.5), BED + 7.7, z, 80, 0.5, 0.5); for (const u of [0, 14, 27, 52, 68]) { box(plain, 0x17191b, X(u), BED + 6.8, z + 0.3, 0.6, 1.5, 0.2); ball(lit, u === 0 ? 0x59ff9a : 0xff4a30, X(u), BED + 6.8 + (u === 0 ? 0.3 : -0.3), z + 0.42, 0.24); } }
     signalBox(-21, 4830);
   }],
 ];
-export function coaches(u, z, n) { for (let i = 0; i < n; i++) coach(easel(X(u), BED, z + i * 20.6), i === 0 ? -1 : i === n - 1 ? 1 : 0); }
-// One coach of an ordinary train. `end`: which end, if either, the driver sits in.
-export function coach(e, end) {
-  e.box(plain, 0x2b2e31, 0, 0.85, 0, 2.7, 0.5, 19); for (const s of [-1, 1]) e.plane(coachSide, 0xffffff, s * 1.42, 2.45, 0, 20, 2.55, (s * PI) / 2);
-  e.box(plain, 0xb9b8b2, 0, 2.45, 0, 2.8, 2.5, 19.96); e.box(plain, 0x8f9193, 0, 3.78, 0, 2.6, 0.24, 19.9); e.box(plain, 0x7e8082, 0, 3.94, 0, 1.9, 0.14, 19.8);
-  for (const q of [-6.6, 6.6]) for (const k of [-1, 1]) { e.rod(plain, 0x1d1f21, -1, 0.56, q + k * 1.1, 1, 0.56, q + k * 1.1, 0.42, 1, 14); }
-  if (end) { const z = end * 10; e.box(plain, 0xd9b22c, 0, 2, z, 2.8, 1.6, 0.14); e.box(plain, 0xd9d7cf, 0, 3.3, z, 2.8, 0.9, 0.12); e.box(plain, 0x20262a, 0, 3.05, z + end * 0.08, 2.4, 0.85, 0.06); e.box(plain, 0xd9d7cf, 0, 3.05, z + end * 0.1, 0.1, 0.85, 0.06); for (const s of [-1, 1]) { e.ball(lit, 0xfff1c4, s * 0.95, 1.7, z + end * 0.08, 0.26, 0.26, 0.14); e.rod(plain, 0x222426, s * 0.86, 1.05, z, s * 0.86, 1.05, z + end * 0.6, 0.12, 1, 10); e.rod(plain, 0x3a3d40, s * 0.86, 1.05, z + end * 0.56, s * 0.86, 1.05, z + end * 0.62, 0.25, 1, 14); } }
-}
+// An ordinary train, with an engine at either end.
+export function train(models, engine, coach, u, z, n, back = 1) { for (let i = 0; i < n; i++) { const last = i === n - 1; models.place(i && !last ? coach : engine, X(u), BED + 0.53, z + back * i * 20.3, last ? 0 : PI); } }
 function cottage(u, z) { const e = easel(X(u), soil(u, z), z, rand() < 0.5 ? PI / 2 : PI / 2 + range(-0.5, 0.5)); const w = range(8, 11); e.box(plain, pick([0xe6dcc4, 0xd9cdb4, 0xcfb995]), 0, 1.8, 0, w, 5, 6); roof(e, 4.2, w, 6, 3, pick([0x7b5a42, 0x6f6257, 0x8a5038])); e.box(redbrick, 0xffffff, w * 0.36, 7, 0, 0.9, 2.4, 0.9); for (const s of [-1, 1]) for (const a of [-0.3, 0.3]) e.box(plain, 0x39454b, a * w, 2.2, s * 3.02, 1.2, 1.2, 0.08); e.box(plain, 0x35543f, 0, 1.1, 3.03, 1, 2.1, 0.08); tree(u + range(9, 14), z + 4, range(7, 12), false); }
 function church(u, z) { const y = soil(u, z), e = easel(X(u), y, z, 0.2); e.box(stone, 0xbfb5a0, 0, 4, 0, 9, 10, 20); for (const s of [-1, 1]) e.box(slate, 0x666a70, s * 2.5, 10.4, 0, 6.6, 0.3, 21, 0, 0, -s * 0.72); e.box(stone, 0xc6bca6, 0, 9, 13, 7, 19, 7); for (let i = 0; i < 4; i++) e.box(stone, 0xc6bca6, [-3, 3, -3, 3][i], 19.2, 13 + [-3, -3, 3, 3][i], 1, 1.8, 1); e.cyl(slate, 0x5f646a, 0, 23.4, 13, 3.4, 10, 0, 8); for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) e.box(plain, 0x2a3036, s * 4.52, 4.4, i * 3.6, 0.1, 4, 1.2); }
 function town(root, from, to) {
@@ -285,7 +237,7 @@ function town(root, from, to) {
     for (let z = from + 26; z < min(to, 4590); z += 56) {
       const y = soil(s * 40, z);
       if (rough(z * 0.31, s * 7) < 0.24) { factory(s * 40, z, PI / 2, 40, 24, 15); if (z % 3 < 2) chimney(s * 26, z + 24, range(26, 36)); }
-      else { terrace(X(s * 24), y, z, (s < 0 ? 1 : -1) * PI / 2, 5, backs); for (let k = 0; k < 6; k++) { const a = z - 24 + k * 9.6; box(stock, 0xb7a88c, X(s * 15.6), y + 0.8, a, 8.6, 1.9, 0.24); if (rand() < 0.5) box(plain, pick([0x5b4a3a, 0x43544a, 0x6b5540]), X(s * 13.4), y + 1, a + 2, 2.2, 2.2, 2); if (rand() < 0.6) { const l = pick([0xe8e4da, 0xb7c7d6, 0xd9a7a0]); box(plain, l, X(s * 16.4), y + 1.6, a + 4, 0.04, 0.9, 1.4); box(plain, 0xf0ece2, X(s * 16.4), y + 1.7, a + 6, 0.04, 0.7, 0.9); rod(plain, 0xdddddd, X(s * 16.4), y + 2.1, a, X(s * 16.4), y + 2.1, a + 9, 0.012, 1, 3); } if (rand() < 0.35) tree(s * 17.5, a + 6, range(5, 8), false); } }
+      else { if (round(z / 56) % 2) models.place("terraced-houses", X(s * 25), y - 0.1, z, (s < 0 ? 1 : -1) * PI / 2, [1.16, 0.92, 0.85]); else terrace(X(s * 24), y, z, (s < 0 ? 1 : -1) * PI / 2, 5, backs); for (let k = 0; k < 6; k++) { const a = z - 24 + k * 9.6; box(stock, 0xb7a88c, X(s * 15.6), y + 0.8, a, 8.6, 1.9, 0.24); if (rand() < 0.5) box(plain, pick([0x5b4a3a, 0x43544a, 0x6b5540]), X(s * 13.4), y + 1, a + 2, 2.2, 2.2, 2); if (rand() < 0.6) { const l = pick([0xe8e4da, 0xb7c7d6, 0xd9a7a0]); box(plain, l, X(s * 16.4), y + 1.6, a + 4, 0.04, 0.9, 1.4); box(plain, 0xf0ece2, X(s * 16.4), y + 1.7, a + 6, 0.04, 0.7, 0.9); rod(plain, 0xdddddd, X(s * 16.4), y + 2.1, a, X(s * 16.4), y + 2.1, a + 9, 0.012, 1, 3); } if (rand() < 0.35) tree(s * 17.5, a + 6, range(5, 8), false); } }
       box(tarmac, 0xffffff, X(s * 36), y - 0.05, z, 7, 0.3, 57);
       for (let k = 0; k < 4; k++) terrace(X(s * (48 + k * 26)), y, z + (k % 2) * 6, ((k % 2 ? 1 : -1) * s * -PI) / 2, 5, k % 2 ? backs : fronts, { high: k === 3 ? 9 : 6.4 });
       if (rand() < 0.4) chimney(s * range(130, 170), z, range(24, 40));
@@ -296,6 +248,7 @@ function town(root, from, to) {
 
 export function line() {
   const root = new T.Group(); root.name = "Highland Railway south"; scene.add(root);
+  models = stage(root);
   const made = [], king = kingsCross(root);
   // Water: the loch and the river, calm and dark, with the sky's colour in them.
   const pond = new T.MeshPhongMaterial({ color: 0x33464f, specular: 0x9fb4bf, shininess: 70, transparent: true, opacity: 0.9 }); pond.userData.dry = true;
@@ -323,6 +276,7 @@ export function line() {
       for (const { g, from, to } of made) g.visible = z > from - 1150 && z < to + 1150;
       loch.visible = abs(z - 1720) < 1300; river.visible = abs(z - 2132) < 1200;
       if (sails) sails.rotation.z += dt * 0.5;
+      models.update();
       king.update(dt, p);
     },
   };

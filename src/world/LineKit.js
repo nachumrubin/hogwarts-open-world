@@ -1,6 +1,6 @@
 // Materials and drawing tools shared by the railway's country and King's Cross.
 import * as T from "three";
-import { box as kitBox, ball as kitBall, cyl as kitCyl, rod as kitRod, plane as kitPlane, add, paint, surface, plain, lit, lampPower } from "../kit";
+import { camera, clock, box as kitBox, ball as kitBall, cyl as kitCyl, rod as kitRod, plane as kitPlane, add, paint, surface, plain, lit, lampPower } from "../kit";
 import { fetchModel } from "../castle/Served";
 import { rand, range, seeded } from "../land";
 import { TRACK, END } from "./LineLand";
@@ -8,7 +8,7 @@ import { TRACK, END } from "./LineLand";
 const { sin, cos, hypot, PI } = Math;
 export { plain, lit };
 // Models that have arrived. Each takes the place of the drawing of the same name.
-export const MODELS = new Set();
+export const MODELS = new Set(["luggage-cart", "platform-bench", "platform-lamp", "ticket-booth", "buffer-stop", "phone-box", "post-box", "london-taxi", "london-bus"]);
 const tiled = (w, h, draw) => { const t = seeded(733, () => paint(w, h, draw)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
 const speckle = (g, w, h, n, k = 14) => { for (let i = 0; i < n; i++) { g.fillStyle = rand() < 0.5 ? `rgba(0,0,0,${rand() * k / 100})` : `rgba(255,255,255,${rand() * k / 140})`; g.fillRect(rand() * w, rand() * h, range(1, 4), range(1, 3)); } };
 const bricks = (hue, spread) => (g, w, h) => {
@@ -75,12 +75,6 @@ export const station = front(512, 256, (g, w, h, s) => {
   for (const x of [40, 150, 330, 436]) { sash(g, s, x, 78, 44, 96); g.fillStyle = "#d9cfb6"; g.fillRect(x - 10, 58, 64, 12); }
   g.fillStyle = "#e6dfcc"; g.fillRect(226, 56, 72, 200); g.fillStyle = "#23493a"; g.fillRect(236, 78, 52, 178); g.fillStyle = "#d9cfb6"; g.fillRect(0, 226, w, 30); g.fillRect(0, 0, w, 14);
 });
-// A side of a commuter coach: windows, doors and a stripe.
-export const coachSide = front(1024, 160, (g, w, h, s) => {
-  g.fillStyle = "#d9d7cf"; g.fillRect(0, 0, w, h); g.fillStyle = "#23406f"; g.fillRect(0, 96, w, 64); g.fillStyle = "#b8322c"; g.fillRect(0, 90, w, 7);
-  for (let i = 0; i < 10; i++) { const x = 26 + i * 100, door = i === 2 || i === 7; if (door) { g.fillStyle = "#8d9294"; g.fillRect(x - 4, 14, 84, 140); g.fillStyle = "#23292c"; g.fillRect(x + 4, 26, 30, 62); g.fillRect(x + 42, 26, 30, 62); g.fillRect(x + 37, 14, 2, 140); } else { g.fillStyle = "#23292c"; g.fillRect(x, 28, 76, 52); g.fillStyle = "rgba(170,190,200,.25)"; g.fillRect(x, 28, 76, 20); s.push([x, 28, 76, 52]); s.push([x, 28, 76, 52]); } }
-  g.fillStyle = "rgba(40,34,28,.35)"; g.fillRect(0, 146, w, 14);
-});
 
 const names = new Map();
 export function board(text, w, h, { ink = "#f3efe2", field = "#173a5e", edge = ink, font = "bold 74px Arial, Helvetica, sans-serif" } = {}) {
@@ -110,30 +104,78 @@ export function easel(x, y, z, yaw = 0) {
     add: (g, m, k, a, h, b, w = 1, t = 1, d = 1, ry = 0, rx = 0, rz = 0) => add(g, m, k, X(a, b), y + h, Z(a, b), w, t, d, yaw + ry, rx, rz),
   };
 }
-// Real models, set down where they are listed: [kind, x, y, z, yaw, size]. Fetched as somebody comes near.
-export function stage(root, reach = 130) {
-  const list = [];
+// Real models, set down where they are listed. All of a kind are drawn together, plainer the
+// farther off they are, and are fetched when somebody first comes near. `s`: a size, or three.
+const spot = new T.Object3D();
+export function stage(root) {
+  const kinds = new Map(); let next = 0;
+  async function fetch(k, kind) {
+    const levels = []; let near, far;
+    (await fetchModel(kind)).scene.traverse((m) => { if (m.isMesh) levels[+m.name.slice(1)] = m; });
+    near = dress(levels[0], kind, "near"); far = levels[2] ? dress(levels[2], kind, "far") : near;
+    levels[0].geometry.computeBoundingSphere(); k.r = levels[0].geometry.boundingSphere.radius; k.levels = levels.map((m, l) => [m.geometry, l < 2 ? near : far]);
+  }
+  function make(k, kind) {
+    for (const o of k.meshes ?? []) { root.remove(o); o.dispose(); }
+    k.room = k.items.length;
+    k.meshes = k.levels.map(([g, m], l) => { const o = new T.InstancedMesh(g, m, k.room); o.name = kind; o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = l < 2; root.add(o); return o; });
+  }
   return {
-    place: (kind, x, y, z, yaw = 0, s = 1) => list.push({ kind, x, y, z, yaw, s }),
-    update(p) {
-      for (const a of list) {
-        const d = hypot(p.x - a.x, p.z - a.z);
-        if (!a.state && d < reach) {
-          a.state = 1;
-          fetchModel(a.kind).then(({ scene: model }) => {
-            const o = (a.object = new T.LOD()), far = [0, 9, 26];
-            model.traverse((m) => { if (!m.isMesh) return; const l = +m.name.slice(1), copy = new T.Mesh(m.geometry, dress(m, a.kind)); copy.castShadow = copy.receiveShadow = l < 2; o.addLevel(copy, far[l]); });
-            o.position.set(a.x, a.y, a.z); o.rotation.y = a.yaw; o.scale.setScalar(a.s); root.add(o);
-          }).catch((e) => { a.state = 0; console.warn("Left out", a.kind, e); });
+    place(kind, x, y, z, yaw = 0, s = 1) {
+      if (!kinds.has(kind)) kinds.set(kind, { items: [], state: 0 });
+      spot.position.set(x, y, z); spot.rotation.set(0, yaw, 0); if (s.length) spot.scale.set(...s); else spot.scale.setScalar(s); spot.updateMatrix();
+      kinds.get(kind).items.push({ x, y, z, size: s.length ? Math.max(...s) : s, m: spot.matrix.clone() });
+    },
+    update() {
+      const t = performance.now(); if (t < next && next - t < 1000) return; next = t + 180;
+      const eye = camera.position, ox = root.position.x, oz = root.position.z;
+      for (const [kind, k] of kinds) {
+        const r = k.r ?? 6, sees = Math.min(1000, Math.max(130, 110 * r)), full = [0, 0, 0];
+        if (k.levels && k.room !== k.items.length) make(k, kind);
+        for (const a of k.items) {
+          const d = hypot(eye.x - a.x - ox, eye.y - a.y, eye.z - a.z - oz); if (d > sees * a.size) continue;
+          if (!k.levels) { if (!k.state && t > (k.retry ?? 0)) { k.state = 1; fetch(k, kind).catch((e) => { k.state = 0; k.retry = t + 8000; console.warn("Left out", kind, e); }); } break; }
+          const R = r * a.size, l = Math.min(k.levels.length - 1, d < Math.min(8 * R, 18 + R) ? 0 : d < Math.min(24 * R, 50 + 4 * R) ? (WHOLE.has(kind) ? 0 : 1) : 2);
+          k.meshes[l].setMatrixAt(full[l]++, a.m);
         }
-        if (a.object) a.object.visible = d < reach + 20;
+        k.meshes?.forEach((o, l) => { o.count = full[l]; o.visible = full[l] > 0; o.instanceMatrix.needsUpdate = true; });
       }
     },
   };
 }
+// Plain walls show it when they are simplified, so these keep their full shape until they are far away.
+const WHOLE = new Set(["signal-box", "barn", "farmhouse", "ruined-tower", "warehouse", "shed", "country-station"]);
+// Some came out of the workshop too dark for the open air.
+const LIGHTER = { windmill: 2.1, "hay-bale": 1.7, warehouse: 1.6, "signal-box": [0.62, 0.72, 0.85], barn: 1.5, "telegraph-pole": 1.2 };
+// Beasts at grass put their heads down now and then: where the neck starts (up, ahead), and how far it goes.
+const GRAZE = { cow: [1.1, 0.62, 1.05], sheep: [0.72, 0.26, 1], "highland-cow": [0.85, 0.42, 0.6] };
 const wardrobe = new Map();
-function dress(m, kind) {
-  const key = kind + m.name;
-  if (!wardrobe.has(key)) wardrobe.set(key, new T.MeshStandardMaterial({ map: m.geometry.attributes.color ? null : m.material.map, vertexColors: !!m.geometry.attributes.color, roughness: 0.8, side: kind === "owlcage" ? T.DoubleSide : T.FrontSide }));
+function dress(o, kind, which) {
+  const key = kind + which;
+  if (!wardrobe.has(key)) {
+    const m = new T.MeshStandardMaterial({ map: o.geometry.attributes.color ? null : o.material.map, vertexColors: !!o.geometry.attributes.color, roughness: 0.8, side: kind === "owlcage" ? T.DoubleSide : T.FrontSide });
+    if (m.map) m.map.anisotropy = 4;
+    m.color.set(...[LIGHTER[kind] ?? 1].flat().concat(LIGHTER[kind] ?? 1, LIGHTER[kind] ?? 1).slice(0, 3));
+    const g = GRAZE[kind];
+    if (g) {
+      m.onBeforeCompile = (s) => {
+        s.uniforms.grazing = clock;
+        s.vertexShader = "uniform float grazing;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+ {float who=instanceMatrix[3].x*1.7+instanceMatrix[3].z*.9,down=smoothstep(-.35,.15,sin(grazing*.13+who)),a=(${g[2].toFixed(2)}*down+.05*sin(grazing*2.3+who)*down+.06*sin(grazing*.5+who))*smoothstep(${g[1].toFixed(2)},${(g[1] * 1.7).toFixed(2)},position.z);
+ vec2 q=position.yz-vec2(${g[0].toFixed(2)},${g[1].toFixed(2)});float c=cos(a),n=sin(a);transformed.yz=vec2(${g[0].toFixed(2)},${g[1].toFixed(2)})+vec2(q.x*c-q.y*n,q.x*n+q.y*c);}`);
+      };
+      m.customProgramCacheKey = () => "grazing " + kind;
+    }
+    wardrobe.set(key, m);
+  }
   return wardrobe.get(key);
+}
+// The windmill, with its sails cut free of it so the wind can have them. Gives back what turns.
+export async function mill(root, x, y, z, yaw) {
+  const o = new T.Group(), sails = new T.Group(), hub = [0, 10]; o.position.set(x, y, z); o.rotation.y = yaw; root.add(o); sails.position.set(hub[0], hub[1], 0); o.add(sails);
+  let part; (await fetchModel("windmill")).scene.traverse((m) => { if (m.name === "L0") part = m; });
+  const g = part.geometry, at = g.attributes.position, body = [], vanes = [], ix = g.index.array;
+  for (let i = 0; i < ix.length; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; (t.every((v) => at.getZ(v) > 2.85 && at.getY(v) > 3.4) ? vanes : body).push(...t); }
+  for (const [to, index, off] of [[o, body, [0, 0]], [sails, vanes, hub]]) { const own = g.clone(); own.setIndex(index); if (off[1]) own.translate(-off[0], -off[1], 0); const m = new T.Mesh(own, dress(part, "windmill", "near")); m.castShadow = true; to.add(m); }
+  return sails;
 }
