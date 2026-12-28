@@ -6,6 +6,7 @@ import { getHeightAt } from "./TerrainManager";
 import { clearings } from "../refuges";
 import { openness } from "./SanctuaryLand";
 import { den, gloom } from "./HollowLand";
+import { streamX } from "./layout";
 
 const { sin, hypot, min, max } = Math;
 export const smooth = (a, b, x) => {
@@ -39,7 +40,9 @@ const near = (x, z) => {
 export function canopy(x, z) {
   const w = wood(x, z);
   if (!w) return 0;
-  return w * smooth(2, 38, depth(x, z)) * (1 - 0.94 * openness(x, z)) * (1 - 0.52 * glades(x, z)) *
+  // The stream keeps a way open to the sky.
+  const cut = z > -650 && z < 145 ? 1 - 0.62 * smooth(20, 7, Math.abs(x - streamX(z))) : 1;
+  return cut * w * smooth(2, 38, depth(x, z)) * (1 - 0.94 * openness(x, z)) * (1 - 0.52 * glades(x, z)) *
     (1 - 0.34 * bog(x, z)) * (1 - 0.45 * near(x, z)) * 0.86;
 }
 // The gloom at a point: the hollow is darkest, and it lifts above the treetops.

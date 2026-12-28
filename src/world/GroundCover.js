@@ -110,7 +110,7 @@ export const groundStart = `
  gx_=dFdx(uv);gy_=dFdy(uv);
  float wa=wander(uv*.043),wb=wander(uv.yx*.21+7.),wc=wander(uv*.9+3.);
  vec3 lie=inverseTransformDirection(vNormal,viewMatrix);
- float slope=abs(lie.y),rise=(a.r-.08)*9.;
+ float slope=abs(lie.y),rise=(a.r-.08)*9.,swell=0.;
 `;
 // Open country: turf, bald heath and scree in place of a single grass.
 export const openCountry = `
@@ -122,6 +122,14 @@ export const openCountry = `
  meadow*=mix(vec3(1.),mix(vec3(.84,.97,.9),vec3(1.32,1.06,.92),smoothstep(.3,.75,wb*.6+wa*.4)),laid);
  lay(meadow,rise,${HEATH},uv,.105,wb,vec3(.049,.074,.135),smoothstep(.62,.86,wa*.55+wc*.45)*.8);
  lay(meadow,rise,${SCREE},uv,.33,wc,vec3(.088,.086,.078),smoothstep(.93,.84,slope+(wc-.5)*.07));
+ // Tussocks and hollows a few paces across. They are read from two of the scans' own heights,
+ // and shade the hills far beyond where single stones can be made out.
+ float afar=length(vViewPosition);
+ if(afar<260.){
+  vec4 q1_=scan(${SCREE},uv*.052),q2_=scan(${MOSSROCK},turn_*uv*.021);
+  swell=(q1_.a*4.2+q2_.a*3.6)*(1.-smoothstep(90.,260.,afar))*laid*(1.-.7*gd.z)*smoothstep(.8,3.,wp.y);
+  meadow*=clamp(1.+swell*.022,.62,1.4);
+ }
  base=mix(meadow,base,mix(1.,gd.z*.75,laid));
 `;
 // Trails between the towns are stony, with worn grass along both edges.
@@ -241,11 +249,12 @@ export const village = `
 export const relief = `
  {
   float fade=laid*(1.-smoothstep(9.,38.,length(vViewPosition)));
-  if(fade>0.){
+  float wide_=laid*step(.001,abs(swell))*(1.-paved);
+  if(fade>0.||wide_>0.){
    vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
    vec3 r1=cross(sy,normal),r2=cross(normal,sx);
    float det=dot(sx,r1);
-   vec3 grad=sign(det)*(dFdx(rise)*r1+dFdy(rise)*r2)*.01*fade;
+   vec3 grad=sign(det)*((dFdx(rise)*r1+dFdy(rise)*r2)*fade+(dFdx(swell)*r1+dFdy(swell)*r2)*wide_)*.01;
    normal=normalize(abs(det)*normal-clamp(grad,-abs(det)*1.2,abs(det)*1.2));
   }
  }

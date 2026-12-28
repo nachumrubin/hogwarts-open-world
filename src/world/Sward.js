@@ -100,8 +100,8 @@ function growth() {
 }
 
 // Where nothing wild grows: floors, streets, courts, water and the forest, which has growth of its own.
-const yard = (x, z) => hypot(x - hut.x, z - hut.z) < 36;
-function open(x, z) {
+export const yard = (x, z) => hypot(x - hut.x, z - hut.z) < 36;
+export function open(x, z) {
   if (yard(x, z)) { if (hypot(x - hut.x, z - hut.z) < 6.6) return false; }
   else if (reserved(x, z)) return false;
   return !(townland(x, z) || cleared(x, z) || bridge(x, z) || onStationPlatform(x, z) || scorched(x, z, 1) || abs(x + 765) < 4.4);

@@ -6,6 +6,7 @@ import { register, nearTree, reserved } from "./WorldPopulator";
 import { ancients, TALL } from "./AncientTrees";
 import { thicket } from "./Thicket";
 import { sward } from "./Sward";
+import { wilds } from "./Wild";
 import { witchflora } from "./Witchflora";
 import { scorched } from "./Lair";
 import { cleared } from "./SanctuaryLand";
@@ -52,7 +53,7 @@ function plant() {
         const r = (fir ? 1.08 : 1.75) * s * wide;
         // On a steep bank the roots would reach across the trail below.
         const way = path(x, z);
-        if (way < r + 1.9 || (steep > 0.45 && way < r + 9) || (z > -655 && z < 150 && abs(x - streamX(z)) < r + 5.5)) continue;
+        if (way < r + 1.9 || (steep > 0.45 && way < r + 9) || (z > -655 && z < 150 && abs(x - streamX(z)) < r + 10)) continue;
         if (nearTree(x, z, (t, q) => q < (t.r + r + (t.type === "ancient" ? 2.6 : 3.2)) ** 2)) continue;
         // Mostly sombre greens. A few old crowns have turned, more of them near the glades.
         const turned = !fir && odd < 0.025 + 0.4 * smooth(0.02, 0.5, pale) + 0.06 * smooth(0.1, 0.5, noise(x * 0.009 + 4, z * 0.009));
@@ -73,15 +74,16 @@ export function wildwood(others) {
     t.site.layer = { visible: false };
     return false;
   });
-  const stand = ancients([...others, ...trees]), floorGrowth = thicket(flora.patches), turf = sward();
+  const stand = ancients([...others, ...trees]), floorGrowth = thicket(flora.patches), turf = sward(), wild = wilds();
   return {
-    trees, stand, flora, floor: floorGrowth, turf,
+    trees, stand, flora, floor: floorGrowth, turf, wild,
     get ready() { return stand.ready; },
     update(dt, p) {
       stand.update();
       flora.update(dt, p);
       floorGrowth.update(p);
       turf.update(p);
+      wild.update();
     },
   };
 }

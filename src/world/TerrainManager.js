@@ -2,6 +2,7 @@ import * as T from "three";
 import { island, railwayBridge } from "./layout";
 import { sculpt } from "./SanctuaryLand";
 import { carve, settle } from "./VillageLand";
+import { roughen } from "./Relief";
 import { decode } from "fast-png";
 import elevations from "../assets/heightmap_2048.png?inline";
 import splat from "../assets/splatmap_1024.png?inline";
@@ -71,6 +72,9 @@ for (let j = 980; j < 1150; j++) {
     heights[k] = T.MathUtils.lerp(10, heights[k], T.MathUtils.smoothstep(edge, 0, 17));
   }
 }
+const masks = read(splat);
+// Knolls, ledges and the stream's gorge. See Relief.js.
+roughen(heights, masks);
 // Open the hidden hollow under the ridge and grade the deer track that leads to it.
 for (let j = 800; j < 950; j++)
   for (let i = 1425; i < 1560; i++) {
@@ -84,7 +88,6 @@ for (let j = 786; j < 1180; j++)
     const k = j * 2048 + i;
     heights[k] = carve(i * 2500 / 2047 - 1250, j * 2500 / 2047 - 1250, heights[k]);
   }
-const masks = read(splat);
 export const biome = new T.DataTexture(masks, 1024, 1024);
 biome.magFilter = biome.minFilter = T.LinearFilter;
 biome.needsUpdate = true;

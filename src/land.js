@@ -116,7 +116,7 @@ export const places = [
   ["Hogsmeade Station", -769.6, -56, 0.29, 0.195],
   ["The Viaduct", -129, -125, -1.57, 0.13],
   ["Boathouse Cove", -320, -28, 0, 0.04],
-  ["Highland Stream", streamX(-540) - 8, -540, 1.57, -0.24],
+  ["Highland Stream", streamX(-540) - 4.2, -540, -2.33, 0.02],
   ["Sunken Circle", -250, 377, 0, 0.09],
   ["Aragog’s Hollow", 880, 109, 0, 0.01],
   ["Hippogriff Rise", 198, -45, 0, 0.03],
