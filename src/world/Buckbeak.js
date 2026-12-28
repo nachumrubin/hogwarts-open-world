@@ -19,7 +19,25 @@ const WINGS = [
   { span: V(-0.575, 0.704, -0.417), chord: V(-0.389, -0.683, -0.618), long: 1.71 },
   { span: V(0.69, 0.705, 0.167), chord: V(0.721, -0.648, -0.246), long: 1.84 },
 ];
-// Extra joints for the neck, the wing tips and the toes. Each takes over part of an old bone's skin.
+for (const w of WINGS) { w.span.normalize(); w.dorsal = V().crossVectors(w.span, w.chord).normalize(); w.chord.crossVectors(w.dorsal, w.span).normalize(); w.rest = new T.Matrix4().makeBasis(w.span, w.chord, w.dorsal).invert(); }
+// The wing's feathers in nine groups, from the shoulder to the tip: where each is rooted along the
+// leading edge (metres out, metres back) and which way it points in the model.
+const QUILLS = [[0, 0, 100], [0.22, 0.02, 92], [0.42, -0.03, 82], [0.62, -0.17, 72], [0.82, -0.32, 60], [0.95, -0.37, 46], [1.06, -0.37, 33], [1.17, -0.35, 20], [1.3, -0.3, 6]].map(([u, v, a]) => ({ u, v, a: (a * PI) / 180 }));
+// How far each length of arm between them turns when the wing is shut: the upper arm lies back, the
+// forearm comes forward again, and the hand lies back along it, with every feather pointing to the tail.
+const SHUT = [75, 78, -36, -30, 84, 84, 82, 80].map((a, i) => { const p = QUILLS[i], q = QUILLS[i + 1]; return { from: atan2(q.v - p.v, q.u - p.u), to: (a * PI) / 180, long: hypot(q.u - p.u, q.v - p.v) }; });
+const LAID = [97, 96, 95, 93, 91, 90, 89, 88, 87].map((a) => (a * PI) / 180);
+// Which feather a point of the wing belongs to, counted along the leading edge.
+function feather(u, v) {
+  let best = 0, least = 1e9;
+  for (let k = 0; k <= 80; k++) {
+    const at = k / 10, i = min(7, Math.floor(at)), f = at - i, p = QUILLS[i], q = QUILLS[i + 1], x = u - mix(p.u, q.u, f), y = v - mix(p.v, q.v, f), a = mix(p.a, q.a, f);
+    const along = x * cos(a) + y * sin(a), off = abs(x * sin(a) - y * cos(a)), far = along < 0 ? hypot(x, y) : off;
+    if (far < least) { least = far; best = at; }
+  }
+  return best;
+}
+// Extra joints for the neck, the knees, the wing feathers and the toes. Each takes over part of an old bone's skin.
 function graft(a) {
   const mesh = a.mesh, bones = mesh.skeleton.bones, by = Object.fromEntries(bones.map((b) => [b.name, b])), at = {};
   const rest = (b) => { const v = V(); for (let o = b; o.isBone; o = o.parent) v.add(o.position); return v; };
@@ -27,7 +45,8 @@ function graft(a) {
   const plan = [];
   const add = (name, from, place, share) => plan.push({ name, from, place, share });
   add("Nape", "Neck", at.Neck.clone().lerp(at.Head, 0.52), (x, y) => ramp(at.Neck.y + 0.12, at.Neck.y + 0.56, y));
-  for (const i of [0, 1]) { const w = WINGS[i], r = at["Wing" + i]; add("Tip" + i, "Wrist" + i, r.clone().addScaledVector(w.span, w.long * 0.74), (x, y, z) => ramp(w.long * 0.6, w.long * 0.9, (x - r.x) * w.span.x + (y - r.y) * w.span.y + (z - r.z) * w.span.z)); }
+  // The model bends its hind legs only at the hock. A horse has a knee above it, close under the belly.
+  for (const i of [2, 3]) add("Shank" + i, "Leg" + i, V(at["Leg" + i].x, 1.07, at["Leg" + i].z + 0.1), (x, y) => ramp(1.2, 0.95, y));
   for (const i of [0, 1, 2, 3]) {
     const f = at["Hoof" + i];
     if (i < 2) add("Toes" + i, "Hoof" + i, V(f.x, 0.075, f.z + 0.13), (x, y, z) => ramp(0.07, 0.19, z - f.z) * ramp(0.24, 0.14, y));
@@ -37,11 +56,19 @@ function graft(a) {
   for (const q of plan) {
     const b = new T.Bone(), up = by[q.from];
     b.name = q.name; b.position.copy(q.place).sub(at[q.from]);
-    if (q.name === "Nape") { const h = by.Head; h.position.copy(at.Head).sub(q.place); up.remove(h); b.add(h); }
+    const next = q.name === "Nape" ? "Head" : q.name.startsWith("Shank") ? "Knee" + q.name.at(-1) : null;
+    if (next) { const h = by[next]; h.position.copy(at[next]).sub(q.place); up.remove(h); b.add(h); }
     up.add(b); by[q.name] = b; at[q.name] = q.place; index[q.name] = all.length; all.push(b);
     // The model's own bind matrix carries over; only the pivot differs.
     inverse.push(inverse[index[q.from]].clone().premultiply(new T.Matrix4().makeTranslation(-b.position.x, -b.position.y, -b.position.z)));
   }
+  // The feathers hang from the back, each group placed by itself.
+  for (const i of [0, 1]) { const w = WINGS[i], root = at["Wing" + i], from = index["Wing" + i]; QUILLS.forEach((q, k) => {
+    const b = new T.Bone(), name = "Quill" + i + k, o = V().addScaledVector(w.span, q.u).addScaledVector(w.chord, q.v);
+    b.name = name; b.matrixAutoUpdate = false; by[name] = b; at[name] = o.clone().add(root); by["Wing" + i].parent.add(b); index[name] = all.length; all.push(b);
+    inverse.push(inverse[from].clone().premultiply(new T.Matrix4().makeTranslation(-o.x, -o.y, -o.z)));
+  }); }
+  const plumes = [0, 1].map((i) => [index["Wing" + i], index["Wrist" + i]]);
   mesh.bind(new T.Skeleton(all, inverse), mesh.bindMatrix);
   const share = (g) => {
     if (g.userData.grafted) return;
@@ -56,6 +83,20 @@ function graft(a) {
       if (part > have * 0.98) { j.setComponent(i, k, index[q.name]); continue; }
       if (w.getComponent(i, spare) > 0.03) { if (part > have / 2) j.setComponent(i, k, index[q.name]); continue; }
       j.setComponent(i, spare, index[q.name]); w.setComponent(i, spare, part); w.setComponent(i, k, have - part);
+    }
+    const spot = V(), have = new Map();
+    for (let i = 0; i < p.count; i++) for (const side of [0, 1]) {
+      let wing = 0;
+      for (let k = 0; k < 4; k++) if (plumes[side].includes(j.getComponent(i, k))) wing += w.getComponent(i, k);
+      if (wing < 0.004) continue;
+      have.clear();
+      for (let k = 0; k < 4; k++) { const b = j.getComponent(i, k); if (!plumes[side].includes(b)) have.set(b, (have.get(b) ?? 0) + w.getComponent(i, k)); }
+      const { span, chord, dorsal } = WINGS[side]; spot.fromBufferAttribute(p, i).sub(at["Wing" + side]);
+      const u = spot.dot(span), own = wing * ramp(-0.22, 0.04, u) * ramp(0.42, 0.26, abs(spot.dot(dorsal))), f = feather(u, spot.dot(chord)), a = min(7, Math.floor(f));
+      const put = (b, k) => k > 0 && have.set(b, (have.get(b) ?? 0) + k);
+      put(index.Back, wing - own); put(index["Quill" + side + a], own * (1 - f + a)); put(index["Quill" + side + (a + 1)], own * (f - a));
+      const top = [...have].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((n, v) => n + v[1], 0);
+      for (let k = 0; k < 4; k++) { j.setComponent(i, k, top[k]?.[0] ?? 0); w.setComponent(i, k, top[k] ? top[k][1] / sum : 0); }
     }
     j.needsUpdate = w.needsUpdate = true;
   };
@@ -78,14 +119,11 @@ export function buckbeak(actor, field) {
     if (rig || !actor.rig || !actor.mesh) return !!rig;
     actor.mixer.stopAllAction(); actor.own = true;
     rig = graft(actor); bones = rig.by; at = rig.at;
-    for (const n of ["Wing0", "Wing1"]) bones[n].matrixAutoUpdate = false;
     feet = [0, 1, 2, 3].map((i) => {
       const hip = at["Leg" + i], sole = at["Hoof" + i];
       return { i, hind: i > 1, s: i % 2 ? 1 : -1, hip, home: V(sole.x, 0, sole.z), lift: sole.y, now: V(), from: V(), to: V(), t: -1, roll: 0, curl: 0,
-        u: at["Knee" + i].clone().sub(hip), w: sole.clone().sub(at["Knee" + i]) };
+        u: at[(i > 1 ? "Shank" : "Knee") + i].clone().sub(hip), v: i > 1 && at["Knee" + i].clone().sub(at["Shank" + i]), w: sole.clone().sub(at["Knee" + i]) };
     });
-    // Wings: rest frames, turned later onto whatever frame is wanted.
-    WINGS.forEach((w) => { const m = new T.Matrix4(), d = V().crossVectors(w.span, w.chord).normalize(); w.chord.crossVectors(d, w.span).normalize(); w.rest = m.makeBasis(w.span, w.chord, d).clone().invert(); w.dorsal = d; });
     for (const f of feet) plant(f, 0);
     return true;
   }
@@ -291,50 +329,72 @@ export function buckbeak(actor, field) {
   let ground_ = null;
   function shade() { if (!ground_) return; const g = ground(me.x, me.z); ground_.position.set(me.x - field.position.x, g - field.position.y + 0.04, me.z - field.position.z); ground_.material.opacity = 0.75 * clamp(1 - (me.y - g) / 14, 0, 1); }
   const m = new T.Matrix4(), n = new T.Matrix4(), q1 = Q(), q2 = Q(), a = V(), b = V(), c = V(), d_ = V(), e = V(), pole = V(), euler = new T.Euler(), body = new T.Matrix4(), toBody = new T.Matrix4(), pelvis = V();
-  function limb(f, target, foot) {
+  const frame = (y) => { const x = e.set(1, 0, 0).addScaledVector(y, -y.x).normalize(); return new T.Matrix4().makeBasis(x.clone(), y.clone(), V().crossVectors(x, y)); };
+  // The turn that takes one direction to another, with the hinge kept across him.
+  const turned = (from, to) => new T.Matrix4().multiplyMatrices(frame(to.clone().normalize()), frame(from.clone().normalize()).transpose());
+  // Two bones from the hip to `to`, bending towards `way`. Leaves the first in c, the second in d_.
+  function reachTo(f, to, L, M, way) {
+    const d = b.copy(to), D = clamp(d.length(), abs(L - M) * 1.02 + 0.001, (L + M) * 0.999);
+    d.normalize(); pole.set(f.s * 0.12, 0, way).addScaledVector(d, -pole.dot(d)).normalize();
+    const along = (L * L + D * D - M * M) / (2 * D);
+    c.copy(d).multiplyScalar(along).addScaledVector(pole, sqrt(max(0, L * L - along * along))); d_.copy(d).multiplyScalar(D).sub(c);
+  }
+  function limb(f, target, foot, trail) {
     // `target` is the ankle in the pelvis' own space.
-    const L = f.u.length(), M = f.w.length(), hip = a.copy(f.hip).sub(at.Pelvis), d = b.copy(target).sub(hip), D = clamp(d.length(), abs(L - M) * 1.02, (L + M) * 0.999);
-    d.normalize(); pole.set(f.s * 0.12, 0, -1).addScaledVector(d, -pole.dot(d)).normalize();
-    const along = (L * L + D * D - M * M) / (2 * D), knee = c.copy(d).multiplyScalar(along).addScaledVector(pole, sqrt(max(0, L * L - along * along))), shin = d_.copy(d).multiplyScalar(D).sub(knee);
-    const turned = (from, to) => { // the hinge stays across him
-      const o = new T.Matrix4(), frame = (y) => { const x = e.set(1, 0, 0).addScaledVector(y, -y.x).normalize(); return new T.Matrix4().makeBasis(x.clone(), y.clone(), V().crossVectors(x, y)); };
-      return o.multiplyMatrices(frame(to.clone().normalize()), frame(from.clone().normalize()).transpose());
-    };
-    q1.setFromRotationMatrix(turned(f.u, knee)); q2.setFromRotationMatrix(turned(f.w, shin));
-    bones["Leg" + f.i].quaternion.copy(q1);
-    bones["Knee" + f.i].quaternion.copy(q1).invert().multiply(q2);
-    bones["Hoof" + f.i].quaternion.copy(q2).invert().multiply(foot);
+    const to = a.copy(target).sub(f.hip).add(at.Pelvis), i = f.i;
+    if (!f.hind) {
+      reachTo(f, to, f.u.length(), f.w.length(), -1);
+      q1.setFromRotationMatrix(turned(f.u, c)); q2.setFromRotationMatrix(turned(f.w, d_));
+      bones["Leg" + i].quaternion.copy(q1); bones["Knee" + i].quaternion.copy(q1).invert().multiply(q2); bones["Hoof" + i].quaternion.copy(q2).invert().multiply(foot);
+      return;
+    }
+    // Knee and hock close together, as they must in a horse: the shorter the leg, the more the hock stands back.
+    const full = f.rest ??= f.u.clone().add(f.v).add(f.w), lean = atan2(to.z, -to.y) - atan2(full.z, -full.y), short = max(0, full.length() - to.length());
+    const tilt = mix(atan2(f.w.z, -f.w.y) + clamp(lean, -0.7, 0.7) + 1.7 * short, -1.15, trail), W = f.w.length();
+    const cannon = V(f.w.x, -W * cos(tilt), W * sin(tilt)), hock = to.sub(cannon);
+    reachTo(f, hock, f.u.length(), f.v.length(), 1);
+    const q3 = Q().setFromRotationMatrix(turned(f.w, cannon));
+    q1.setFromRotationMatrix(turned(f.u, c)); q2.setFromRotationMatrix(turned(f.v, d_));
+    bones["Leg" + i].quaternion.copy(q1); bones["Shank" + i].quaternion.copy(q1).invert().multiply(q2);
+    bones["Knee" + i].quaternion.copy(q2).invert().multiply(q3); bones["Hoof" + i].quaternion.copy(q3).invert().multiply(foot);
   }
   const bend = (name, x, y = 0, z = 0) => bones[name].quaternion.setFromEuler(euler.set(x, y, z, "YXZ"));
+  const qa = Q(), qb = Q(), X = V(), Y = V(), Z = V(), root = V(), px = V(), py = V();
   function wing(i, t) {
-    const w = WINGS[i], s = i ? 1 : -1, bone = bones["Wing" + i], air = 1 - me.fold, root = at["Wing" + i];
+    const w = WINGS[i], s = i ? 1 : -1, f = me.fold, flare = (me.flare ?? 0) * me.air;
     // Down quickly, up slowly.
-    const k = me.beat < 0.42 ? me.beat / 0.42 * 0.5 : 0.5 + (me.beat - 0.42) / 0.58 * 0.5, stroke = cos(k * TAU), rising = max(0, -sin(k * TAU)), power = max(me.air, me.mode === "run" ? 0.7 : 0) * me.flap;
-    const lift = 0.16 + stroke * 0.72 * power + me.spread * (0.35 + 0.18 * sin(t * 5)) + 0.04 * sin(t * 1.1 + i), sweep = -0.1 - 0.25 * rising * power - 0.3 * (me.flare ?? 0), twist = (0.1 - 0.42 * sin(k * TAU) * power + 0.5 * (me.flare ?? 0) * me.air);
-    // Spread: out, and back along the chord.
-    const out = a.set(s * cos(lift) * cos(sweep), sin(lift), sin(sweep) * cos(lift)).normalize(), back = b.set(0, -sin(twist) , -cos(twist)).addScaledVector(out, -(-sin(twist) * out.y - cos(twist) * out.z)).normalize();
-    // Folded: laid back along his flank, the leading edge low.
-    const ruffle = me.shake * 0.22 * sin(t * 34 + i), breath = 0.012 * sin(t * 1.7);
-    const shut = c.set(s * (0.2 + breath + ruffle), -0.16 + 0.16 * me.preen * (i ? 0 : 1), -1).normalize(), upward = d_.set(s * -0.32, 1, 0.1).addScaledVector(shut, 0).normalize(); upward.addScaledVector(shut, -upward.dot(shut)).normalize();
-    // Turned from one to the other as frames, so that it swings rather than melts.
-    const fr = (x, y) => new T.Quaternion().setFromRotationMatrix(n.makeBasis(x, y, e.crossVectors(x, y)));
-    const qa = fr(out, back), qb = fr(shut, upward), q = qa.slerp(qb, me.fold), f = me.fold, long = mix(1 - 0.16 * rising * power, 0.72, f), wide = mix(1, 0.6, f);
-    m.makeRotationFromQuaternion(q).multiply(n.makeScale(long, wide, 1)).multiply(w.rest);
-    m.setPosition(bone.position.x, bone.position.y, bone.position.z);
-    // Folded wings sit a little lower and closer.
-    m.elements[12] -= s * 0.03 * f; m.elements[13] -= 0.16 * f;
-    bone.matrix.copy(m); bone.matrixWorldNeedsUpdate = true;
-    // The rest of the wing follows the shoulder a moment late, and gives on the way up.
-    const late = cos((k - 0.13) * TAU) * power, later = cos((k - 0.24) * TAU) * power, hinge = w.chord;
-    // About the chord, a positive turn lowers the tip.
-    bones["Wrist" + i].quaternion.setFromAxisAngle(hinge, (0.34 * rising * power - 0.2 * (stroke - late) + 0.1 * air * (1 - power)));
-    bones["Tip" + i].quaternion.setFromAxisAngle(hinge, (-0.34 * (late - later) * 1 + 0.12 * rising * power - 0.14 * air * (1 - power) - 0.05 * f));
+    const k = me.beat < 0.42 ? me.beat / 0.42 * 0.5 : 0.5 + (me.beat - 0.42) / 0.58 * 0.5, rising = max(0, -sin(k * TAU)), power = max(me.air, me.mode === "run" ? 0.7 : 0) * me.flap;
+    const sweep = -0.08 - 0.12 * rising * power - 0.3 * flare, ruffle = me.shake * 0.22 * sin(t * 34 + i), breath = 0.012 * sin(t * 1.7), open = 0.04 * sin(t * 1.1 + i);
+    // Open, the wing lies out to the side with its feathers pointing back. Shut, it stands on edge
+    // against his flank, the leading edge lowest. It is turned from one to the other as a whole.
+    X.set(s * cos(sweep), 0, sin(sweep)); Y.set(s * sin(sweep), 0, -cos(sweep)); qa.setFromRotationMatrix(n.makeBasis(X, Y, Z.crossVectors(X, Y)));
+    X.set(s * (0.26 + breath + ruffle + 0.35 * me.preen * (1 - i)), -1, 0).normalize(); Y.set(s * -0.06, -0.1, -1).addScaledVector(X, -Y.dot(X)).normalize(); qb.setFromRotationMatrix(n.makeBasis(X, Y, Z.crossVectors(X, Y)));
+    qa.slerp(qb, f); n.makeRotationFromQuaternion(qa).extractBasis(X, Y, Z);
+    const up = i ? 1 : -1, size = mix(1.36, 1.04, f), shut = max(f, 0.3 * rising * power);
+    root.copy(bones["Wing" + i].position).addScaledVector(Z, up * 0.05 * f); root.y -= 0.1 * f;
+    QUILLS.forEach((quill, j) => {
+      const x = j / 8, late = 0.17 * x;
+      // The beat runs out along the wing, so the tip is always a little behind the shoulder.
+      const rise = (1 - f) * (0.12 + open + 0.1 * x * me.air * (1 - power) + (0.6 + 0.3 * x) * power * cos((k - late) * TAU) + me.spread * (0.3 + 0.16 * sin(t * 5 - x)));
+      const twist = (1 - f) * (0.06 + 0.5 * flare - (0.2 + 0.4 * x) * sin((k - late) * TAU) * power);
+      px.copy(X).multiplyScalar(cos(rise)).addScaledVector(Z, up * sin(rise)); py.crossVectors(Z.clone().multiplyScalar(cos(rise)).addScaledVector(X, -up * sin(rise)), px);
+      const lift = V().crossVectors(px, py);
+      // Trailing edge down for a positive twist.
+      const cy = cos(twist), sy = -up * sin(twist); const back = py.clone().multiplyScalar(cy).addScaledVector(lift, sy), top = lift.clone().multiplyScalar(cy).addScaledVector(py, -sy);
+      if (j) { const b = SHUT[j - 1], q = mix(b.from, b.to, shut); root.addScaledVector(px, cos(q) * b.long * size).addScaledVector(back, sin(q) * b.long * size); }
+      const spin = mix(0, LAID[j] - quill.a, shut), cs = cos(spin), sn = sin(spin);
+      a.copy(px).multiplyScalar(cs).addScaledVector(back, sn); b.copy(back).multiplyScalar(cs).addScaledVector(px, -sn);
+      m.makeBasis(a, b, top).multiply(n.makeScale(size, size, size)).multiply(w.rest);
+      // Shut, the feathers of the arm lie over those of the hand.
+      m.setPosition(root.x + Z.x * up * 0.012 * (8 - j) * f, root.y + Z.y * up * 0.012 * (8 - j) * f, root.z + Z.z * up * 0.012 * (8 - j) * f);
+      const bone = bones["Quill" + i + j]; bone.matrix.copy(m); bone.matrixWorldNeedsUpdate = true;
+    });
   }
   function shape(dt) {
-    const t = clock.value, root = actor.root, v = me.speed, fast = ramp(2.2, 4.4, v), land = 1 - me.air;
+    const t = clock.value, body_ = actor.root, v = me.speed, fast = ramp(2.2, 4.4, v), land = 1 - me.air;
     walk(me.air > 0.6 ? 0 : dt);
-    root.position.set(me.x - field.position.x, me.y - field.position.y, me.z - field.position.z);
-    root.rotation.set(0, me.yaw, 0);
+    body_.position.set(me.x - field.position.x, me.y - field.position.y, me.z - field.position.z);
+    body_.rotation.set(0, me.yaw, 0);
     // Weight goes from side to side as he stands, and up and down as he goes.
     const bob = land * (fast * 0.075 * sin(clockwork * 2 * TAU) + (1 - fast) * min(1, v) * 0.028 * sin(clockwork * 2 * TAU + 0.8)) - 0.07 * me.air * me.flap * cos((me.beat - 0.2) * TAU), idle = sin(t * 0.45), sway = land * (1 - min(1, v)) * 0.035 * idle;
     pelvis.copy(at.Pelvis); pelvis.x += sway; pelvis.y += bob - land * (0.03 + 0.09 * fast) - me.bow * 0.1 - me.peck * 0.2; pelvis.z -= me.bow * 0.14;
@@ -350,9 +410,9 @@ export function buckbeak(actor, field) {
     bend("Neck", dip * 0.42 - pitch * 0.5 + tuck * 0.15, y * 0.3 - tuck * 0.75, -roll * 0.4);
     bend("Nape", dip * 0.36 + look.pitch * 0.2 - pitch * 0.2 + tuck * 0.5, y * 0.32 - tuck * 0.95, -roll * 0.3 + me.shake * 0.2 * sin(t * 30 + 1.4));
     bend("Head", -dip * 0.5 + look.pitch * 0.75 + me.bow * 0.55 + reach * 0.42 + tuck * (0.55 + 0.1 * sin(t * 13)), y * 0.42 - tuck * 0.4, -roll * 0.25 + 0.1 * sin(look.toYaw * 7) * land + me.shake * 0.35 * sin(t * 30 + 2));
-    bend("Tail", 0.05 * sin(t * 1.2) + me.air * 0.95 + fast * land * 0.5 + 0.1 * me.shake * sin(t * 28), me.tail * 0.8, me.tail * 0.5);
+    bend("Tail", 0.05 * sin(t * 1.2) + me.air * 0.72 + fast * land * 0.5 + 0.1 * me.shake * sin(t * 28), me.tail * 0.8, me.tail * 0.5);
     bend("TailTip", 0.1 * sin(t * 1.5 - 0.8) + me.air * (0.15 + 0.12 * sin(me.beat * TAU)) + fast * land * 0.3, me.tail * 0.9, me.tail * 0.8 + 0.06 * sin(t * 0.9));
-    bones.Pelvis.updateMatrix(); body.compose(root.position, root.quaternion, root.scale).multiply(n.makeTranslation(0, 0, 0)).multiply(m.compose(pelvis, bones.Pelvis.quaternion, V(1, 1, 1)));
+    bones.Pelvis.updateMatrix(); body.compose(body_.position, body_.quaternion, body_.scale).multiply(n.makeTranslation(0, 0, 0)).multiply(m.compose(pelvis, bones.Pelvis.quaternion, V(1, 1, 1)));
     toBody.copy(body).invert();
     const upright = Q().setFromEuler(euler.set(pitch, 0, roll, "YXZ")).invert();
     for (const f of feet) {
@@ -362,10 +422,10 @@ export function buckbeak(actor, field) {
       down.z = -heel * sin(f.roll) * 0.4; down.y = heel * cos(f.roll * 0.4) + 0.12 * sin(f.roll);
       const c0 = cos(me.yaw), s0 = sin(me.yaw), ankle = V(f.now.x - field.position.x + down.z * s0, f.now.y - field.position.y + down.y, f.now.z - field.position.z + down.z * c0).applyMatrix4(toBody);
       const swing = 0.05 * sin(t * 1.9 + f.i * 1.7) + 0.05 * sin(me.beat * TAU), reachDown = ramp(5, 0.6, me.y - ground(me.x, me.z)) * (me.flare ?? 0) + ramp(1.2, 0, me.since) * (me.mode === "fly" ? 1 : 0);
-      const tucked = f.hind ? V(f.hip.x * 0.9, mix(0.98, 0.42, reachDown), f.hip.z - mix(0.62, -0.1, reachDown) + swing) : V(f.hip.x * 0.8, mix(1.02, 0.45, reachDown), f.hip.z + mix(0.2, 0.3, reachDown) + swing);
+      const tucked = f.hind ? V(f.hip.x * 0.8, mix(0.86, 0.42, reachDown) + (f.i - 2) * 0.05, f.hip.z - mix(0.66, -0.1, reachDown) + swing) : V(f.hip.x * 0.8, mix(1.02, 0.45, reachDown), f.hip.z + mix(0.2, 0.3, reachDown) + swing);
       tucked.sub(at.Pelvis); ankle.lerp(tucked, me.air);
-      const flat = upright.clone().multiply(foot), hang = Q().setFromEuler(euler.set(mix(f.hind ? 1.25 : 1.0, 0.1, reachDown), 0, 0));
-      limb(f, ankle, flat.slerp(hang, me.air));
+      const flat = upright.clone().multiply(foot), hang = Q().setFromEuler(euler.set(mix(f.hind ? 0.8 : 1.0, 0.1, reachDown), 0, 0));
+      limb(f, ankle, flat.slerp(hang, me.air), me.air * (1 - reachDown));
       const curl = mix(f.curl, f.hind ? 0.3 : 0.9 * (1 - reachDown) - 0.35 * reachDown, me.air);
       bend("Toes" + f.i, (f.hind ? 0.55 : 1) * (f.t >= 0 || me.air > 0.5 ? curl : -f.roll + f.curl * 0.1));
     }

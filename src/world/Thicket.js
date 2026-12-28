@@ -81,8 +81,9 @@ export function stare(g) {
     fragmentShader: `uniform float power;varying float on;varying float tilt;
       float eye(vec2 p,vec2 c,float r){float d=length(p-c);return 1.-smoothstep(r*.45,r,d)+.22*(1.-smoothstep(0.,r*3.2,d));}
       void main(){vec2 p=(gl_PointCoord-.5)*2.;p=mat2(cos(tilt),-sin(tilt),sin(tilt),cos(tilt))*p;p.x=abs(p.x);
-      float e=eye(p,vec2(.16,.1),.13)+eye(p,vec2(.42,.02),.085)+eye(p,vec2(.3,-.26),.07)+eye(p,vec2(.6,-.16),.055);
-      gl_FragColor=vec4(vec3(.95,.62,.2),e*on*power);
+      // Two great eyes in front, and the small ones crowded over them.
+      float e=eye(p,vec2(.17,.16),.17)+.8*eye(p,vec2(.45,.04),.085)+.7*eye(p,vec2(.15,-.17),.07)+.6*eye(p,vec2(.36,-.24),.06);
+      gl_FragColor=vec4(vec3(1.,.36,.1),e*on*power);
       #include <colorspace_fragment>
       }`,
   }));

@@ -22,7 +22,23 @@ export const streamX = (z) =>
   (z + 650) * 1.04 +
   32 * Math.sin((z + 650) * 0.015) -
   76 * Math.exp(-(((z + 54) / 67) ** 2));
-export const streamY = (z) => Math.max(0, 110 * ((110 - z) / 760));
+// How high the stream runs. Below the forest it falls evenly to the lake. Above, it comes down
+// the hillside in steps, as the ground lets it: quick where that is steep, slow where it is level.
+const falls = [[-650, 100.5], [-626, 96.5], [-602, 90.5], [-578, 88.9], [-554, 88], [-530, 86], [-506, 78.8], [-482, 75.8], [-458, 72.8], [-434, 70], [-398, 67.2], [-374, 66.2], [-350, 64.7], [-326, 63.1]];
+const even = (z) => Math.max(0, 110 * ((110 - z) / 760));
+const course = (z) => {
+  if (z >= -326) return even(z);
+  const i = Math.max(1, falls.findIndex(([v]) => v >= z)), [a, p] = falls[i - 1], [b, q] = falls[i];
+  return p + ((q - p) * (z - a)) / (b - a);
+};
+const levels = Float32Array.from({ length: 360 }, (_, i) => { let s = 0; for (let k = -6; k <= 6; k += 2) s += course(Math.max(-650, i - 660 + k)); return s / 7; });
+export const streamY = (z) => {
+  if (z >= -310) return even(z);
+  const at = Math.max(0, z + 660), i = Math.floor(at), f = at - i;
+  return levels[i] * (1 - f) + levels[i + 1] * f;
+};
+// Where the trail wades across it, high up.
+export const ford = -527;
 export const lakeBasin = { x: -250, y: 0, z: 305, width: 880, length: 760 };
 export const peatBasin = { x: 600, y: 22, z: 450, width: 486, length: 422 };
 export const streamChannel = { start: -650, end: 145, width: 9.6 };

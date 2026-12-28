@@ -5,7 +5,7 @@ import { clearings } from "../refuges";
 import { lair } from "./Lair";
 import { den } from "./HollowLand";
 import { pool } from "./SanctuaryLand";
-import { hut, island, shack, streamChannel, streamX, streamY, trails, willow } from "./layout";
+import { ford, hut, island, shack, streamChannel, streamX, streamY, trails, willow } from "./layout";
 
 const { floor, hypot, min, max, abs, sin } = Math;
 const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -98,6 +98,23 @@ export function roughen(heights, masks, side = 2048) {
         more += k * high * (13 * (rib - 0.45) + 5.5 * (gully - 0.45)) * (0.35 + 0.65 * smooth(0.12, 0.45, slope));
       }
       heights[at] = max(0.9, h + more);
+    }
+  }
+  bed(heights, side, metre);
+}
+// On the high ground the stream is given a bed to run in, with banks that hold it. Hollows are
+// filled under it and humps cut through, and both run out into the hillside.
+function bed(heights, side, metre) {
+  const from = -668, to = -306;
+  for (let j = Math.ceil((from + 1250) / metre); j * metre - 1250 < to; j++) {
+    const z = j * metre - 1250, sx = streamX(z), water = streamY(z);
+    const part = smooth(to, -338, z), top = max(0, streamChannel.start + 1 - z), deep = 0.45 + 1.55 * smooth(3, 12, abs(z - ford));
+    for (let i = max(1, floor((sx - 62 + 1250) / metre)); i * metre - 1250 < sx + 62; i++) {
+      const x = i * metre - 1250, at = j * side + i, d = hypot(abs(x - sx), top * 1.6), h = heights[at];
+      const own = part * (1 - smooth(5.2, 36, d) ** 0.7) * smooth(from, from + 12, z);
+      if (own <= 0) continue;
+      const rim = 0.9 + 0.5 * lumps(x, z, 9.5) + max(0, d - 4.8) * (0.09 + 0.05 * lumps(x, z, 27));
+      heights[at] = h + (water - deep + (deep + rim) * smooth(0.7, 4.7, d) - h) * own;
     }
   }
 }

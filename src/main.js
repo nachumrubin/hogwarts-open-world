@@ -93,7 +93,8 @@ let speed = 0,
 // sharpness. If that is not enough it settles on a steady 30.
 const STEPS = [[1, 60], [0.8, 60], [0.66, 60], [0.85, 30], [0.64, 30], [0.64, 20]];
 const beat = { step: 0, screen: 16.7, gaps: [], before: 0, turn: 0, late: 0, count: 0, since: 0, good: 0, patience: light ? 45 : 12, settle: 0, work: 9 };
-// A phone begins with the steady 30, and goes to 60 only if there is clearly time to spare.
+// A phone begins with the steady 30, and goes to 60 only if there is a great deal of time to spare:
+// one that hovers between the two is seen to stutter, although it draws more pictures.
 if (light) { beat.step = careful ? 4 : 3; finer = STEPS[beat.step][0]; }
 const pause = () => max(1, Math.round(1002 / STEPS[q === "Balanced" ? beat.step : q === "High" ? 0 : 1][1] / beat.screen));
 function settleOn(step) {
@@ -124,7 +125,7 @@ function due(t) {
   } else if (share < 0.03) {
     beat.good += (75 * pause() * beat.screen) / 1000;
     if (beat.good > 3) beat.tried = false;
-    if (beat.step && beat.good > beat.patience && (beat.step !== 3 || beat.work < 8)) { beat.good = 0; beat.tried = true; settleOn(beat.step - 1); }
+    if (beat.step && beat.good > beat.patience && (beat.step !== 3 || beat.work < (light ? 5 : 8))) { beat.good = 0; beat.tried = true; settleOn(beat.step - 1); }
   } else beat.good = 0;
   return true;
 }
