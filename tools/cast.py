@@ -62,9 +62,9 @@ F = read(prim["indices"]).reshape(-1, 3).astype(int)
 # What tools/tailor.py added: 1 skirt, 2 lining, 3 bare leg.
 PART = read(prim["attributes"]["_PART"]).ravel().round().astype(int) if "_PART" in prim["attributes"] else np.zeros(len(P), int)
 def picture(ref):
-    v = doc["bufferViews"][doc["images"][doc["textures"][ref["index"]]["source"]]["bufferView"]]; o = v.get("byteOffset", 0)
+    v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
     return Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB")
-material = doc["materials"][0]; base = picture(material["pbrMetallicRoughness"]["baseColorTexture"]); normal = picture(material["normalTexture"])
+material = doc["materials"][0]; base = picture(material["pbrMetallicRoughness"]["baseColorTexture"]); normal = picture(material["normalTexture"]) if "normalTexture" in material else Image.new("RGB", base.size, (128, 128, 255))
 ramp = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(v, float) - a) / (b - a), 0, 1))
 
 if "beard" in who:  # bald patches in a beard are painted over with the hair beside them
@@ -89,6 +89,16 @@ for n, x0, z0, x1, z1 in HANG:
     for i in range(3):
         k = (LEVEL[0] - LEVEL[i]) / (LEVEL[0] - LEVEL[3])
         joint(f"{n}{i + 1}", f"{n}{i}" if i else "Hips", (x0 + (x1 - x0) * k, LEVEL[i], z0 + (z1 - z0) * k))
+RAISED = None
+if "tpose" in who:  # arms held straight out are first let down to where the rest of this expects them
+    q_ = who["tpose"]; a_ = np.radians(q_["angle"]); sx, sy = who["joints"]["Arm"][:2]
+    def lower(v, share):
+        s_ = np.where(v[:, 0] < 0, -1, 1); c, d = np.cos(a_ * share), np.sin(a_ * share); u, w = np.abs(v[:, 0]) - sx, v[:, 1] - sy
+        return np.c_[s_ * (sx + u * c + w * d), sy - u * d + w * c, v[:, 2]]
+    RAISED = ramp(*q_["blend"], np.abs(P[:, 0]) - q_.get("slope", 0) * (P[:, 1] - sy)) * np.where(np.abs(P[:, 0]) > q_["free"], 1, ramp(q_["under"] - 0.02, q_["under"] + 0.06, P[:, 1])); tip = P + N * 1e-3; P = lower(P, RAISED); N = lower(tip, RAISED) - P; N /= np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
+    for n in ("Forearm", "Hand", "Fingers", "Tips", "Thumb"):
+        who["joints"][n] = lower(np.array([who["joints"][n]], float), np.ones(1))[0].tolist()
+        for e in "LR": J[n + e] = (J[n + e][0], np.array(who["joints"][n]) * [1 if e == "L" else -1, 1, 1])
 names = list(J); at = {n: k for k, n in enumerate(names)}; pos = np.array([J[n][1] for n in names]); parent = [at.get(J[n][0], -1) for n in names]
 
 # ---- which part is which
@@ -101,6 +111,7 @@ def pieces(mask):
     e = edge[mask[edge].all(1)]; return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (count, count)), False)[1]
 waist = LEVEL[0]; pit = who["armpit"]
 border = np.where(y < pit[1], pit[0] + (pit[1] - y) * who.get("flare", 0.35), pit[0] - (y - pit[1]) * who.get("shoulder", 0.29))
+if RAISED is not None: arms_ = np.zeros(count); arms_[weld] = RAISED; border = np.where(arms_ > 0.5, 0, 9)
 if "hands" in who:  # hands that rest on the cloth: told apart by their light colour, and cut loose from it
     box = who["hands"]; tone = np.asarray(base.convert("L"), float); tone = tone[np.clip((UV[:, 1] % 1 * tone.shape[0]).astype(int), 0, tone.shape[0] - 1), np.clip((UV[:, 0] % 1 * tone.shape[1]).astype(int), 0, tone.shape[1] - 1)]
     light = np.bincount(weld, tone, count) / np.bincount(weld, minlength=count); zone = (y < box["top"]) & (y > box["bottom"]) & (z > box["back"]) & (side > box["in"]); hand = zone & (light > box["light"])
@@ -114,6 +125,7 @@ bare = np.zeros(count, bool); bare[weld[PART == 3]] = True
 if who["robe"].get("whole"): legs = set()  # nothing but dress, for one who floats
 leg = clear & (np.isin(part, list(legs)) | bare); robe = clear & ~leg
 if "legs" in who["robe"]: a, b = who["robe"]["legs"]; leg = clear & (side < a) & (z > b); robe = clear & ~leg  # a cloak that has grown together with the shoes
+if "shoes" in who["robe"]: leg = clear & (y < who["robe"]["shoes"]); robe = clear & ~leg  # a gown that has grown together with the shoes
 # Between there and the waist, each point belongs to whichever it is closer to along the cloth.
 for _ in range(60):
     near = [np.asarray((touch @ m.astype(float))) for m in (leg, robe)]; free = low & ~leg & ~robe & (near[0] + near[1] > 0)
@@ -137,6 +149,7 @@ A = [np.array(who["joints"][n], float) for n in ("Arm", "Forearm", "Hand", "Fing
 def past(i, a, b): return ramp(a, b, (M - A[i]) @ unit(unit(A[i] - A[i - 1]) + unit(A[min(i + 1, 4)] - A[i] if i < 4 else A[4] - A[3])))
 reach_ = (M - A[0]) @ unit(A[1] - A[0]); arm = ramp(-0.04, 0.04, side - border) * ramp(-0.06, 0.08, reach_)
 arm = np.where(y < pit[1] - 0.05, side > border, arm) * ~skirt
+if RAISED is not None: arm = arms_
 f, h, g, t = past(1, -0.07, 0.07), past(2, -0.025, 0.025), past(3, -0.02, 0.02), past(4, -0.015, 0.015)
 tx, tz = who["thumb"]; thumb = ramp(tz - 0.008, tz + 0.01, z) * ramp(tx + 0.006, tx - 0.006, side) * h * (y < A[2][1] - 0.03)
 for name, w in (("Arm", 1 - f), ("Forearm", f * (1 - h)), ("Hand", f * h * (1 - g) * (1 - thumb)), ("Fingers", h * g * (1 - t) * (1 - thumb)), ("Tips", h * g * t * (1 - thumb)), ("Thumb", h * thumb)): add(name, arm * w, True)
@@ -147,6 +160,7 @@ head = ramp(who["jaw"], who["jaw"] + 0.05, y + 0.55 * z) * (y > JY["Neck"] - 0.0
 if "curls" in who:  # a bob hangs beside the neck, and turns with the head
     head = np.maximum(head, ramp(who["curls"], who["curls"] + 0.012, y) * ramp(0.075, 0.09, np.hypot(x, np.minimum(0, z + 0.0) * 1.15)) * (z < 0.06))
 head = np.where(np.isin(np.arange(count), weld[PART == 4]), 1.0, head)  # a bun
+if "cowl" in who: head = head * ramp(who["cowl"] + 0.05, who["cowl"], side)  # a hood turns with the head, but the cape below it lies on the shoulders
 collar = ramp(0.05, 0.17, side) * 0.5 * (y > JY["Chest"]) * (y < JY["Neck"] + 0.02)
 for name, w in (("Hips", hips), ("Spine1", s1), ("Spine2", s2), ("Neck", neck)): add(name, trunk * w * (1 - head))
 add("Chest", trunk * chest * (1 - collar) * (1 - head)); add("Clavicle", trunk * chest * collar * (1 - head), True); add("Head", trunk * head)

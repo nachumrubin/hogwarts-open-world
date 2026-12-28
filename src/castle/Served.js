@@ -81,7 +81,7 @@ export function figure(room, kind, x, y, z, foot) {
     parts(kind, room).then(({ levels: [g], near }) => {
       const low = [], high = [], { array } = g.index, h = g.attributes.position;
       for (let i = 0; i < array.length; i += 3) ((h.getY(array[i]) + h.getY(array[i + 1]) + h.getY(array[i + 2])) / 3 < foot ? low : high).push(array[i], array[i + 1], array[i + 2]);
-      for (const [to, index] of [[still, low], [turning, high]]) { const own = new T.BufferGeometry(); Object.assign(own.attributes, g.attributes); own.setIndex(index); to.add(new T.Mesh(own, near)); }
+      for (const [to, index] of [[still, low], [turning, high]]) { const own = new T.BufferGeometry(); Object.assign(own.attributes, g.attributes); own.setIndex(index); const o = new T.Mesh(own, near); o.layers.enable(1); to.add(o); }
     }).catch((e) => { state = 0; retry = t + 8; console.warn("Not served", kind, e); });
   });
   return turning;

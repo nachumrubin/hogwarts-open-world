@@ -82,7 +82,7 @@ def face(who, F, P, N, UV, G, dye):
     # ---- lids
     x, y, z = P.T; ahead = z > front; blink = np.zeros_like(P); rims = []
     for e in eyes:
-        up, down = e["up"](x), e["down"](x); wide = np.maximum(np.maximum(e["x0"] - x, x - e["x1"]), 0); above, below = y - up, down - y; d = np.hypot(wide, np.maximum(np.maximum(above, below), 0)); near = ahead & (d < 16 * MM)
+        up, down = e["up"](x), e["down"](x); wide = np.maximum(np.maximum(e["x0"] - x, x - e["x1"]), 0); above, below = y - up, down - y; d = np.hypot(wide, np.maximum(np.maximum(above, below), 0)); near = ahead & (d < 16 * MM) & (z > e["ball"](x, y) - who.get("deep", 999) * MM)  # and not the hood behind the face
         # The skin settles against the eye behind it.
         P[near, 2] += ((e["ball"](x, y) + 0.9 * MM - z) * np.exp(-(d / (4.5 * MM)) ** 2))[near]; z = P[:, 2]
         gap = up - down; shut = down + 0.16 * gap; u = near & (above >= -0.1 * MM) & (wide <= 0); w = 1 - ramp(0, 10 * MM, above); y1 = y - (up - shut - 0.1 * MM) * w * (gap > 0)
