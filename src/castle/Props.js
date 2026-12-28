@@ -13,6 +13,13 @@ export function torch(room, x, y, z, yaw, power = 7) {
   room.m.at(x, y - 0.55, z, yaw, (m) => m.stand("torch"));
   room.flame(X, y + 0.27, Z, 0.2, power);
 }
+// A tall iron candelabrum with a candle on either side of the third.
+export function candles(room, x, y, z, yaw = 0, power = 3) {
+  room.m.at(x, y, z, yaw, () => room.m.stand("candlestand"));
+  for (const [u, h] of [[-0.215, 1.86], [0, 2.01], [0.215, 1.86]]) room.candle(x + u * Math.cos(yaw), y + h, z - u * Math.sin(yaw));
+  if (power) room.lamp(x, y + 2.1, z, power);
+  solidAt(x, y, z, 0.36, 1.7, 0.36);
+}
 // A standing iron candelabrum.
 export function branch(room, x, y, z, h = 1.7, arms = 5) {
   room.m.at(x, y, z, 0, (m) => {
@@ -38,13 +45,17 @@ function ring(room, x, y, z, r, drop) {
     for (const k of [1 / 3, 2 / 3]) { const b = a + (next - a) * k; room.candle(x + sin(b) * r * 0.96, y + 0.24 * r * tall + 0.3, z + cos(b) * r * 0.96); }
   }
 }
+const OAK = 0xd8c8b8;
 // A pair of oak doors, or one, studded and strapped with iron. `ajar` swings the leaves inwards.
-export function door(m, w, h, { ajar = 0, frame = true, colour = 0xd8c8b8 } = {}) {
+export function door(m, w, h, { ajar = 0, frame = true, colour = OAK } = {}) {
   if (frame) m.frame("trim", STONE, w, h, 0.34, 0.16, true, false);
-  for (const s of [-1, 1]) m.at((s * w) / 2, 0, -0.12, s * ajar, () => leaf(m, s, w, h, colour));
+  for (const s of [-1, 1]) m.at((s * w) / 2, 0, ajar ? -0.12 : 0.05, s * ajar, () => {
+    if (ajar) leaf(m, s, w, h, colour);
+    else m.at(0, 0, 0, s > 0 ? 0 : PI, () => m.stand("leaf", colour === OAK ? undefined : [colour, 0.4]), new T.Vector3(w / 2, h, 1));
+  });
 }
 // One leaf, hung from its hinge at the origin.
-export function leaf(m, s, w, h, colour = 0xd8c8b8) {
+function leaf(m, s, w, h, colour) {
   // The top of each leaf follows the arch.
   const n = 7, a = w / 2;
   for (let i = 0; i < n; i++) {

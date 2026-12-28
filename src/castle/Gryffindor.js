@@ -177,7 +177,7 @@ export function dormitory() {
     m.at(X, D, Z, yaw, () => {
       m.stand("bed");
       m.at(0, 0, 1.68, 0, () => m.stand("trunk", [[0xb08a68, 0x8a5a3a, 0x705040, 0xa0825c, 0x7c4a34][i], 0.25]));
-      m.at(1.15, 0, -0.95, 0, () => { m.box("oak", WOOD, 0, 0.3, 0, 0.5, 0.6, 0.45).box("oak", DARK, 0, 0.62, 0, 0.56, 0.05, 0.5).lathe("gilt", GOLD, 0, 0.645, 0, [[0.09, 0], [0.09, 0.015], [0.025, 0.03], [0.025, 0.07]], 9); });
+      m.at(1.15, 0, -0.95, 0, () => { m.stand("nightstand"); m.lathe("gilt", GOLD, 0, 0.645, 0, [[0.09, 0], [0.09, 0.015], [0.025, 0.03], [0.025, 0.07]], 9); });
     });
     const c = cos(yaw), s = sin(yaw);
     room.candle(X + 1.15 * c - 0.95 * s, D + 1.06, Z - 1.15 * s - 0.95 * c); room.lamp(X + 1.15 * c - 0.6 * s, D + 1.35, Z - 1.15 * s - 0.6 * c, 2.6, PALE);
@@ -185,10 +185,10 @@ export function dormitory() {
     const [bx, bz, by] = onWall(a, r - 0.1); m.at(bx, D + 3.95, bz, by, () => banner(m, 0.9, 1.2, "Gryffindor"));
   });
   // The stove in the middle keeps the room warm.
-  m.lathe("plain", 0x2a2526, x, D, z, [[0.62, 0], [0.62, 0.12], [0.5, 0.18], [0.5, 1.1], [0.58, 1.18], [0.3, 1.45], [0.14, 1.5]], 14).lathe("plain", 0x201c1d, x, D + 1.45, z, [[0.13, 0], [0.13, H + 3.6]], 10);
-  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.4; room.fires.push({ x: x + sin(a) * 0.52, y: D + 0.62, z: z + cos(a) * 0.52, size: 0.17 }); m.at(x + sin(a) * 0.5, D + 0.62, z + cos(a) * 0.5, a, () => m.frame("plain", 0x3a3233, 0.3, 0.34, 0.05, 0.05, true, false)); room.lamp(x + sin(a) * 0.9, D + 0.7, z + cos(a) * 0.9, 3.6, FIRE); }
+  m.at(x, D, z, 0, () => m.stand("stove")).lathe("plain", 0x201c1d, x, D + 2.4, z, [[0.075, 0], [0.09, 0.02], [0.075, 0.05], [0.075, H + 2.7]], 10);
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2; room.lamp(x + sin(a) * 0.9, D + 0.6, z + cos(a) * 0.9, 3.6, FIRE); }
   drum(x, z, 0.66, D, D + 1.5);
-  m.at(x, D, z, 0, () => m.lathe("cloth", 0x5a0d14, 0, 0.012, 0, [[2.6, 0], [2.5, 0.004], [0.6, 0.006]], 28).lathe("cloth", GOLD, 0, 0.018, 0, [[2.35, 0], [2.25, 0.003]], 28));
+  m.at(x, D, z, 0, () => m.lathe("cloth", 0x5a0d14, 0, 0.012, 0, [[2.6, 0], [2.5, 0.004], [0, 0.006]], 28).lathe("cloth", GOLD, 0, 0.018, 0, [[2.35, 0], [2.25, 0.003]], 28));
   for (const a of [BOYS + 0.8, -PI / 2]) { const [X, Z, yaw] = onWall(a, r); if (!panes.some((q) => Math.abs(q - a) < 0.2)) torch(room, X, D + 2.4, Z, yaw, 4); }
   disc(x, z, r - 0.05, D);
   ring(x, z, r - 0.1, r + GT.wall, D - 1, D + H + 1, [[BOYS, 0.8, D, D + 2.8]]);

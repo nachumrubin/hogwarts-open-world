@@ -7,16 +7,16 @@ import { loadPerson, loadHat } from "../people";
 const { hypot, atan2, exp, PI, min } = Math;
 // file, height, cloth colour (and how much of it), hat colour, what they teach and what they say.
 export const STAFF = {
-  marrowby: { name: "Headmistress Isolde Marrowby", file: "ghost2", scale: 1, coat: 0x4a2348, eyes: "grey", says: ["“Welcome. The castle has been expecting you.”", "“If a door will not open, try being polite to it.”"] },
-  wrenfield: { name: "Professor Tobias Wrenfield", file: "teacher2", scale: 0.93, coat: 0x9a5a1e, eyes: "hazel", says: ["“Lightly! A charm is a nudge, not a shove.”", "“Whose cushion is that on the ceiling?”"] },
-  ashgrove: { name: "Professor Linnea Ashgrove", file: "teacher1", scale: 1.03, coat: 0x2c5a5c, eyes: "green", says: ["“Think of what it wants to be, then ask.”", "“That teapot still has a tail.”"] },
+  marrowby: { name: "Headmistress Isolde Marrowby", file: "headmistress", scale: 1, eyes: "grey", says: ["“Welcome. The castle has been expecting you.”", "“If a door will not open, try being polite to it.”"] },
+  wrenfield: { name: "Professor Tobias Wrenfield", file: "charmwright", scale: 1, eyes: "hazel", says: ["“Lightly! A charm is a nudge, not a shove.”", "“Whose cushion is that on the ceiling?”"] },
+  ashgrove: { name: "Professor Linnea Ashgrove", file: "sternwitch", scale: 1, eyes: "green", says: ["“Think of what it wants to be, then ask.”", "“That teapot still has a tail.”"] },
   thackery: { name: "Professor Oona Thackery", file: "herbwife", scale: 1, eyes: "grey", says: ["“Stir until it sings, dears, and no longer.”", "“Never taste anything that winks at you.”"] },
-  brandt: { name: "Professor Casimir Brandt", file: "shopkeeper", scale: 1.05, coat: 0x34465e, eyes: "blue", says: ["“Shield first. Clever things second.”", "“The dummy hits back. That is the lesson.”"] },
+  brandt: { name: "Professor Casimir Brandt", file: "duellist", scale: 1, eyes: "blue", says: ["“Shield first. Clever things second.”", "“The dummy hits back. That is the lesson.”"] },
   penhallow: { name: "Professor Edmund Penhallow", file: "monk", scale: 1, eyes: "grey", says: ["“Eleven hundred years, and nobody has ever taken notes.”", "“That was the third goblin treaty. Or the fourth.”"] },
-  mossop: { name: "Professor Hettie Mossop", file: "granny", scale: 0.95, coat: 0x4b6a2c, eyes: "green", hat: [0x8aa384, [0.152, -0.02, 1.1, 0.16]], says: ["“Mind the creeper. It is only being friendly.”", "“Talk to them. They gossip terribly.”"] },
-  okonjo: { name: "Professor Adaeze Quillon", file: "villager", scale: 1.02, coat: 0x7a2f52, skin: 4, eyes: "brown", says: ["“Seven is never just seven.”", "“Carry the rune, not the one.”"] },
+  mossop: { name: "Professor Hettie Mossop", file: "gardener", scale: 1, eyes: "brown", says: ["“Mind the creeper. It is only being friendly.”", "“Talk to them. They gossip terribly.”"] },
+  okonjo: { name: "Professor Adaeze Quillon", file: "runemistress", scale: 1, eyes: "brown", says: ["“Seven is never just seven.”", "“Carry the rune, not the one.”"] },
   larkspur: { name: "Professor Rufus Larkspur", file: "stargazer", scale: 1.02, eyes: "blue", says: ["“Look up. It is the only homework I set.”", "“The comet is late again. So are you.”"] },
-  vesper: { name: "Professor Sabine Vesper", file: "teacher1", scale: 0.97, coat: 0x6d4a7a, skin: 5, eyes: "hazel", says: ["“I knew you would come. I wrote it down.”", "“The tea leaves say: more tea.”"] },
+  vesper: { name: "Professor Sabine Vesper", file: "seer", scale: 1, eyes: "blue", says: ["“I knew you would come. I wrote it down.”", "“The tea leaves say: more tea.”"] },
   galloway: { name: "Coach Fern Galloway", file: "player2", scale: 1.03, eyes: "green", says: ["“Heels down, chin up, and ask the broom nicely!”", "“Three hoops, then you may show off.”"] },
   grubb: { name: "Mr Silas Grubb, the caretaker", file: "shopkeeper", scale: 0.95, coat: 0x4c443a, eyes: "grey", says: ["“Wipe your feet. Then wipe them again.”", "“If you see Clatter, tell him I want my spoons back.”"] },
   inkpen: { name: "Miss Dorothea Inkpen, the librarian", file: "villager", scale: 0.98, coat: 0x3a4a3c, eyes: "blue", says: ["“Whisper. Some of the books are asleep.”", "“Due back on Thursday. Which Thursday is on the card.”"] },

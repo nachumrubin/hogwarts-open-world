@@ -55,9 +55,9 @@ def face(who, F, P, N, UV, G, dye):
     skin = Skin(F, P=P, N=N, UV=UV, G=G, dye=dye); eyes = []
     for e in who["eyelids"]:
         U, L = (np.array(e[k], float) * MM for k in ("upper", "lower")); up, down = PchipInterpolator(*U.T), PchipInterpolator(*L.T); x0, x1 = U[0, 0], U[-1, 0]
-        clip = lambda f, x0=x0, x1=x1: lambda x: f(np.clip(x, x0, x1)); c = np.array(e["iris"], float) * MM; out = np.sign(c[0]); z0, tilt = e["depth"] * MM, e["tilt"]
-        ball = lambda x, y, c=c, z0=z0, tilt=tilt, out=out: z0 + 12 * MM * (np.sqrt(np.maximum(0.05, 1 - ((x - c[0]) / (24 * MM)) ** 2 - ((y - c[1]) / (20 * MM)) ** 2)) - 1) - tilt * (x - c[0]) * out
-        eyes.append(dict(up=clip(up), down=clip(down), x0=x0, x1=x1, c=c, ball=ball))
+        clip = lambda f, x0=x0, x1=x1: lambda x: f(np.clip(x, x0, x1)); c = np.array(e["iris"], float) * MM; out = np.sign(c[0]); z0, tilt, big = e["depth"] * MM, e["tilt"], e.get("big", 1)  # big: how much larger than life
+        ball = lambda x, y, c=c, z0=z0, tilt=tilt, out=out, big=big: z0 + 12 * big * MM * (np.sqrt(np.maximum(0.05, 1 - ((x - c[0]) / (24 * big * MM)) ** 2 - ((y - c[1]) / (20 * big * MM)) ** 2)) - 1) - tilt * (x - c[0]) * out
+        eyes.append(dict(up=clip(up), down=clip(down), x0=x0, x1=x1, c=c, ball=ball, big=big))
     lip = np.array(who["lips"], float) * MM; line = PchipInterpolator(*lip.T); lx0, lx1 = lip[0, 0], lip[-1, 0]; between = lambda x: line(np.clip(x, lx0, lx1)); mx, my = (lx0 + lx1) / 2, between((lx0 + lx1) / 2)
     front = who["front"] * MM
     def limit(m):
@@ -68,7 +68,7 @@ def face(who, F, P, N, UV, G, dye):
         d = np.hypot(np.maximum(np.abs(m[:, 0] - mx) - (lx1 - lx0) / 2, 0), np.abs(m[:, 1] - between(m[:, 0]))); return np.where(ahead & (d < 34 * MM), np.minimum(size, 2.2 * MM + 0.16 * d), size)
     skin.refine(limit)
     for e in eyes:
-        area = lambda p, e=e: (p[:, 2] > front) & (p[:, 0] > e["x0"]) & (p[:, 0] < e["x1"]) & (np.abs(p[:, 1] - e["c"][1]) < 12 * MM)
+        area = lambda p, e=e: (p[:, 2] > front) & (p[:, 0] > e["x0"]) & (p[:, 0] < e["x1"]) & (np.abs(p[:, 1] - e["c"][1]) < 12 * e["big"] * MM)
         for k in ("up", "down"): skin.slice(e[k], area)
     here = lambda p: (p[:, 2] > front) & (p[:, 0] > lx0) & (p[:, 0] < lx1) & (np.abs(p[:, 1] - my) < 12 * MM)
     skin.slice(between, here)
@@ -114,7 +114,7 @@ def face(who, F, P, N, UV, G, dye):
     EP, EU, EC, EF, n = [], [], [], [], 0
     for e in eyes:
         def at(u, v, e=e): xx = e["x0"] - 2 * MM + (e["x1"] - e["x0"] + 4 * MM) * u; a, b = e["down"](xx) - 3 * MM, e["up"](xx) + 3 * MM; yy = a + (b - a) * v; return np.c_[xx, yy, e["ball"](xx, yy)]
-        p, f = patch(28, 16, at); EP.append(p); EU.append((p[:, :2] - e["c"]) / MM); lid = e["up"](p[:, 0]) - p[:, 1]; side = np.minimum(p[:, 0] - e["x0"], e["x1"] - p[:, 0])
+        p, f = patch(28, 16, at); EP.append(p); EU.append((p[:, :2] - e["c"]) / MM / e["big"]); lid = e["up"](p[:, 0]) - p[:, 1]; side = np.minimum(p[:, 0] - e["x0"], e["x1"] - p[:, 0])
         EC.append(np.clip(0.42 + 0.58 * ramp(-0.5 * MM, 3.6 * MM, lid), 0, 1) * (0.62 + 0.38 * ramp(0, 6 * MM, side)) * (0.8 + 0.2 * ramp(0, 2 * MM, p[:, 1] - e["down"](p[:, 0])))); EF.append(f + n); n += len(p)
     out["eyes"] = dict(P=np.concatenate(EP), UV=np.concatenate(EU), C=np.concatenate(EC), F=np.concatenate(EF))
     # ---- mouth: a dark hollow, two rows of teeth and a tongue

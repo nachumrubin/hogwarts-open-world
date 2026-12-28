@@ -3,7 +3,7 @@
 import * as T from "three";
 import { Room, PALE } from "./Room";
 import { HALL as F, flat, wall, slab } from "./Frame";
-import { STONE, HOUSE, GOLD, DARK, torch, banner, bench, chair, solidAt } from "./Props";
+import { STONE, HOUSE, GOLD, DARK, torch, banner, bench, chair, candles, solidAt } from "./Props";
 import { clock, day } from "../kit";
 import { skyPower, rain } from "../air";
 import { loadHat } from "../people";
@@ -119,12 +119,8 @@ export function greatHall() {
   solidAt(-227.2, F + D, mid, 1.2, 0.75, 17);
   for (let i = -5; i <= 5; i++) m.at(-225.6, F + D, mid + i * 1.5, -Math.PI / 2, () => { if (i) chair(m, 1.6); else m.stand("throne"); });
   // The owl lectern.
-  m.at(-231.4, F + D, mid, -Math.PI / 2, () => {
-    m.lathe("gilt", GOLD, 0, 0, 0, [[0.36, 0], [0.34, 0.08], [0.1, 0.16], [0.07, 0.5], [0.11, 0.62], [0.06, 0.75], [0.12, 0.9]], 14);
-    m.ball("gilt", GOLD, 0, 1.12, 0.06, 0.3, 0.42, 0.26).ball("gilt", GOLD, 0, 1.36, 0.1, 0.24, 0.22, 0.22);
-    for (const s of [-1, 1]) { m.at(s * 0.12, 1.15, 0, s * 0.35, () => m.ball("gilt", GOLD, s * 0.24, 0.08, 0, 0.56, 0.36, 0.06), 1, 0, s * 0.35).ball("plain", 0x120a04, s * 0.055, 1.385, 0.2, 0.05).beam("gilt", GOLD, [s * 0.07, 1.44, 0.1], [s * 0.1, 1.54, 0.1], 0.04); }
-    m.at(0, 1.32, -0.2, 0, () => m.box("oak", DARK, 0, 0, 0, 0.62, 0.035, 0.46).box("plain", 0xd9caa4, 0, 0.03, 0, 0.5, 0.03, 0.36), 1, -0.5);
-  });
+  m.at(-231.4, F + D, mid, -Math.PI / 2, () => m.stand("lectern"));
+  for (const s of [-1, 1]) candles(room, -231.8, F + D, mid + s * 5.4, -Math.PI / 2);
   solidAt(-231.4, F + D, mid, 0.5, 1.3, 0.5);
   // The Sorting Hat waits on its four-legged stool.
   const stool = [-232.2, mid + 3.4];

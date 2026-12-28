@@ -42,6 +42,23 @@ KINDS = {
     "jug": dict(size=.36, axis=1, levels=[4000, 1000, 260], picture=512),
     "bed": dict(fit=(1.54, 2.5, 2.4), levels=[18000, "9000p", "2000p"], picture=1024, dyed=(150, 20, 26), cloth=True),
     "telescope": dict(size=1.8, axis=1, levels=[12000, 4000, 1000], picture=1024, turn="ahead"),
+    "lectern": dict(size=1.62, axis=1, levels=[12000, 4000, 1000], picture=1024),
+    "readstand": dict(size=1.3, axis=1, levels=[5164, 1800, 500], picture=512),
+    "appletree": dict(fit=(7.6, 6.3, 6), levels=[8081, 4500, 1600], picture=1024),
+    "stove": dict(size=2.5, axis=1, levels=[12000, 4000, 1000], picture=1024),
+    "nightstand": dict(fit=(.54, .64, .5), levels=[7000, 2000, 500], picture=1024),
+    "cage": dict(size=1.75, axis=1, levels=[14000, "6000p", "2000p"], picture=512),
+    "mandrake": dict(size=1.05, axis=1, levels=[8000, 2500, 700], picture=1024),
+    "succulent": dict(size=.92, axis=1, levels=[7000, 2200, 600], picture=1024),
+    "clover": dict(size=1, axis=1, levels=[4000, 1200, 350], picture=512),
+    "firebowl": dict(size=1.15, axis=1, levels=[8000, 2500, 700], picture=512),
+    "candlestand": dict(size=1.95, axis=1, levels=[8000, 2500, 700], picture=512),
+    "orb": dict(size=1.4, axis=1, levels=["12000p", "5000p", "1200p"], picture=1024),
+    "cushion": dict(size=.84, axis=0, levels=[5000, 1500, 400], picture=512),
+    # hollow: what lies within this radius between these heights, in the model's own units, is taken out. The castle blows its own glass.
+    "hourglass": dict(size=5.3, axis=1, levels=[14000, 4500, 1200], picture=1024, hollow=(.33, -.665, .775)),
+    # One half of a round-headed door, hung from its edge, a metre by a metre. arch: how the top falls away.
+    "leaf": dict(size=1, axis=1, levels=[9000, 2600, 600], picture=1024, leaf=.516),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
 # The jester's joints, in his own units, given for his left. The last figure is how far a bone's flesh reaches.
@@ -94,6 +111,14 @@ if "row" in K:                   # four bottles of the eight, set side by side
     keep, F = np.unique(F, return_inverse=True); F = F.ravel().astype("<u4"); P, N, UV = P[keep].copy(), N[keep], UV[keep]
     x = np.sort(P[:, 0]); gaps = np.argsort(-np.diff(x))[:3]; cut = np.sort((x[gaps] + x[gaps + 1]) / 2); which = np.searchsorted(cut, P[:, 0]); tall = np.ptp(P[:, 1])
     for i in range(4): q = which == i; P[q, 0] += (i - 1.5) * .2 * tall / K["size"] - (P[q, 0].min() + P[q, 0].max()) / 2; P[q, 1] -= P[q, 1].min()
+def without(gone):
+    global P, N, UV, F
+    F = F.reshape(-1, 3)[~gone].ravel(); keep, F = np.unique(F, return_inverse=True); F = F.ravel().astype("<u4"); P, N, UV = P[keep].copy(), N[keep].copy(), UV[keep]
+if "hollow" in K: r, lo, hi = K["hollow"]; t = P[F.reshape(-1, 3)].mean(1); without((np.hypot(t[:, 0], t[:, 2]) < r) & (t[:, 1] > lo) & (t[:, 1] < hi))
+if "leaf" in K:
+    without((P[F.reshape(-1, 3)][..., 0] <= 0).all(1)); wide = P[:, 0].max(); P[:, 1] = (P[:, 1] - P[:, 1].min()) / np.ptp(P[:, 1]); u = np.clip(P[:, 0] / wide, 0, 1); column = np.minimum(15, (u * 16).astype(int))
+    was = np.interp(u, (np.arange(16) + .5) / 16, [P[column == i, 1].max() for i in range(16)]); now = 1 - K["leaf"] * (1 - np.sqrt(np.maximum(0, 1 - u * u))) - .008; rise = np.clip((P[:, 1] - .45) / (was - .45), 0, 1)
+    P[:, 1] = np.where(P[:, 1] > .45, .45 + rise * (now - .45), P[:, 1]); P[:, 0] = u - 1; P[:, 2] *= .13 / np.ptp(P[:, 2]); K["still"] = True
 fit = np.array(K["fit"]) / np.ptp(P, 0) if "fit" in K else None
 if "fit" in K: K["size"], K["axis"] = np.ptp(P[:, 1]), 1
 scale = K["size"] / np.ptp(P[:, K["axis"]]); still = K.get("bones") or K.get("still"); base = np.array([0 if still else (P[:, 0].min() + P[:, 0].max()) / 2, P[:, 1].min(), 0 if still else (P[:, 2].min() + P[:, 2].max()) / 2])

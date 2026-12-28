@@ -3,7 +3,7 @@
 import * as T from "three";
 import { Room, PALE, FIRE } from "./Room";
 import { level, flat, shell } from "./Frame";
-import { STONE, WOOD, DARK, GOLD, BRASS, IRON, torch, bench, table, chair, bookcase, chandelier, solidAt, rug, armour } from "./Props";
+import { STONE, WOOD, DARK, GOLD, BRASS, IRON, torch, bench, table, chair, bookcase, chandelier, candles, solidAt, rug, armour } from "./Props";
 import { post } from "./Staff";
 import { figure } from "./Served";
 
@@ -55,6 +55,7 @@ function classroom({ name, place, n, side, wall = "wall", tone = STONE, gloom = 
       if ((i * 5 + (s > 0) * 3 + (k > 0) + n) % 5 < 2) room.sit.push({ id: 60 + n * 20 + room.sit.length * 3 + (w ? 7 : 0), house: ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"][(n + room.sit.length) % 4], x: X(u - 0.83), y: F, z: seat, yaw: ahead });
     }
   }
+  if (windows) for (const s of [-1, 1]) candles(room, X(16.9), P, MID + s * 3.7, back, 2);
   if (teacher) post(room, teacher, { x: X(14.9), y: P, z: MID - 0.9, yaw: back });
   furnish({ room, m, F, P, X, z0, z1, x0, x1, H, ahead, back, w });
   doors.push([room, n, side]);
@@ -108,7 +109,10 @@ export function classrooms(hang) {
       swarm(room, new T.SphereGeometry(0.02, 5, 4), basic(0xffd98a), 60, (o, i, t) => { const s = spots[i % 6], q = (t * 0.22 + (i % 6) * 0.61) % 1, burst = 1 - Math.min(1, abs(q - 0.5) * 4), a = i * 2.4; o.position.set(X(s[0]) + sin(a) * 0.32, F + 0.95 + (i % 7) * 0.05 + 0.1 * sin(t * 3 + i), MID + s[1] + cos(a) * 0.32); o.scale.setScalar(Math.max(0.001, burst)); });
       for (const s of [-1, 1]) m.at(X(16.9), F, MID + s * 5.9, back, () => bookcase(m, 2, 3.4));
       // Cages, for homework that got away.
-      for (const u of [1.4, 2.5]) m.at(X(u), F, c.z1 - 0.6, PI, () => { m.box("oak", DARK, 0, 0.45, 0, 0.9, 0.9, 0.7); for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; m.beam("gilt", BRASS, [sin(a) * 0.3, 0.9, cos(a) * 0.3], [sin(a) * 0.3, 1.4, cos(a) * 0.3], 0.02).beam("gilt", BRASS, [sin(a) * 0.3, 1.4, cos(a) * 0.3], [0, 1.62, 0], 0.02); } });
+      const pen = [[1.3, 1], [2.5, 1], [1.3, -1]].map(([u, s]) => [X(u), s > 0 ? c.z1 - 0.65 : c.z0 + 0.65]);
+      for (const [x, z] of pen) { m.at(x, F, z, z > MID ? PI : 0, () => m.stand("cage")); solidAt(x, F, z, 0.6, 1.7, 0.6); }
+      // One is a bird on the hour and a teapot the rest of the time.
+      shapes.forEach(([g, colour], k) => swarm(room, g, lambert(colour), pen.length, (o, i, t) => { const q = (t * 0.17 + i * 1.3) % 4, near = 1 - Math.min(1, abs(((q - k + 6) % 4) - 2) * 2.6); o.position.set(pen[i][0], F + 0.34 + 0.12 * abs(sin(t * 2.2 + i)), pen[i][1]); o.rotation.set(0, t * 0.8 + i, 0); o.scale.setScalar(Math.max(0.001, near)); }));
     }),
     // The desks are pushed back. Straw dummies turn on their posts, and swing.
     classroom({ name: "Defence", place: "The Defence Classroom", n: 3, side: "w", teacher: "brandt", wall: "rubble", desks: false, gloom: [0.15, 0.11, 0.08] }, (c) => {
@@ -140,10 +144,8 @@ export function classrooms(hang) {
       chalk(c, [[[-1.5, -0.7], [-1.45, 0], [-1.5, 0.6]], ...[-1, 1].flatMap((s) => [0, 1, 2].map((i) => [[-1.47, -0.4 + i * 0.35], [-1.47 + s * 0.45, -0.15 + i * 0.35], [-1.47 + s * 0.15, -0.02 + i * 0.3]])), scrawl(0, 0.4, 2), scrawl(0, 0, 1.6, 1.2)], 0xbfe0a0);
       // Tubs along the windows, each with its own sort of plant.
       for (const s of [-1, 1]) for (const [i, u] of [2, 4.7, 7, 9.4, 11.8].entries()) {
-        const z = MID + s * 6.5, G = [0x3f6b2a, 0x5c7f2c, 0x2c5a3c, 0x7a6a2a, 0x4b3f6e][(i + (s > 0) * 2) % 5];
-        m.lathe("plain", 0x8a4b2c, X(u), F, z, [[0.24, 0], [0.34, 0.5], [0.39, 0.52], [0.39, 0.6], [0.3, 0.6], [0.28, 0.54], [0, 0.54]], 12); solidAt(X(u), F, z, 0.75, 1.4, 0.75);
-        for (let k = 0; k < 11; k++) { const a = k * 2.4, h = 0.5 + 0.09 * k, r = 0.5 - k * 0.025, B = V(X(u), F + 0.55, z), T1 = V(X(u) + sin(a) * r * 0.55, F + 0.55 + h, z + cos(a) * r * 0.55), T2 = V(X(u) + sin(a) * r, F + 0.4 + h * 0.8, z + cos(a) * r), side = V(cos(a) * 0.09, 0, -sin(a) * 0.09); m.poly("cloth", G, [B, T1.clone().sub(side), T2, T1.clone().add(side)]); }
-        if (i % 2 === 0) for (let k = 0; k < 4; k++) m.ball("cloth", [0xd06a8a, 0xe0a83a, 0x7fb6d8][(i + k) % 3], X(u) + 0.3 * sin(k * 1.7), F + 1.35 + 0.1 * k, z + 0.3 * cos(k * 1.7), 0.17, 0.13, 0.17);
+        const z = MID + s * 6.5, k = (i + (s > 0) * 2) % 3;
+        m.at(X(u), F, z, (s > 0 ? PI : 0) + 0.5 * sin(i * 2.3 + s), () => m.stand(["mandrake", "succulent", "clover"][k]), 0.92 + 0.07 * ((i * 3 + (s > 0)) % 4)); solidAt(X(u), F, z, 0.75, 1.2, 0.75);
       }
       // The friendly creeper waves from the beams.
       const leaf = new T.ConeGeometry(0.09, 0.3, 5).scale(1, 1, 0.3).rotateX(PI);
@@ -179,14 +181,12 @@ export function classrooms(hang) {
       const orbs = [];
       for (const [i, [u, v]] of [[3.6, -4], [3.6, 4], [7, -4.6], [7, 4.6], [10.4, -4], [10.4, 4], [7, 0]].entries()) {
         const x = X(u), z = MID + v;
-        m.lathe("oak", DARK, x, F, z, [[0.35, 0], [0.12, 0.08], [0.1, 0.45], [0.75, 0.5], [0.75, 0.56], [0, 0.56]], 16).lathe("cloth", SILK[i % 4], x, F, z, [[0.92, 0.2], [0.79, 0.45], [0.78, 0.575], [0, 0.578]], 18);
-        solidAt(x, F, z, 1.4, 0.55, 1.4); orbs.push([x, F + 0.76, z]);
-        for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.7; m.lathe("cloth", SILK[(i + k + 1) % 4], x + sin(a) * 1.25, F, z + cos(a) * 1.25, [[0, 0], [0.36, 0.03], [0.4, 0.13], [0.33, 0.23], [0, 0.25]], 14); }
-        room.lamp(x, F + 1.2, z, 3, [1, 0.55, 0.6]);
+        m.at(x, F, z, i * 1.3, () => m.stand("orb")); solidAt(x, F, z, 1.4, 0.62, 1.4); orbs.push([x, F + 1.05, z]);
+        for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.7; m.at(x + sin(a) * 1.3, F, z + cos(a) * 1.3, a + k, () => m.stand("cushion", [SILK[(i + k + 1) % 4], 0.8])); }
+        room.lamp(x, F + 1.6, z, 3, [0.7, 0.8, 0.75]);
       }
-      // Something stirs inside each ball of glass.
-      paintEach(swarm(room, new T.SphereGeometry(0.17, 20, 14), basic(0xffffff, { transparent: true, opacity: 0.55, depthWrite: false }), orbs.length, (o, i) => o.position.set(...orbs[i])), [0xd8c8f0, 0xf0c8d8, 0xc8e8f0]);
-      paintEach(swarm(room, new T.SphereGeometry(0.05, 8, 6), basic(0xffffff, { transparent: true, opacity: 0.8 }), orbs.length * 3, (o, i, t) => { const q = orbs[i % orbs.length], a = t * (0.7 + (i % 3) * 0.3) + i * 2; o.position.set(q[0] + sin(a) * 0.07, q[1] + 0.05 * sin(a * 1.7), q[2] + cos(a) * 0.07); }), [0xffffff, 0xb08af0, 0xf08ab0]);
+      // Sparks drift round each ball of glass.
+      paintEach(swarm(room, new T.SphereGeometry(0.022, 8, 6), basic(0xffffff, { transparent: true, opacity: 0.8 }), orbs.length * 3, (o, i, t) => { const q = orbs[i % orbs.length], a = t * (0.7 + (i % 3) * 0.3) + i * 2; o.position.set(q[0] + sin(a) * 0.42, q[1] + 0.2 * sin(a * 1.7), q[2] + cos(a) * 0.42); }), [0xffffff, 0xb08af0, 0xf08ab0]);
       // Swags of silk from beam to beam.
       for (let u = 1.5; u < 13; u += 2.4) for (let k = 0; k < 6; k++) { const z = z0 + k * 2.43, g = (q) => F + 4.9 - 1.6 * q * (1 - q); for (let j = 0; j < 6; j++) m.quad("cloth", SILK[(k + floor(u)) % 4], V(X(u), g(j / 6), z + j * 0.405), V(X(u), g((j + 1) / 6), z + (j + 1) * 0.405), V(X(u) + 1.5, g((j + 1) / 6), z + (j + 1) * 0.405), V(X(u) + 1.5, g(j / 6), z + j * 0.405)); }
       for (const s of [-1, 1]) m.at(X(16.9), F, MID + s * 5.9, c.back, () => bookcase(m, 2, 3.2));

@@ -67,6 +67,10 @@ def picture(ref):
 material = doc["materials"][0]; base = picture(material["pbrMetallicRoughness"]["baseColorTexture"]); normal = picture(material["normalTexture"]) if "normalTexture" in material else Image.new("RGB", base.size, (128, 128, 255))
 ramp = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(v, float) - a) / (b - a), 0, 1))
 
+for ex, ey, wide in who.get("pupils", []):  # eyes left blank in the picture, for when he is too far off to have real ones
+    im = np.array(base); rng = np.random.default_rng(1); m_ = P[F].mean(1); f_ = F[(np.hypot(m_[:, 0] - ex, m_[:, 1] - ey) < wide * 1.6) & (m_[:, 2] > 0) & (N[F].mean(1)[:, 2] > 0.2)]
+    w_ = rng.dirichlet((1, 1, 1), (len(f_), 30000)); at_ = np.einsum("fkc,fcd->fkd", w_, P[f_]).reshape(-1, 3); uv_ = np.einsum("fkc,fcd->fkd", w_, UV[f_]).reshape(-1, 2); d_ = np.hypot(at_[:, 0] - ex, at_[:, 1] - ey) / wide
+    q_ = (uv_ % 1 * [base.width, base.height]).astype(int); ring = d_ < 1; im[q_[ring, 1], q_[ring, 0]] = np.where(d_[ring, None] < 0.45, [[12, 12, 14]], [[74, 104, 66]]); base = Image.fromarray(im); print("pupil", len(f_), ring.sum())
 if "beard" in who:  # bald patches in a beard are painted over with the hair beside them
     im = np.array(base).astype(float); h_ = len(im); mask = Image.new("1", base.size); pen = ImageDraw.Draw(mask); m_ = P[F].mean(1); (y0, y1), (mx_, my_) = who["beard"]["y"], who["beard"]["mouth"]
     for f_ in F[(m_[:, 1] > y0) & (m_[:, 1] < y1) & (m_[:, 2] > 0) & ~((np.abs(m_[:, 0]) < mx_) & (m_[:, 1] > my_))]: pen.polygon([tuple(q * h_) for q in UV[f_] % 1], fill=1, outline=1)
@@ -95,7 +99,7 @@ if "tpose" in who:  # arms held straight out are first let down to where the res
     def lower(v, share):
         s_ = np.where(v[:, 0] < 0, -1, 1); c, d = np.cos(a_ * share), np.sin(a_ * share); u, w = np.abs(v[:, 0]) - sx, v[:, 1] - sy
         return np.c_[s_ * (sx + u * c + w * d), sy - u * d + w * c, v[:, 2]]
-    RAISED = ramp(*q_["blend"], np.abs(P[:, 0]) - q_.get("slope", 0) * (P[:, 1] - sy)) * np.where(np.abs(P[:, 0]) > q_["free"], 1, ramp(q_["under"] - 0.02, q_["under"] + 0.06, P[:, 1])); tip = P + N * 1e-3; P = lower(P, RAISED); N = lower(tip, RAISED) - P; N /= np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
+    RAISED = ramp(*q_["blend"], np.abs(P[:, 0]) - q_.get("slope", 0) * (P[:, 1] - sy)) * np.where(np.abs(P[:, 0]) > q_["free"], 1, ramp(q_["under"] - 0.02, q_["under"] + 0.06, P[:, 1])) * ramp(q_.get("over", 9), q_.get("over", 9) - 0.04, P[:, 1]); tip = P + N * 1e-3; P = lower(P, RAISED); N = lower(tip, RAISED) - P; N /= np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
     for n in ("Forearm", "Hand", "Fingers", "Tips", "Thumb"):
         who["joints"][n] = lower(np.array([who["joints"][n]], float), np.ones(1))[0].tolist()
         for e in "LR": J[n + e] = (J[n + e][0], np.array(who["joints"][n]) * [1 if e == "L" else -1, 1, 1])
@@ -111,6 +115,7 @@ def pieces(mask):
     e = edge[mask[edge].all(1)]; return connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (count, count)), False)[1]
 waist = LEVEL[0]; pit = who["armpit"]
 border = np.where(y < pit[1], pit[0] + (pit[1] - y) * who.get("flare", 0.35), pit[0] - (y - pit[1]) * who.get("shoulder", 0.29))
+if who.get("held"): border = border + 9
 if RAISED is not None: arms_ = np.zeros(count); arms_[weld] = RAISED; border = np.where(arms_ > 0.5, 0, 9)
 if "hands" in who:  # hands that rest on the cloth: told apart by their light colour, and cut loose from it
     box = who["hands"]; tone = np.asarray(base.convert("L"), float); tone = tone[np.clip((UV[:, 1] % 1 * tone.shape[0]).astype(int), 0, tone.shape[0] - 1), np.clip((UV[:, 0] % 1 * tone.shape[1]).astype(int), 0, tone.shape[1] - 1)]
@@ -150,6 +155,7 @@ def past(i, a, b): return ramp(a, b, (M - A[i]) @ unit(unit(A[i] - A[i - 1]) + u
 reach_ = (M - A[0]) @ unit(A[1] - A[0]); arm = ramp(-0.04, 0.04, side - border) * ramp(-0.06, 0.08, reach_)
 arm = np.where(y < pit[1] - 0.05, side > border, arm) * ~skirt
 if RAISED is not None: arm = arms_
+if who.get("held"): arm = arm * 0  # arms that keep their pose: hands on the hips, or full
 f, h, g, t = past(1, -0.07, 0.07), past(2, -0.025, 0.025), past(3, -0.02, 0.02), past(4, -0.015, 0.015)
 tx, tz = who["thumb"]; thumb = ramp(tz - 0.008, tz + 0.01, z) * ramp(tx + 0.006, tx - 0.006, side) * h * (y < A[2][1] - 0.03)
 for name, w in (("Arm", 1 - f), ("Forearm", f * (1 - h)), ("Hand", f * h * (1 - g) * (1 - thumb)), ("Fingers", h * g * (1 - t) * (1 - thumb)), ("Tips", h * g * t * (1 - thumb)), ("Thumb", h * thumb)): add(name, arm * w, True)
@@ -330,7 +336,7 @@ def relax(quats, hips):
     """The library's idle is a fighter's stance. Stand him square, at ease."""
     q = quats["Hips"]; yaw = np.arctan2(*(rot(q, [0, 0, 1.0]).mean(0)[[0, 2]])); back = np.array([0, np.sin(-yaw / 2), 0, np.cos(yaw / 2)]); quats["Hips"] = mul(back, q)
     hips = (hips - hips.mean(0)) * [0.6, 0.6, 0.6] + X[0] - [0, 0.012, 0]
-    return plant(quats, hips, lambda sign, c: c + [-sign * 0.035, 0, 0.03 * sign], 0.16)
+    return plant(quats, hips, lambda sign, c: c + [-sign * who.get("stance", 0.035), 0, 0.03 * sign], 0.16)
 def plant(quats, hips, where, splay):
     """Put both feet flat where asked, and bend the knees to suit."""
     for s, sign in (("L", 1), ("R", -1)):

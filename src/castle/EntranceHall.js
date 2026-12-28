@@ -61,24 +61,32 @@ export function entranceHall() {
   }
   // House points: rubies, topaz, sapphires and emeralds in four great glasses.
   Object.entries(HOUSE).forEach(([house], i) => {
-    const x = [-311.6, -307.4, -292.6, -288.4][i], fill = [0.62, 0.42, 0.55, 0.5][i], gem = [0xa80e18, 0xd08a12, 0x1746b8, 0x0c8a45][i];
-    m.at(x, F, z0 + 1.1, 0, () => {
-      m.box("trim", STONE, 0, 0.35, 0, 1.9, 0.7, 1.5);
-      for (const y of [0.7, 5.3]) m.lathe("gilt", 0xa67c30, 0, y, 0, [[0.86, 0], [0.9, 0.08], [0.86, 0.2], [0, 0.2]], 20);
-      for (const a of [0.785, 2.356, 3.927, 5.498]) m.lathe("gilt", 0xa67c30, Math.sin(a) * 0.78, 0.9, Math.cos(a) * 0.78, [[0.06, 0], [0.04, 0.3], [0.07, 2.2], [0.04, 4], [0.06, 4.4]], 7);
-      const bulb = (y) => 0.07 + 0.55 * Math.sin(Math.min(1, Math.abs(y - 2.2) / 2.2) ** 0.6 * Math.PI * 0.62) ** 1.2;
+    const x = [-311.6, -307.4, -292.6, -288.4][i], fill = [0.62, 0.42, 0.55, 0.5][i], gem = [0xa80e18, 0xd08a12, 0x1746b8, 0x0c8a45][i], dark = [0x5a060c, 0x7a4a06, 0x0a2468, 0x064a24][i];
+    m.at(x, F, z0 + 1.45, 0, () => {
+      m.box("trim", STONE, 0, 0.2, 0, 3.1, 0.4, 2.6);
+      m.at(0, 0.4, 0, 0, () => m.stand("hourglass"));
+      // The glass inside its frame, pinched at the waist.
+      const bulb = (y) => 0.05 + 0.72 * Math.sin(Math.min(1, Math.abs(y - 1.86) / 1.86) ** 0.8 * Math.PI * 0.6);
       // The gems lie heaped in the lower half; the rest wait above.
       const heap = [], store = [];
-      for (let k = 0; k <= 10; k++) { const y = (k / 10) * fill * 2.1; heap.push([bulb(y) * 0.94, y]); }
-      heap.push([0, fill * 2.1 + 0.25]);
-      for (let k = 0; k <= 10; k++) { const y = 2.25 + (k / 10) * (1 - fill) * 1.9; store.push([bulb(y) * 0.94, y]); }
-      store.push([0, 2.25 + (1 - fill) * 1.9 - 0.12]);
-      m.lathe("gilt", gem, 0, 0.92, 0, heap, 11, { flat: true }).lathe("gilt", gem, 0, 0.92, 0, store, 11, { flat: true });
+      for (let k = 0; k <= 10; k++) { const y = (k / 10) * fill * 1.7; heap.push([bulb(y) * 0.94, y]); }
+      heap.push([0, fill * 1.7 + 0.25]);
+      for (let k = 0; k <= 10; k++) { const y = 1.92 + (k / 10) * (1 - fill) * 1.6; store.push([bulb(y) * 0.94, y]); }
+      store.push([0, 1.92 + (1 - fill) * 1.6 - 0.12]);
+      m.lathe("gilt", dark, 0, 1.31, 0, heap, 11, { flat: true }).lathe("gilt", dark, 0, 1.31, 0, store, 11, { flat: true });
+      // Gilt collars where the glass meets the wood.
+      m.lathe("gilt", 0xa67c30, 0, 0, 0, [[0.93, 1.16], [0.93, 1.36], [0.84, 1.42], [0.74, 1.36]], 22).lathe("gilt", 0xa67c30, 0, 0, 0, [[0.74, 5.02], [0.84, 4.9], [0.93, 4.96], [0.93, 5.2], [0, 5.2]], 22);
+      // Loose stones on top of each heap, every one cut.
+      let n = 7 + i * 31; const r = () => (n = (n * 16807) % 2147483647) / 2147483647, light = [0xf04050, 0xffc040, 0x5a8cff, 0x40d888][i];
+      for (const [list, count] of [[heap, 230], [store, 110]]) for (let k = 0; k < count; k++) {
+        const j = list === heap && k < 90 ? 10 : (r() * 10) | 0, e = r(), a = r() * Math.PI * 2, R = list[j][0] + (list[j + 1][0] - list[j][0]) * e, y = list[j][1] + (list[j + 1][1] - list[j][1]) * e, q = 0.06 + r() * 0.055;
+        m.at(Math.sin(a) * R, 1.31 + y, Math.cos(a) * R, r() * 6, () => m.lathe("gilt", k % 3 ? gem : light, 0, 0, 0, [[0, -q], [q, 0], [0, q]], 5, { flat: true }), 1, r() * 3);
+      }
       const glass = [];
-      for (let k = 0; k <= 22; k++) glass.push([bulb((k / 22) * 4.4), (k / 22) * 4.4]);
-      m.lathe("crystal", 0xffffff, 0, 0.92, 0, glass, 18);
+      for (let k = 0; k <= 22; k++) glass.push([bulb((k / 22) * 3.78), (k / 22) * 3.78]);
+      m.lathe("crystal", 0xffffff, 0, 1.31, 0, glass, 18);
     });
-    solidAt(x, F, z0 + 1.1, 2, 5, 1.7);
+    solidAt(x, F, z0 + 1.45, 3.1, 5, 2.6);
   });
   // Closed doors to parts of the castle that are still shut, and the way down.
   m.at(x0, F, -173.5, Math.PI / 2, () => m.frame("trim", STONE, 2.4, 4, 0.3, 0.14, true, false));

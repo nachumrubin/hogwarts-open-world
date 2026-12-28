@@ -101,8 +101,8 @@ export function geodeRoom(hang) {
   for (let i = -2; i <= 2; i++) m.lathe("marble", STONE, -350 + i * 2, D, -195.6 + 0.5 * sin(i * 2), [[0.55, 0], [0.55, 0.1], [0.5, 0.13], [0, 0.13]], 9);
   // Low seats in a ring round a brazier, on a dark rug.
   m.at(-350, D, -186.5, 0, () => rug(m, 11, 7.6, 0x2c1f42, COPPER));
-  m.lathe("gilt", COPPER, -350, D, -186.5, [[0.5, 0], [0.42, 0.08], [0.16, 0.2], [0.18, 0.5], [0.62, 0.72], [0.7, 0.86], [0.6, 0.84], [0, 0.7]], 18); drum(-350, -186.5, 0.7, D, D + 0.8);
-  for (let i = 0; i < 6; i++) { const a = i * 1.05; room.fires.push({ x: -350 + sin(a) * 0.27, y: D + 0.9 + 0.1 * (i % 2), z: -186.5 + cos(a) * 0.27, size: 0.3 }); }
+  m.at(-350, D, -186.5, 0.4, () => m.stand("firebowl")); drum(-350, -186.5, 0.7, D, D + 0.8);
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; room.fires.push({ x: -350 + sin(a) * 0.27, y: D + 1.02 + 0.1 * (i % 2), z: -186.5 + cos(a) * 0.27, size: 0.17 }); }
   room.lamp(-350, D + 1.5, -186.5, 17, FIRE);
   for (const [a, w] of [[0.7, 1.05], [PI / 2, 2.2], [2.4, 1.05], [-0.7, 1.05], [-PI / 2, 2.2], [-2.4, 1.05]]) { const x = -350 + sin(a) * 3.7, z = -186.5 + cos(a) * 2.7; m.at(x, D, z, a + PI, () => armchair(m, w, a > 0 ? 0x3d2a5c : 0x2a3f52)); solidAt(x, D, z, w, 0.7, 0.85, a); }
   for (const [x, z, yaw] of [[-360.2, -189, PI / 2], [-339.8, -189, -PI / 2]]) { m.at(x, D, z, yaw, () => { table(m, 2, 0.9); m.at(0, 0, 0.85, PI, () => chair(m)); for (let i = 0; i < 4; i++) m.at(-0.6 + i * 0.36, 0.8, 0.1 * sin(i * 3), i, () => m.box("cloth", [0x4a2a5c, 0x2a3f52, 0x7a3a22, 0x1c2438][i], 0, 0, 0, 0.24, 0.06, 0.34)); }); solidAt(x, D, z, 1, 0.75, 2); lantern(room, x, D + 2.5, z, 4.2, 5); }
@@ -124,14 +124,8 @@ export function orchardCellar(hang) {
   // The tree in its bed of turf, with a seat round it.
   let n = 5; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
   m.lathe("oak", WOOD, TX, D, TZ, [[2.5, 0], [2.5, 0.44], [2.56, 0.5], [2, 0.5], [2, 0.36]], 20).lathe("cloth", 0x4c6b26, TX, D + 0.36, TZ, [[2, 0], [1.2, 0.12], [0, 0.22]], 20);
-  const branches = [];
-  const grow = (a, d, l, w, k) => { const b = a.clone().addScaledVector(d, l); m.beam("oak", 0x8a7258, [a.x, a.y, a.z], [b.x, b.y, b.z], w); branches.push([b, k]); if (k < 4) for (let i = 0; i < (k ? 2 : 5); i++) { const q = (i / (k ? 2 : 5)) * PI * 2 + r() * 1.5; grow(b, V(d.x * 0.7 + sin(q) * 0.75, max(0.05, d.y * 0.55 + r() * 0.25), d.z * 0.7 + cos(q) * 0.75).normalize(), l * (k ? 0.72 : 0.75), w * 0.62, k + 1); } };
-  m.lathe("oak", 0x8a7258, TX, D + 0.4, TZ, [[0.75, 0], [0.42, 0.35], [0.34, 1], [0.36, 2]], 11); drum(TX, TZ, 2.5, D, D + 0.5); drum(TX, TZ, 0.5, D, D + 3);
-  grow(V(TX, D + 2.2, TZ), V(0.05, 1, 0.03), 1.25, 0.5, 0);
-  const leaves = new T.InstancedMesh(new T.CircleGeometry(0.19, 5).scale(0.62, 1, 1), lambert(0xffffff, { side: T.DoubleSide }), 4200), tips = branches.filter(([, k]) => k > 1), G = [0x5d8a2e, 0x79a83a, 0x47702a, 0x95b04a];
-  for (let i = 0; i < 4200; i++) { const [b] = tips[i % tips.length], a = r() * PI * 2, R = Math.cbrt(r()) * 1.25; o3.position.set(b.x + sin(a) * R, min(D + 6.5, b.y + (r() - 0.35) * 1.1), b.z + cos(a) * R); o3.rotation.set(r() * 6, r() * 6, r() * 6); o3.scale.setScalar(0.8 + r() * 0.7); o3.updateMatrix(); leaves.setMatrixAt(i, o3.matrix); leaves.setColorAt(i, tint.set(G[i % 4])); }
-  leaves.frustumCulled = false; room.extras.push(leaves);
-  for (let i = 0; i < 34; i++) { const [b] = tips[(i * 7) % tips.length]; m.ball("gilt", i % 3 ? 0xb82a1a : 0xd8a02a, b.x + (r() - 0.5) * 0.9, b.y - 0.15 - r() * 0.35, b.z + (r() - 0.5) * 0.9, 0.17, 0.16, 0.17, 7); }
+  drum(TX, TZ, 2.5, D, D + 0.5); drum(TX, TZ, 0.6, D, D + 3);
+  m.at(TX, D + 0.5, TZ, 0.5, () => m.stand("appletree"));
   // Two swings hang from it. They sway by themselves.
   for (const s of [-1, 1]) {
     const g = new T.Group(), rope = new T.CylinderGeometry(0.014, 0.014, 3.1, 5), cord = lambert(0xc0a070);

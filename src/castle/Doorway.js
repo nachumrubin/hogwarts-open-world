@@ -1,34 +1,31 @@
 // Doors that open for whoever walks up to them and close behind. While one is shut, the
 // room beyond it is not drawn. Also the odd ways through the castle that skip the distance.
 import * as T from "three";
-import { Mason } from "./Mason";
-import { SCALE } from "./Stone";
-import { leaf } from "./Props";
 import { gate, wall } from "./Frame";
 
-const { hypot, abs, exp, sin, cos, PI } = Math, EYE = 1.72;
+const { hypot, abs, exp, sin, cos, PI } = Math, EYE = 1.72, V = (...q) => new T.Vector3(...q);
 // Hung in `room`, whose wall it stands in, facing `yaw`. `beyond` is the room behind it.
 export function doorway(room, beyond, x, y, z, yaw, w = 2.4, h = 4, colour) {
-  const made = [-1, 1].map((s) => { const m = new Mason(SCALE); leaf(m, s, w, h, colour); return m; }), hinges = [], bar = gate(wall(x - sin(yaw) * 0.2, z - cos(yaw) * 0.2, w, 0.3, y - 0.5, y + h - 1.6, yaw));
+  const bar = gate(wall(x - sin(yaw) * 0.2, z - cos(yaw) * 0.2, w, 0.3, y - 0.5, y + h - 1.6, yaw));
+  const size = V(w / 2, h, 1), up = V(0, 1, 0), turn = new T.Quaternion(), leaves = [-1, 1].map((s) => {
+    const m = new T.Matrix4(); m.s = s; m.swing = { moved: true }; m.at = V(x + cos(yaw) * s * w / 2 - sin(yaw) * 0.3, y, z - sin(yaw) * s * w / 2 - cos(yaw) * 0.3);
+    if (colour) m.dye = [colour, 0.4];
+    return m;
+  });
+  const hang = () => { for (const m of leaves) { m.compose(m.at, turn.setFromAxisAngle(up, yaw - m.s * 1.62 * way.open + (m.s > 0 ? 0 : PI)), size); m.swing.moved = true; } };
   const way = { open: 0, other: room };
   beyond.way = way;
-  room.after = [...(room.after ?? []), () => made.forEach((m, i) => {
-    const s = i ? 1 : -1, o = new T.Group();
-    o.add(m.build(room.mats));
-    o.position.set(x + cos(yaw) * s * w / 2 - sin(yaw) * 0.3, y, z - sin(yaw) * s * w / 2 - cos(yaw) * 0.3);
-    o.rotation.y = yaw;
-    room.group.add(o);
-    hinges.push([o, s]);
-  })];
+  hang();
+  ((room.m.stands ??= {}).leaf ??= []).push(...leaves);
   let last = -1;
   const update = (dt, p, t) => {
     if (t === last) return;
     last = t;
-    const want = abs(p.y - EYE - y) < 2 && hypot(p.x - x, p.z - z) < 4.6 ? 1 : 0;
+    const was = way.open, want = abs(p.y - EYE - y) < 2 && hypot(p.x - x, p.z - z) < 4.6 ? 1 : 0;
     way.open += (want - way.open) * (1 - exp(-dt * 3.4));
     if (way.open < 0.004) way.open = 0;
     bar.open = way.open > 0.4;
-    for (const [o, s] of hinges) o.rotation.y = yaw - s * 1.62 * way.open;
+    if (way.open !== was) hang();
   };
   room.updates.push(update); beyond.updates.push(update);
 }

@@ -45,6 +45,8 @@ export function libraryHall(hang) {
   row(-244.8, -187, 7, 5);
   for (let z = -211; z < -189; z += 3.4) if (Math.abs(z - looking[1]) > 2.4) m.at(x1 - 0.25, F4, z, -PI / 2, () => bookcase(m, 3, 5));
   for (const z of [-210.4, -200, -192.4]) torch(room, x1, F4 + 5.3, z, -PI / 2, 3.4);
+  // Books too heavy to hold lie open on stands.
+  for (const [x, z, yaw] of [[-250.1, door + 2.7, -PI / 2], [-250.1, door - 2.7, -PI / 2], [-284.6, door + 3, PI / 2]]) { m.at(x, F4, z, yaw, () => m.stand("readstand")); solidAt(x, F4, z, 0.8, 1.2, 0.9); }
   // Chains on the books that bite.
   for (const z of [-207.5, -204, -188]) m.beam("plain", IRON, [-242.9, F4 + 3, z - 1], [-242.9, F4 + 2.6, z + 1], 0.04);
   for (const x of [-276, -266, -256]) chandelier(room, x, F4 + 4.6, door, 0.85, 3.5, 10);
