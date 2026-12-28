@@ -377,9 +377,10 @@ export function hud(p, travel, fly, sound, quality) {
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
     $("#boost").hidden = p.ride || p.watch;
-    $("#boostName").textContent = p.fly ? "Boost" : p.swimming ? "Swim" : "Run";
-    $("#rise").style.display = $("#sink").style.display = p.fly || p.swimming ? "" : "none";
-    $("#broom b").textContent = p.landing ? "Keep flying" : p.fly ? "Land" : "Mount Broom";
+    $("#boostName").textContent = p.fly ? "Boost" : p.beak ? "Gallop" : p.swimming ? "Swim" : "Run";
+    $("#rise").style.display = p.fly || p.swimming || p.beak ? "" : "none";
+    $("#sink").style.display = p.fly || p.swimming ? "" : "none";
+    $("#broom b").textContent = p.landing ? "Keep flying" : p.fly ? "Land" : p.beak ? "Climb off" : "Mount Broom";
     mapDraw(mini, p.x, p.z, 165, p);
     compass(p.yaw);
   };

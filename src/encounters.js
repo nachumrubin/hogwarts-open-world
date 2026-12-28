@@ -16,6 +16,7 @@ export function encounters(p, audio) {
     listen: "Answer the forest",
     pluck: "Pluck a strand",
     bow: "Bow to the hippogriff",
+    mount: "Climb onto Buckbeak",
     offer: "Hold out your hand",
     match: "Watch the match",
     return: "Leave spectator view",
@@ -37,6 +38,7 @@ export function encounters(p, audio) {
       if(p.watch && document.pointerLockElement) document.exitPointerLock();
       return;
     }
+    if (action === "mount") { const { me } = wild.buck; p.beak = true; p.climb = { t: 0, x: p.x, z: p.z, yaw: p.yaw, to: PI - me.yaw }; return; }
     if (action === "bow") bow = clock.value;
     previous = action;
     wild.trigger(action);
@@ -59,8 +61,8 @@ export function encounters(p, audio) {
     if (!near) p.watch = false;
     // The view follows him as he goes, until the player looks elsewhere.
     const since = clock.value - bow, buck = wild.buck;
-    if (buck.me.mode === "fly" && since < 16 && !p.fly && Math.abs(p.pitch) < 0.25) {
-      const at = buck.position, track = Math.min(1, buck.me.since * 0.8, (16 - since) * 0.6);
+    if (buck.me.mode === "fly" && since < 40 && !p.fly && !p.beak && Math.abs(p.pitch) < 0.25) {
+      const at = buck.position, track = Math.min(1, buck.me.since * 0.8, (40 - since) * 0.6);
       const dx = at.x - p.x, dz = at.z - p.z, turn = Math.atan2(dx, -dz) - p.yaw;
       camera.rotateY(-Math.atan2(sin(turn), Math.cos(turn)) * track);
       camera.rotateX(Math.atan2(at.y + 1.2 - p.y, Math.hypot(dx, dz)) * track * 0.8);

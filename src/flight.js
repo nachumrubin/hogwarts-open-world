@@ -101,7 +101,7 @@ const EYE = 1.72;
 export function broom() {
   scene.add(camera);
   let player = null, loading = false, retry = 0;
-  let seat = 0, swim = 0, arm = 1, shift = 0, heading = null, depth = 0;
+  let seat = 0, astride = 0, swim = 0, arm = 1, shift = 0, heading = null, depth = 0;
   const spray = broomSpray();
   const eye = new T.Vector3(),
     boom = new T.Vector3(),
@@ -153,8 +153,9 @@ export function broom() {
   let using = 0;
   function follow(p, dt) {
     const f = seat, w = swim;
-    eye.set(p.x, p.y - 0.18 * f - 0.3 * (1 - f) + 0.25 * w, p.z);
-    const back = 3.65 + 0.4 * f + 0.7 * w, up = 0.62 + 0.03 * f + 0.25 * w, side = 0.43 * (1 - f) * (1 - w);
+    const b = smooth(0, 1, astride);
+    eye.set(p.x, p.y - 0.18 * f - 0.3 * (1 - f) + 0.25 * w + 0.85 * b, p.z);
+    const back = 3.65 + 0.4 * f + 0.7 * w + 3 * b, up = 0.62 + 0.03 * f + 0.25 * w + 0.65 * b, side = 0.43 * (1 - f) * (1 - w) * (1 - b);
     // Over the right shoulder, the left, straight behind, from high up, or
     // from right above him when his back is against a wall.
     arms[0].set(side, up, back);
@@ -197,15 +198,16 @@ export function broom() {
   }
   const upright = new T.Quaternion(), away = new T.Quaternion(), probeArm = new T.Vector3(), glide = new T.Vector3();
   let last = new T.Vector3(1e9, 0, 0);
-  return (p, side, speed, dt, wand) => {
+  return (p, side, speed, dt, wand, saddled) => {
     const active = !p.watch && !p.ride, t = clock.value;
     if (!player && !loading && t >= retry) load();
     // Travel by map should not glide, fade or finish a half-made dismount.
     const jumped = Math.hypot(p.x - last.x, p.z - last.z) > 12 + Math.abs(speed) * dt * 2;
     last.set(p.x, p.y, p.z);
-    const to = p.fly ? 1 : 0, wet = p.swimming ? 1 : 0;
-    if (jumped || !active) { seat = to; swim = wet; arm = 1; shift = 0; using = 0; heading = null; }
+    const to = p.fly && !p.beak ? 1 : 0, on = p.beak ? 1 : 0, wet = p.swimming ? 1 : 0;
+    if (jumped || !active) { seat = to; astride = p.climb ? astride : on; swim = wet; arm = 1; shift = 0; using = 0; heading = null; }
     seat += clamp(to - seat, -dt / 0.75, dt / 0.6);
+    astride += clamp(on - astride, -dt / 0.6, dt / 0.9);
     swim += (wet - swim) * (1 - Math.exp(-dt * 4));
     depth += ((p.y < -0.35 ? 1 : 0) - depth) * (dt > 0 ? 1 - Math.exp(-dt * 14) : 1);
     let skim = null;
@@ -217,7 +219,7 @@ export function broom() {
       // On foot he turns to face the way he walks.
       let want = Math.PI - p.yaw;
       if (wand?.state.aiming) want += 0;
-      else if (pace > 0.12 && !p.fly) want -= Math.atan2(side, speed);
+      else if (pace > 0.12 && !p.fly && !p.beak) want -= Math.atan2(side, speed);
       if (heading === null || p.fly) heading = want;
       const turn = Math.atan2(sin(want - heading), cos(want - heading));
       heading += turn * (1 - Math.exp(-dt * 11));
@@ -237,13 +239,19 @@ export function broom() {
       saddle.set(p.x, p.y - 0.54 + 0.06 * sin(t * 2) * (p.landing ? 0.3 : 1), p.z);
       root.position.lerpVectors(here, saddle, sit);
       root.quaternion.slerpQuaternions(onFoot, onBroom, sit);
-      figure.body.position.copy(figure.offset).multiplyScalar(1 - sit);
+      const up = smooth(0, 1, astride);
+      if (up > 0 && saddled) {
+        // Up he goes in an arc, not through the flank.
+        root.position.lerp(contact.copy(saddled.at), up); root.position.y += 0.5 * sin(up * Math.PI);
+        root.quaternion.slerp(saddled.turn, up);
+      }
+      figure.body.position.copy(figure.offset).multiplyScalar((1 - sit) * (1 - up));
       // The broom shrinks away under him as he steps off.
       wood.visible = seat > 0.02;
       wood.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, seat)));
-      if (root.visible) figure.pose(dt, t, { pace: p.fly ? 0 : pace, swimming: swim, seat: sit, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
-      if (root.visible) wand?.arm(figure, dt, sit);
-      if (active && p.fly) {
+      if (root.visible) figure.pose(dt, t, { astride: up, going: p.fly ? 0 : pace, pace: p.fly || p.beak ? 0 : pace, swimming: swim, seat: sit, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
+      if (root.visible) wand?.arm(figure, dt, Math.max(sit, up));
+      if (active && p.fly && !p.beak) {
         const surface = waterLevelAt(p.x, p.z);
         if (p.y < surface + 2.4) {
           wood.updateWorldMatrix(true, false);

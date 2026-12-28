@@ -134,7 +134,8 @@ function travel(index) {
   recoil.set(0, 0);
   shake = 0;
   setBoost(false);
-  p.landing = null;
+  p.landing = p.climb = null;
+  p.beak = false;
   const [, x, z, yaw, pitch] = places[index];
   Object.assign(p, {
     x,
@@ -149,8 +150,10 @@ function travel(index) {
   speed = side = vertical = pointerTurn = 0;
   p.flightPitch = p.flightBank = 0;
 }
+const touch = matchMedia("(pointer: coarse)").matches;
 function fly() {
-  if (p.ride || p.watch) return;
+  if (p.ride || p.watch || p.climb) return;
+  if (p.beak && !p.fly) return alight();
   if (!p.fly && grounded(p.x,p.y,p.z)) return toast("The canopy is too tangled to fly");
   if (!p.fly && p.y < 0) {
     toast("Surface to mount your broom");
@@ -159,7 +162,7 @@ function fly() {
   if (p.landing) {
     if (grounded(p.x, p.y, p.z)) return;
     p.landing = null;
-    toast("You have the broom");
+    toast(p.beak ? "Buckbeak is yours to steer" : "You have the broom");
     return;
   }
   setBoost(false);
@@ -172,6 +175,30 @@ function fly() {
       ? "↑ ↓ to change height  ·  Tap Boost for speed"
       : "Space to rise  ·  C to descend  ·  Shift to boost");
   }
+}
+// Down from Buckbeak's back, on whichever side is clear.
+function alight() {
+  for (const a of [-1.57, 1.57, 2.5, -2.5, 3.14, 0]) {
+    const x = p.x + 1.9 * sin(p.yaw + a), z = p.z - 1.9 * cos(p.yaw + a);
+    if (!canStep({ ...p, beak: false }, x, z)) continue;
+    p.beak = false; p.x = x; p.z = z; speed = side = 0; setBoost(false);
+    return toast("He will find his own way home  ·  Unless you climb up again");
+  }
+  toast("No room to climb off here");
+}
+function takeOff() {
+  if (grounded(p.x, p.y, p.z)) return toast("The canopy is too tangled to fly");
+  p.fly = true; vertical = 9; setBoost(false);
+  toast(touch ? "↑ ↓ to change height  ·  Tap Boost to fly faster" : "Space to rise  ·  C to descend  ·  Shift to fly faster  ·  F to land");
+}
+// Getting on: a step up beside him, and over.
+function clamber(dt) {
+  const c = p.climb, { me } = moments.wild.buck; c.t = min(1, c.t + dt / 0.9);
+  const k = c.t * c.t * (3 - 2 * c.t), turn = c.to - c.yaw;
+  speed = side = vertical = 0;
+  p.x = c.x + (me.x - c.x) * k; p.z = c.z + (me.z - c.z) * k; p.y = ground(p.x, p.z) + 1.72;
+  p.yaw = c.yaw + Math.atan2(sin(turn), cos(turn)) * k;
+  if (c.t === 1) { p.climb = null; toast(touch ? "↑ to take off  ·  Boost to gallop" : "Space to take off  ·  Shift to gallop  ·  F to climb off"); }
 }
 // The broom finds its own way down. See player/Autopilot.js.
 function land(message) {
@@ -287,8 +314,9 @@ function move(dt) {
   const lift = held("ArrowUp") - held("ArrowDown");
   // Stepping sideways is a dodge, so it starts at a jog.
   const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
-  const scale = p.ride
+  const scale = p.ride || p.climb
     ? 0
+    : p.beak ? (p.fly ? (boost ? 38 : 17) : boost ? 7.4 : 2.1)
     : p.fly
       ? boost
         ? 53
@@ -300,10 +328,13 @@ function move(dt) {
           // The thumb says how fast. Keys can only be up or down, so with them he warms up.
           : thumb ? 4.6
           : 1.5 + 2.8 * (dodge ? 1 : smooth(0.35, 1.1, stroll));
-  const a = held("KeyW") - held("KeyS") - joy[1],
+  if (p.climb) clamber(dt);
+  // Buckbeak does not go backwards.
+  const a = max(p.beak ? 0 : -9, held("KeyW") - held("KeyS") - joy[1]),
     b = held("KeyD") - held("KeyA") + joy[0],
     v = clamp(held("Space") - held("KeyC") + (sub ? lift : 0), -1, 1);
   p.stroll = [a, b];
+  if (p.beak && !p.fly && !p.climb && v > 0) takeOff();
   stroll = clamp(stroll + ((a || b) && !p.fly && !sub ? dt * (boost ? 2 : 1) : -dt * 4), 0, 3.2);
   let auto = null;
   if (p.landing) {
@@ -312,15 +343,15 @@ function move(dt) {
     if (!busy) p.landing.ready = true;
     if (busy && p.landing.ready && !grounded(p.x, p.y, p.z)) {
       p.landing = null;
-      toast("You have the broom");
+      toast(p.beak ? "Buckbeak is yours to steer" : "You have the broom");
     } else if (dt > 0 && !(auto = steer(p.landing, p, dt))) touchDown();
   }
   const keyTurn = held("ArrowRight") - held("ArrowLeft");
-  const turnRate = auto ? auto.spin : clamp(keyTurn + (p.fly ? b : 0), -1, 1) * 1.64;
+  const turnRate = auto ? auto.spin : clamp(keyTurn + (p.fly || p.beak && !p.climb ? b : 0), -1, 1) * (p.beak ? 1.35 : 1.64);
   p.yaw += dt * turnRate;
   if (thumb && (!p.ride || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
-    if (!p.fly && joy[1] < 0.55) p.yaw += dt * joy[0] * (1.15 + 0.5 * abs(joy[0]));
+    if (!p.fly && !p.beak && joy[1] < 0.55) p.yaw += dt * joy[0] * (1.15 + 0.5 * abs(joy[0]));
     // Left alone for a moment, it also comes back to level.
     if (clock.value - looked > 1.6 && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
   }
@@ -329,8 +360,8 @@ function move(dt) {
     -1.51,
     1.51,
   );
-  let ease = 1 - Math.exp(-dt * (p.fly ? (a ? 3.4 : 1.7) : sub ? 4.8 : 11)),
-    strafe = p.fly ? 0 : b,
+  let ease = 1 - Math.exp(-dt * (p.beak ? (p.fly ? (a ? 1.5 : 0.9) : 2.6) : p.fly ? (a ? 3.4 : 1.7) : sub ? 4.8 : 11)),
+    strafe = p.fly || p.beak ? 0 : b,
     k = scale / max(1, hypot(a, strafe));
   speed += (a * k - speed) * ease;
   side += (strafe * k - side) * ease;
@@ -382,9 +413,9 @@ function move(dt) {
       (v * (boost ? 30 : 12) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
-    const clearance = overWater ? water + 0.87 : 1.3;
+    const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;
     if (auto) vertical += (auto.climb - vertical) * (1 - Math.exp(-dt * 5));
-    const y = clamp(p.y + vertical * dt, auto ? floor - 0.02 : max(clearance, floor + 0.42), 510);
+    const y = clamp(p.y + vertical * dt, auto ? floor - 0.02 : max(clearance, floor + (p.beak ? 0.7 : 0.42)), 510);
     if (!hit(p.x, y, p.z)) p.y = y;
   } else if (floor < .52 && p.y < 1) {
     // He floats until he dives. From then on he keeps his depth, wherever he looks or
@@ -420,7 +451,7 @@ function move(dt) {
     side = speed = 0;
     toast("Through the looking glass");
   }
-  const through = stepThrough(p);
+  const through = !p.beak && stepThrough(p);
   if (through) {
     side = speed = 0;
     toast(through);
@@ -443,7 +474,7 @@ function move(dt) {
     p.y +
       (p.fly
         ? 0.067 * sin(clock.value * 2)
-        : sub ? .035*sin(clock.value*2.2)*min(1,abs(p.y)*4) : sin(bob) * 0.033 * min(1, hypot(speed, side))),
+        : sub ? .035*sin(clock.value*2.2)*min(1,abs(p.y)*4) : sin(bob) * 0.033 * min(1, hypot(speed, side)) * (p.beak ? 0 : 1)),
     p.z,
   );
   if (!roomAt(p.x,p.y,p.z)) camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
@@ -501,7 +532,8 @@ function draw(t = performance.now()) {
   turnYear(p, dt);
   rail(dt);
   move(dt);
-  mount(p, side, speed, dt, magic);
+  if (p.beak) moments.wild.buck.carry(dt, p);
+  mount(p, side, speed, dt, magic, moments.wild.buck.seat);
   magic.update(dt);
   if (lampLit !== magic.state.lit) $("#lumos").setAttribute("aria-pressed", String((lampLit = magic.state.lit)));
   school.update(dt, p, toast);

@@ -69,6 +69,9 @@ export function buckbeak(actor, field) {
   let rig = null, bones, at, feet, calls = [];
   const ground = (x, z) => height(x, z);
   const clear = (x, z) => hypot(x - home.x, z - home.z) < 13 && abs(ground(x, z) - ground(me.x, me.z)) < 2.6 && !hit(x, ground(x, z) + 1, z, 1.2) && !nearTree(x, z, (t, d) => d < (t.r + 1.3) ** 2);
+  // Once he has bowed back he will take a rider, and he remembers it for a while.
+  let friend = -1, rider = false, gone = 0;
+  const seat = { at: V(), turn: Q() }, SADDLE = V(0.03, 1.75, -0.2);
   const set = (mode, until = 4) => { me.mode = mode; me.since = 0; me.until = until; };
 
   function ready() {
@@ -117,8 +120,10 @@ export function buckbeak(actor, field) {
       if (me.mode === "run" && me.since > 5) leap();
     } else if (me.mode === "bow") {
       me.turn = clamp(wrap(player - me.yaw) * 2, -1.2, 1.2) * (me.since < 1 ? 1 : 0.2);
-      if (done) { set("stand", 1.4); me.trust = true; }
+      if (done) { set("stand", 16); me.trust = true; friend = clock.value + 90; }
     } else if (done) {
+      // Set down far from his paddock, he goes home by himself.
+      if (hypot(me.x - home.x, me.z - home.z) > 16) me.trust = true;
       if (me.trust) { me.trust = false; const a = runway(); if (a !== null) { me.goal = { x: me.x + sin(a) * 40, z: me.z + cos(a) * 40 }; set("run", 9); return; } }
       const r = random();
       if (near) { me.turn = clamp(wrap(player - me.yaw) * 1.6, -0.9, 0.9); if (r < 0.3) set("stamp", 2.4); else if (r < 0.5) set("shake", 1.2); else if (r < 0.62) set("stretch", 3.4); else set("stand", 3 + random() * 3); }
@@ -143,8 +148,9 @@ export function buckbeak(actor, field) {
     set("fly", 90); me.air = 1; me.climb = 3.4; me.flown = 0; me.flap = 1;
     calls.push({ x: me.x, y: me.y + 2, z: me.z, kind: "wings" });
     // A wide round over the forest edge and the hills, never twice the same.
-    const side = random() < 0.5 ? 1 : -1, a = me.yaw;
-    me.way = [[0.5, 46, 13], [1.4, 74, 24], [2.5, 84, 32], [3.7, 80, 27], [4.8, 62, 17]].map(([w, r, h]) => { const q = a + side * w, k = r * (0.85 + random() * 0.35); return V(home.x + sin(q) * k, h * (0.8 + random() * 0.5), home.z + cos(q) * k); });
+    const side = random() < 0.5 ? 1 : -1, a = me.yaw, away = hypot(me.x - home.x, me.z - home.z) > 60;
+    me.limit = away ? 1e9 : 80;
+    me.way = away ? [V(me.x + (home.x - me.x) * 0.5, 34, me.z + (home.z - me.z) * 0.5)] : [[0.5, 46, 13], [1.4, 74, 24], [2.5, 84, 32], [3.7, 80, 27], [4.8, 62, 17]].map(([w, r, h]) => { const q = a + side * w, k = r * (0.85 + random() * 0.35); return V(home.x + sin(q) * k, h * (0.8 + random() * 0.5), home.z + cos(q) * k); });
     // Then a straight way in, low over the grass, to the place he left.
     const last = me.way.at(-1), b = atan2(last.x - home.x, last.z - home.z);
     me.way.push(V(home.x + sin(b) * 34, 9, home.z + cos(b) * 34));
@@ -166,7 +172,7 @@ export function buckbeak(actor, field) {
     me.flare = ease(me.flare ?? 0, flare, 4, dt);
     // He works on the climb and rides the air on the way down.
     me.flap = ease(me.flap, clamp(0.32 + me.climb * 0.24 + flare * 0.75 + (sin(clock.value * 0.7) > 0.55 ? 0.35 : 0) + (me.since < 3 ? 0.6 : 0), 0, 1), 2.4, dt);
-    if (landing && over < 0.12 && far < 14 || me.since > 80) {
+    if (landing && over < 0.12 && far < 14 || me.since > (me.limit ?? 80)) {
       me.y = floor; me.air = 0; set("run-out", 3); me.climb = 0; me.flare = 0;
       for (const f of feet) plant(f, 0.2);
       calls.push({ x: me.x, y: me.y, z: me.z, kind: "tread" });
@@ -175,6 +181,7 @@ export function buckbeak(actor, field) {
 
   function step(dt, p) {
     const d = hypot(p.x - me.x, p.y - 1.72 - me.y, p.z - me.z);
+    if (rider) return ridden(dt, p);
     if (me.mode === "fly") fly(dt);
     else if (me.mode === "run-out") { me.since += dt; me.want = 0; me.turn = 0; if (me.since > 2) set("shake", 1.2); }
     else decide(dt, p, d);
@@ -188,10 +195,48 @@ export function buckbeak(actor, field) {
       const c = cos(me.yaw), s = sin(me.yaw), a = ground(me.x + s * 0.5, me.z + c * 0.5), b = ground(me.x - s * 0.75, me.z - c * 0.75);
       me.y = ease(me.y, (a + b) / 2, 14, dt); me.slope = ease(me.slope ?? 0, clamp(atan2(b - a, 1.25), -0.45, 0.45), 6, dt);
     }
+    settle(dt, p, d, flying);
+  }
+  // With somebody on his back he goes where they are taken by the controls, and makes it look
+  // like his own idea.
+  function ridden(dt, p) {
+    const flying = p.fly;
+    if (flying && me.mode !== "fly") { set("fly", 1e9); me.flap = 1; calls.push({ x: me.x, y: me.y + 2, z: me.z, kind: "wings" }); }
+    else if (!flying && me.mode !== "ridden") {
+      if (me.mode === "fly") { for (const f of feet) plant(f, 0.2); calls.push({ x: me.x, y: me.y, z: me.z, kind: "tread" }); }
+      set("ridden", 1e9);
+    }
+    me.since += dt; me.want = 0; me.stamp = -1; me.shake = 0;
+    for (const k of ["bow", "preen", "peck", "spread"]) me[k] = ease(me[k], 0, 6, dt);
+    const heading = PI - p.yaw, aim = wrap(heading - me.yaw), was = me.y;
+    if (p.climb) me.turn = ease(me.turn, 0, 6, dt), me.speed = ease(me.speed, 0, 6, dt);
+    else {
+      const go = hypot(p.x - me.x, p.z - me.z) / dt;
+      // Standing, he only comes round once the rider has looked well to one side.
+      const turning = flying || go > 0.3 || abs(aim) > (abs(me.turn) > 0.15 ? 0.08 : 0.6);
+      me.turn = ease(me.turn, turning ? clamp(aim * (flying ? 7 : 4), flying ? -2.6 : -2.1, flying ? 2.6 : 2.1) : 0, 9, dt);
+      me.speed = ease(me.speed, min(go, 45), 10, dt); if (me.speed < 0.05) me.speed = 0;
+      me.x = p.x; me.z = p.z;
+    }
+    me.yaw += me.turn * dt;
+    if (flying) me.y = p.y - 1.72;
+    else {
+      const c = cos(me.yaw), s = sin(me.yaw), a = ground(me.x + s * 0.5, me.z + c * 0.5), b = ground(me.x - s * 0.75, me.z - c * 0.75);
+      const low = p.climb ? (a + b) / 2 : max((a + b) / 2, p.y - 1.72 - 0.3);
+      me.y = ease(me.y, low, 14, dt); me.slope = ease(me.slope ?? 0, clamp(atan2(b - a, 1.25), -0.45, 0.45), 6, dt);
+    }
+    me.climb = flying ? ease(me.climb, clamp((me.y - was) / dt, -14, 14), 5, dt) : 0;
+    const near = me.y - ground(me.x, me.z);
+    me.flare = ease(me.flare ?? 0, flying && p.landing && near < 6 ? ramp(6, 1.5, near) * ramp(9, 4, me.speed) : 0, 4, dt);
+    // Slow or climbing he beats the air. Fast and level, or on the way down, he glides between a few strokes.
+    if (flying) me.flap = ease(me.flap, clamp(0.3 + me.climb * 0.1 + ramp(9, 2, me.speed) * 0.45 + ramp(20, 32, me.speed) * 0.5 + me.flare * 0.5 + (sin(clock.value * 0.8) > 0.4 ? 0.3 : 0) + (me.since < 2 ? 0.7 : 0), 0, 1), 3, dt);
+    settle(dt, p, 0, flying);
+  }
+  function settle(dt, p, d, flying) {
     me.air = ease(me.air, flying ? 1 : 0, flying ? 7 : 6, dt);
     me.fold = ease(me.fold, flying || me.mode === "run" ? 0 : me.mode === "run-out" && me.since < 0.7 ? 0.15 : 1 - me.spread, flying ? 6 : 2.6, dt);
     me.roll = ease(me.roll, flying ? clamp(-me.turn * 0.75, -0.6, 0.6) : 0, 3, dt);
-    me.pitch = ease(me.pitch, flying ? clamp(-me.climb * 0.075, -0.4, 0.3) - 0.75 * me.flare * ramp(8, 1, me.y - ground(me.x, me.z)) : me.slope, 4, dt);
+    me.pitch = ease(me.pitch, flying ? clamp(-me.climb * (rider ? 0.035 : 0.075), -0.4, 0.3) - 0.75 * me.flare * ramp(8, 1, me.y - ground(me.x, me.z)) : me.slope, 4, dt);
     me.beat = (me.beat + dt * (0.95 + 0.55 * me.flap)) % 1;
     if (me.beat < (me.beatWas ?? 0) && flying && me.flap > 0.35) calls.push({ x: me.x, y: me.y + 2, z: me.z, kind: "swish" });
     me.beatWas = me.beat;
@@ -203,6 +248,7 @@ export function buckbeak(actor, field) {
     const t = clock.value;
     look.next -= dt;
     if (me.mode === "fly") { look.toYaw = clamp(me.turn * 0.9, -0.7, 0.7); look.toPitch = 0.12 - me.pitch * 0.7; }
+    else if (rider) { if (look.next < 0 || abs(me.turn) > 0.4) { look.toYaw = clamp(me.turn * 0.6 + (random() - 0.5) * 0.7, -0.8, 0.8); look.toPitch = (random() - 0.5) * 0.25; look.next = 0.8 + random() * 2; } }
     else if (d < 14 && me.mode !== "walk" || me.mode === "bow") { if (look.next < 0) { look.toYaw = clamp(wrap(atan2(p.x - me.x, p.z - me.z) - me.yaw) + (random() - 0.5) * 0.35, -1.5, 1.5); look.toPitch = clamp(atan2(me.y + 2.5 - p.y, max(1, d)) + (random() - 0.5) * 0.1, -0.3, 0.6); look.next = 0.5 + random() * 1.4; } }
     else if (look.next < 0) { look.toYaw = (random() - 0.5) * 2.2; look.toPitch = (random() - 0.5) * 0.5; look.next = 0.7 + random() * 2.6; }
     // Birds move their heads in quick, separate looks.
@@ -242,6 +288,8 @@ export function buckbeak(actor, field) {
       }
     }
   }
+  let ground_ = null;
+  function shade() { if (!ground_) return; const g = ground(me.x, me.z); ground_.position.set(me.x - field.position.x, g - field.position.y + 0.04, me.z - field.position.z); ground_.material.opacity = 0.75 * clamp(1 - (me.y - g) / 14, 0, 1); }
   const m = new T.Matrix4(), n = new T.Matrix4(), q1 = Q(), q2 = Q(), a = V(), b = V(), c = V(), d_ = V(), e = V(), pole = V(), euler = new T.Euler(), body = new T.Matrix4(), toBody = new T.Matrix4(), pelvis = V();
   function limb(f, target, foot) {
     // `target` is the ankle in the pelvis' own space.
@@ -322,9 +370,22 @@ export function buckbeak(actor, field) {
       bend("Toes" + f.i, (f.hind ? 0.55 : 1) * (f.t >= 0 || me.air > 0.5 ? curl : -f.roll + f.curl * 0.1));
     }
     wing(0, t); wing(1, t);
+    seat.at.copy(SADDLE).sub(at.Pelvis).applyMatrix4(body).add(field.position);
+    seat.turn.setFromRotationMatrix(body);
   }
   return {
-    me, calls,
+    me, calls, seat,
+    get willing() { return clock.value < friend && me.mode !== "fly" && me.mode !== "run"; },
+    get abroad() { return rider || gone; },
+    // Called before the player is drawn, so that the two of them never part.
+    carry(dt, p) {
+      if (!ready()) return;
+      if (!rider) { rider = true; me.trust = false; gone = 1; }
+      for (const g of actor.meshes) rig.share(g);
+      if (dt > 0) step(dt, p);
+      field.visible = actor.root.visible = true;
+      shape(dt); shade();
+    },
     get position() { return a.set(me.x, me.y, me.z); },
     bow() { if (me.mode !== "fly" && me.mode !== "run") { set("bow", 4.2); look.next = 0; } },
     send(mode, until = 9, goal) { me.goal = goal; set(mode, until); }, leap,
@@ -333,10 +394,15 @@ export function buckbeak(actor, field) {
       if (!ready()) return d;
       for (const g of actor.meshes) rig.share(g);
       home.y = ground(home.x, home.z);
+      ground_ = shadow ?? ground_;
+      if (p.beak) return 0;
+      const back = () => { me.x = home.x; me.z = home.z; me.y = home.y; me.air = me.climb = me.speed = me.turn = me.roll = 0; me.fold = 1; set("stand", 5); for (const f of feet) plant(f, 0); gone = 0; };
+      if (rider) { rider = false; friend = clock.value + 60; me.climb = 0; set("stand", 14); if (d > 30) back(); }
+      if (gone) { const far = hypot(me.x - home.x, me.z - home.z); if (far < 14 && me.mode !== "fly") gone = 0; else if (d > 320) back(); }
       const n = clamp(Math.ceil(dt / 0.034), 1, 4);
       for (let i = 0; i < n; i++) step(dt / n, p);
       if (d < actor.range) shape(dt);
-      if (shadow) { const g = ground(me.x, me.z); shadow.position.set(me.x - field.position.x, g - field.position.y + 0.04, me.z - field.position.z); shadow.material.opacity = 0.75 * clamp(1 - (me.y - g) / 14, 0, 1); }
+      shade();
       return d;
     },
   };

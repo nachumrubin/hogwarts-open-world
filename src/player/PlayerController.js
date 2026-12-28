@@ -39,6 +39,8 @@ export function canStep(p, x, z) {
       !(t.type === "deadfall" && inDeadfall(p)))
   )
     return false;
+  // Buckbeak is broader than a boy, and keeps out of doors and out of the water.
+  if (p.beak && !p.fly && (hit(x, p.y, z, 0.75) || deckUnder(x, z, p.y) > -Infinity || roomAt(x, p.y, z) || height(x, z) < 0.15)) return false;
   // Nobody flies in at the front door.
   if (p.fly && roomAt(x, p.y, z)) return false;
   if (!p.fly && (deckUnder(x, z, p.y) > -Infinity || roomAt(p.x, p.y, p.z))) return sound(p, x, z);

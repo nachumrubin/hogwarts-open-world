@@ -283,9 +283,10 @@ export function forest() {
       embers(t, pulse);
       if (d < 12) active = "pluck";
     }
-    if (hypot(p.x - field.position.x, p.z - field.position.z) < 420) {
+    if (hypot(p.x - field.position.x, p.z - field.position.z) < 420 || buck.abroad) {
       field.visible = true;
-      if (buck.update(dt, p, shadow) < 13 && !p.fly && buck.me.mode !== "fly") active = "bow";
+      const d = buck.update(dt, p, shadow);
+      if (!p.beak && !p.fly && d < 13 && buck.me.mode !== "fly") { if (!buck.willing) active = "bow"; else if (d < 6) active = "mount"; }
     }
     return active;
   }

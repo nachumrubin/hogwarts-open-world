@@ -162,7 +162,7 @@ export function railway(p) {
     train.position.z = d;
     turn(d);
     bounds.z = d - 94;
-    canBoard = hypot(p.x + 775, p.z + 83) < 34 && !p.fly && p.y < 31;
+    canBoard = hypot(p.x + 775, p.z + 83) < 34 && !p.fly && !p.beak && p.y < 31;
     // Only the train and the match have more than one view.
     change.hidden = !p.ride && !(p.watch && $("#riderView").value !== "-1");
     $("#broom").hidden = p.ride;

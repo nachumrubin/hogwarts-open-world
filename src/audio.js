@@ -346,7 +346,7 @@ export function ambience() {
       puff(710, 0.12, 0.19, 0.16, 0.08);
       step = t + 0.37;
     }
-    if (!p.fly && !p.ride && p.y > 0 && speed > 1.2 && t > step) {
+    if (!p.fly && !p.beak && !p.ride && p.y > 0 && speed > 1.2 && t > step) {
       foot = 1 - foot;
       let pan = foot ? 0.21 : -0.21;
       puff(water ? 1250 : castle ? 493 : 288, 0.215, 0.39, pan);

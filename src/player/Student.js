@@ -194,11 +194,30 @@ export async function student() {
       limb(["Thigh" + n, "Shin" + n, "Foot" + n], foot, V(s * 0.28, -0.35, 1), { was: X, now: V(1, 0, -s * 0.3) }, turn(1.15, s * 0.16, 0));
     }
   }
+  // On Buckbeak's back: upright, knees round his shoulders, hands in the feathers of his neck.
+  function straddle(t, going, bank) {
+    list.forEach((b, i) => b.quaternion.copy(rest[i]));
+    const turn = (x, y = 0, z = 0) => q2.setFromEuler(spin.set(x, y, z, "YXZ")), fast = ramp(3, 6.5, going), air = going < 0.05 ? sin(t * 1.9) * 0.012 : 0;
+    const jolt = fast * 0.035 * sin(t * 12.5) + min(1, going) * (1 - fast) * 0.012 * sin(t * 6);
+    const hips = V(0, 0.1 + max(0, jolt), 0), lean = 0.16 + 0.2 * fast;
+    (where.Hips ??= V()).copy(hips); bones.Hips.position.copy(hips);
+    set("Hips", turn(0.04 + lean * 0.6));
+    for (const [name, x] of [["Spine1", 0.05], ["Spine2", 0.1], ["Chest", 0.14 + air]]) { locate(name); set(name, turn(x + lean, 0, -bank * 0.2)); }
+    locate("Neck"); set("Neck", turn(0.08 + lean * 0.4, -bank * 0.15)); locate("Head"); set("Head", turn(0, -bank * 0.3, -bank * 0.12));
+    for (const [n, s] of [["L", 1], ["R", -1]]) {
+      set("Clavicle" + n, turn(0.1 + lean, -s * 0.12, 0)); locate("Clavicle" + n);
+      limb(["Arm" + n, "Forearm" + n, "Hand" + n], V(s * 0.13, 0.36, 0.42), V(s * 0.8, -0.6, -0.3), { was: V(0, 0, 1), now: V(s * 0.3, 0.6, 0.6) });
+      const palm = frame(Q(), V().copy(place["Fingers" + n]).sub(place["Hand" + n]), V(0, 0, 1)).invert();
+      set("Hand" + n, frame(q2, V(-s * 0.15, -0.25, 0.9), V(-s, 0.35, 0.1)).clone().multiply(palm));
+      for (const [name, a] of [["Fingers", 1.05], ["Tips", 1.2]]) bones[name + n].quaternion.setFromAxisAngle(V(0, 0, s), -a);
+      limb(["Thigh" + n, "Shin" + n, "Foot" + n], V(s * 0.47, -0.52 + jolt * 0.5, 0.06), V(s * 0.75, 0.25, 1), { was: X, now: V(1, 0, -s * 0.55) }, turn(0.12, s * 0.35, 0));
+    }
+  }
   const standing = V(), held = list.map(() => Q()), hipsHeld = V();
   return {
     body, HEIGHT: home.y, offset: home.clone().negate(), bones, memory,
     // `seat` is 1 on the broom and 0 on foot.
-    pose(dt, t, { pace = 0, swimming = 0, seat = 0, shaft, bank = 0, dive = 0, jump = false }) {
+    pose(dt, t, { pace = 0, swimming = 0, seat = 0, shaft, bank = 0, dive = 0, jump = false, astride = 0, going = 0 }) {
       const m = memory;
       m.pace += (pace - m.pace) * (1 - exp(-dt * 8));
       const v = m.pace, move = ramp(0.08, 0.9, v), jog = v < 4.3 ? 0.5 * ramp(1.5, 4.3, v) : mix(0.5, 1, ramp(4.3, 6, v)), sprint = ramp(5.2, 8, v);
@@ -225,17 +244,29 @@ export async function student() {
         const part = seat < 1;
         if (part) { list.forEach((b, i) => held[i].copy(b.quaternion)); hipsHeld.copy(bones.Hips.position); }
         ride(t, shaft, bank, dive);
-        if (part) { list.forEach((b, i) => b.quaternion.slerpQuaternions(held[i], b.quaternion, seat)); bones.Hips.position.lerpVectors(hipsHeld, bones.Hips.position, seat); }
+        if (part) { list.forEach((b, i) => b.quaternion.copy(held[i].slerp(b.quaternion, seat))); bones.Hips.position.lerpVectors(hipsHeld, bones.Hips.position, seat); }
       }
+      if (astride > 0) {
+        list.forEach((b, i) => held[i].copy(b.quaternion)); hipsHeld.copy(bones.Hips.position);
+        straddle(t, going, bank);
+        list.forEach((b, i) => b.quaternion.copy(held[i].slerp(b.quaternion, astride))); bones.Hips.position.lerpVectors(hipsHeld, bones.Hips.position, astride);
+      }
+      // On an animal it spreads over the back and hangs down either flank.
+      const drape = astride > 0.5 && ((p, here) => {
+        a1.copy(p).add(here); body.worldToLocal(a1);
+        const top = 0.05 + max(0, a1.z) * 0.9, x = a1.x / 0.44, y = (a1.y - top + 0.5) / 0.52, r = hypot(x, y);
+        if (r >= 1 || a1.y < top - 0.75) return;
+        const k = 1 / max(r, 0.05); a1.x = x * k * 0.44; a1.y = top - 0.5 + max(y, -0.2) * k * 0.52; p.copy(body.localToWorld(a1)).sub(here);
+      });
       // Behind him the robe lies over the broom's tail.
-      const over = seat > 0.5 && shaft && ((p, here) => {
+      const over = drape || seat > 0.5 && shaft && ((p, here) => {
         a1.copy(p).add(here);
         body.worldToLocal(a1);
         if (a1.z > -0.1 || Math.abs(a1.x) > 0.2) return;
         const top = shaft(a1.z, a2, true).y + 0.04 - 1.6 * max(0, Math.abs(a1.x) - 0.08);
         if (a1.y < top) { a1.y = top; p.copy(body.localToWorld(a1)).sub(here); }
       });
-      hang(dt, jump, wet, seat, over);
+      hang(dt, jump, wet, max(seat, astride), over);
     },
   };
 }

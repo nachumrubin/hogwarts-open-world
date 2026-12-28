@@ -217,6 +217,36 @@ async function check() {
       assert.equal(await p.locator("#redScore").textContent(), "10");
     if (v === "bow" || v === "listen" || v === "pluck")
       assert.ok(await p.locator("#encounter").isHidden());
+    if (v === "bow") {
+      // Up on Buckbeak, into the air, down again and off. Then he goes home alone.
+      const trip = await p.evaluate(async () => {
+        const { p, draw, renderer, moments, fly, clock } = debug, buck = moments.wild.buck, render = renderer.render, seen = {};
+        renderer.render = () => {};
+        let now = performance.now() + 1e4;
+        const go = (n) => { for (let i = 0; i < n; i++) draw((now += 50)); };
+        const key = (code, on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code }));
+        go(2); await debug.settled(); go(2);
+        // He may have flown off again since the bow.
+        for (let i = 0; i < 400 && /fly|run/.test(buck.me.mode); i++) go(5);
+        Object.assign(p, { x: buck.me.x + 4, z: buck.me.z, fly: false }); go(1);
+        if (!buck.willing) buck.bow();
+        for (let i = 0; i < 40 && !buck.willing; i++) go(5);
+        Object.assign(p, { x: buck.me.x + 3, z: buck.me.z });
+        go(3); key("KeyE", 1); key("KeyE", 0); go(24);
+        seen.up = p.beak && !p.fly && Math.hypot(p.x - buck.me.x, p.z - buck.me.z) < 0.1;
+        key("Space", 1); go(40); key("Space", 0); key("KeyW", 1); go(60); key("KeyW", 0);
+        seen.high = p.fly && p.beak && Math.hypot(buck.me.x - p.x, buck.me.y + 1.72 - p.y, buck.me.z - p.z) < 0.1;
+        fly();
+        for (let i = 0; i < 80 && p.fly; i++) go(10);
+        seen.down = p.beak && !p.fly;
+        go(5); fly(); go(5); seen.off = !p.beak;
+        for (let i = 0; i < 160 && buck.abroad; i++) go(10);
+        seen.home = !buck.abroad;
+        renderer.render = render;
+        return seen;
+      });
+      assert.deepEqual(trip, { up: true, high: true, down: true, off: true, home: true });
+    }
     if (v === "ride") assert.equal(await p.evaluate(() => debug.p.ride), true);
     await p.screenshot({
       path: "/tmp/" + v + ".jpg",
