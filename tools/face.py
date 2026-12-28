@@ -116,6 +116,7 @@ def face(who, F, P, N, UV, G, dye):
         def at(u, v, e=e): xx = e["x0"] - 2 * MM + (e["x1"] - e["x0"] + 4 * MM) * u; a, b = e["down"](xx) - 3 * MM, e["up"](xx) + 3 * MM; yy = a + (b - a) * v; return np.c_[xx, yy, e["ball"](xx, yy)]
         p, f = patch(28, 16, at); EP.append(p); EU.append((p[:, :2] - e["c"]) / MM / e["big"]); lid = e["up"](p[:, 0]) - p[:, 1]; side = np.minimum(p[:, 0] - e["x0"], e["x1"] - p[:, 0])
         EC.append(np.clip(0.42 + 0.58 * ramp(-0.5 * MM, 3.6 * MM, lid), 0, 1) * (0.62 + 0.38 * ramp(0, 6 * MM, side)) * (0.8 + 0.2 * ramp(0, 2 * MM, p[:, 1] - e["down"](p[:, 0])))); EF.append(f + n); n += len(p)
+    if not eyes: EP, EU, EC, EF = [np.repeat([[0, my, 0]], 3, 0)], [np.zeros((3, 2))], [np.ones(3)], [np.array([[0, 1, 2]])]  # painted ones
     out["eyes"] = dict(P=np.concatenate(EP), UV=np.concatenate(EU), C=np.concatenate(EC), F=np.concatenate(EF))
     # ---- mouth: a dark hollow, two rows of teeth and a tongue
     T = dict(P=[], C=[], F=[], open=[], tongue=[]); n = 0; lipz = who["lipfront"] * MM

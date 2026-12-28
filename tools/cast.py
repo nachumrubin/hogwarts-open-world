@@ -482,7 +482,7 @@ accessors_bind = put(bind.reshape(-1, 16), "MAT4")
 gnodes = [{"name": n, "translation": (X[i] - (X[parent[i]] if parent[i] >= 0 else 0)).tolist()} | ({"children": [k for k in range(len(names)) if parent[k] == i]} if i in parent else {}) for i, n in enumerate(names)]
 def sparse(d):
     """Only the points that move are written."""
-    hit = np.flatnonzero(np.abs(d).max(1) > 2e-5); accessors.append({"componentType": 5126, "count": len(d), "type": "VEC3", "min": np.minimum(0, d[hit].min(0)).tolist(), "max": np.maximum(0, d[hit].max(0)).tolist(),
+    hit = np.flatnonzero(np.abs(d).max(1) > 2e-5); hit = hit if len(hit) else np.array([0]); accessors.append({"componentType": 5126, "count": len(d), "type": "VEC3", "min": np.minimum(0, d[hit].min(0)).tolist(), "max": np.maximum(0, d[hit].max(0)).tolist(),
         "sparse": {"count": len(hit), "indices": {"bufferView": view(hit.astype("u2").tobytes()), "componentType": 5123}, "values": {"bufferView": view(f32(d[hit]).tobytes())}}}); return len(accessors) - 1
 faces_ = [{"POSITION": sparse(look["blink"])}, {"POSITION": sparse(look["open"])}]
 # Eyes and mouth ride on the head bone.

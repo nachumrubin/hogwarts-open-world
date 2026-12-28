@@ -9,7 +9,7 @@ const { hypot, atan2, exp, PI, min } = Math;
 export const STAFF = {
   marrowby: { name: "Headmistress Isolde Marrowby", file: "headmistress", scale: 1, eyes: "grey", says: ["“Welcome. The castle has been expecting you.”", "“If a door will not open, try being polite to it.”"] },
   wrenfield: { name: "Professor Tobias Wrenfield", file: "charmwright", scale: 1, eyes: "hazel", says: ["“Lightly! A charm is a nudge, not a shove.”", "“Whose cushion is that on the ceiling?”"] },
-  ashgrove: { name: "Professor Linnea Ashgrove", file: "sternwitch", scale: 1, eyes: "green", says: ["“Think of what it wants to be, then ask.”", "“That teapot still has a tail.”"] },
+  ashgrove: { name: "Professor Corvin Ashgrove", file: "potioneer", scale: 1.02, eyes: "grey", says: ["“Think of what it wants to be. Then insist.”", "“That teapot still has a tail. Again.”"] },
   thackery: { name: "Professor Oona Thackery", file: "herbwife", scale: 1, eyes: "grey", says: ["“Stir until it sings, dears, and no longer.”", "“Never taste anything that winks at you.”"] },
   brandt: { name: "Professor Casimir Brandt", file: "duellist", scale: 1, eyes: "blue", says: ["“Shield first. Clever things second.”", "“The dummy hits back. That is the lesson.”"] },
   penhallow: { name: "Professor Edmund Penhallow", file: "monk", scale: 1, eyes: "grey", says: ["“Eleven hundred years, and nobody has ever taken notes.”", "“That was the third goblin treaty. Or the fourth.”"] },
