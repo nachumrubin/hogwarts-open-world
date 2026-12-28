@@ -114,7 +114,7 @@ const OLD = `float old_=step(diffuseColor.b,diffuseColor.r*.97)*step(diffuseColo
  diffuseColor.rgb*=mix(vec3(1.),vec3(1.05,1.35,.8),old_*yearly.w);`;
 const FINAL = (kind) => `{
  ${wide}
- ${kind === "laden" ? "float w_=smoothstep(.42,.6,dot(diffuseColor.rgb,vec3(.333)))*(1.-yearly.x);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.11,.07)*(.7+.6*hash_(floor(vMapUv*40.))),w_);" : `
+ ${kind === "laden" ? "" : `
  if(yearly.x>.004){
  float up_=(vec4(normal,0.)*viewMatrix).y;
  vec2 g_=at_.xz+at_.y*vec2(.31,.23);float n_=soft_(g_*.19)*.5+soft_(g_*1.1+7.)*.32+soft_(g_*5.3)*.18;
@@ -126,7 +126,8 @@ const FINAL = (kind) => `{
  }`;
 export function weathered(m, object) {
   if (m.userData.dry || m.transparent || object.isSkinnedMesh) return null;
-  for (let o = object; o; o = o.parent) if (DRY.test(o.name) || o.userData.indoor) return null;
+  // Leaves that say how they take the seasons do so wherever they stand.
+  if (!m.userData.season) for (let o = object; o; o = o.parent) if (DRY.test(o.name) || o.userData.indoor) return null;
   const kind = m.userData.season ?? (m.userData.grass ? "blade" : "");
   return {
     key: "year " + kind,

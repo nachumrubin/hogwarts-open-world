@@ -510,6 +510,14 @@ export function ambience() {
       puff(1900, 0.16, 0.09 * v, pan, 0.02, 0.9, 0.02);
       note(1568, 0.8, 0.02 * v, 1, 0.05, pan, 0.006);
       note(2349, 0.6, 0.011 * v, 1, 0.11, pan, 0.006);
+    } else if (kind === "drip") {
+      note(1500 + Math.random() * 900, 0.16, 0.16 * v, 1.5, 0, pan, 0.004); note(700, 0.3, 0.05 * v, 1.2, 0.03, pan, 0.01);
+    } else if (kind === "creak") {
+      const f = 210 + Math.random() * 160; for (let j = 0; j < 16; j++) rasp(f * (1 + 0.02 * j), 0.07, 0.16 * v * sin((j / 15) * 3.1), pan, j * (0.055 + 0.02 * Math.random()));
+    } else if (kind === "scratch") {
+      for (let j = 0; j < 4; j++) { puff(1900 - j * 160, 0.34, 0.4 * v, pan, j * 0.4, 2.4, 0.03); rasp(320, 0.26, 0.12 * v, pan, j * 0.4); }
+    } else if (kind === "thud") {
+      for (const at of [0, 0.62]) { note(62, 0.4, 0.5 * v, 0.6, at, pan, 0.006); puff(170, 0.2, 0.6 * v, pan, at, 1.5, 0.006); }
     } else if (kind === "howl") {
       // One long rising call, held, and let fall.
       const w = pos.far ? 0.05 + 0.16 * smooth(900, 40, d) : 0.24 * v, f = 250 + Math.random() * 60;

@@ -50,7 +50,7 @@ export function spiral(cx, cz, r0, r1, a0, dir, y0, rise, turns, rest = 0) {
 // Walls stop a body whose eye is at y. `slim` ones, such as ceilings, only count where they are.
 // What the outside of the castle is made of does not count in rooms marked `free`, which lie within it.
 export const outer = { on: false };
-const add = (o, b) => { o.outer = outer.on; return file(walls, o, b); };
+export const add = (o, b) => { o.outer = outer.on; return file(walls, o, b); };
 export function wall(x, z, w, d, y0, y1, yaw = 0, slim = false) {
   const c = Math.cos(yaw), s = Math.sin(yaw), a = w / 2, b = d / 2, u = abs(a * c) + abs(b * s), v = abs(a * s) + abs(b * c);
   return add({ y0, y1: slim ? y1 : y1 + 1.6, hit: (X, Z, r) => { const p = X - x, q = Z - z; return abs(p * c - q * s) < a + r && abs(p * s + q * c) < b + r; } }, [x - u, x + u, z - v, z + v]);

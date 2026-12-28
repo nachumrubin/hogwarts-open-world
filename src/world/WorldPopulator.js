@@ -5,7 +5,7 @@ import { Color } from "three";
 import { plain, plane, rod, flush } from "../kit";
 import { height, rand, range, pick, noise, PI, seeded } from "../land";
 import { clearing } from "../refuges";
-import { zone, streamX, island, willow } from "./layout";
+import { zone, streamX, island, willow, shack } from "./layout";
 import { channel } from "./TerrainManager";
 import { townland } from "./VillageLand";
 import { cleared, meadow } from "./SanctuaryLand";
@@ -38,6 +38,7 @@ export function reserved(x, z) {
     rect(-580, 50, 109, 61) ||
     rect(-320, -45, 45, 37) ||
     rect(-851, -94, 86, 115) ||
+    Math.hypot(x - shack.x, z - shack.z) < 29 ||
     rect(-765, 325, 17, 930) ||
     rect(island.x, island.z, 16, 14) ||
     rect(-792, 883, 15, 370) ||

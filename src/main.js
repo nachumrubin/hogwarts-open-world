@@ -15,6 +15,8 @@ import { mirror, mirrors } from "./library";
 import { hogwarts, carry, stepThrough, hurry } from "./castle/Castle";
 import { roomAt } from "./castle/Frame";
 import { life } from "./life";
+import { shriekingShack } from "./world/Shack";
+import { calls as below } from "./castle/Burrow";
 import { playtime } from "./Playtime";
 import { ambience } from "./audio";
 import { region } from "./region";
@@ -450,6 +452,7 @@ function move(dt) {
     camera.updateProjectionMatrix();
   }
 }
+const haunt = shriekingShack();
 const audio = ambience(), tree = createWillow(audio);
 travel(0);
 const dive = depths(),
@@ -527,6 +530,9 @@ function draw(t = performance.now()) {
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
+  haunt.update(dt, p);
+  for (const calls of [haunt.calls, below]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+  if (tree.state.say) { toast(tree.state.say); tree.state.say = null; }
   audio.inn(p, hogsmeade.evening.tavern);
   if (near > 0.01 && p.y > 0) {
     // By the village the haze takes the colour of the sky behind the peaks.
@@ -567,6 +573,7 @@ if (import.meta.env.DEV)
     keeper,
     magic,
     play,
+    haunt,
     school,
     quality,
     audio,

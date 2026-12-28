@@ -2,6 +2,7 @@
 // VillageLand.js has planned, and keeps the place alive.
 import * as T from "three";
 import { yearly } from "../season";
+import { shack } from "./layout";
 import { scene, add, box, block, cyl, plane, plain, lit, stone, flush, paint, texture, day, lampPower, clock, camera, landmark } from "../kit";
 import { height, seeded, rand, range, pick, clamp, smooth, hypot, abs, min, max, sin, cos, PI } from "../land";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
@@ -26,6 +27,8 @@ const tops = [];
 // From a plot's own frame (u along the front, v towards the street) to the world.
 export const inPlot = (l, u, v) => [l.x + u * cos(l.yaw) + v * sin(l.yaw), l.z - u * sin(l.yaw) + v * cos(l.yaw)];
 
+// Leaves with snow on them, and the same leaves without.
+const laid = [];
 // Snow settles on the upper edge of every spray of leaves in the picture.
 function laden(source, heavy) {
   const image = source.map.image, w = image.width, h = image.height;
@@ -47,6 +50,8 @@ function laden(source, heavy) {
   const m = source.clone();
   m.map = map;
   m.userData = { season: "laden" };
+  // The picture itself is pale, to be tinted by the forest that uses it.
+  laid.push([m, map, paint(w, h, (g) => { g.drawImage(image, 0, 0); g.globalCompositeOperation = "multiply"; g.fillStyle = "#54704f"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-in"; g.drawImage(image, 0, 0); })]);
   m.onBeforeCompile = source.onBeforeCompile;
   m.customProgramCacheKey = source.customProgramCacheKey;
   return m;
@@ -234,6 +239,7 @@ function planting() {
     const h = range(6.5, 15) * (inner > 0.3 ? 0.7 : 1), y = height(x, z);
     if (abs(height(x + 1.5, z) - height(x - 1.5, z)) > 3.4) continue;
     cyl(plain, 0x40352e, x, y + h * 0.1, z, 0.16 + h * 0.012, h * 0.34, 0.75, 7);
+    if (hypot(x - shack.x, z - shack.z) < 24) continue;
     cards(fir, pick([0xc9d2cc, 0xb4c2bc, 0xdde2e2, 0xa7b7ad]), x, y + 0.2, z, h, h * range(0.5, 0.6));
     block(x, z, 0.5, 0.5, y - 1, 5);
     grown++;
@@ -253,6 +259,8 @@ const { floor } = Math;
 // Sprays of holly, painted once with berries and once without.
 function holly() {
   return [0, 1].map((berries) => {
+    // Drawn twice over: once with snow on the leaves and once, leaf for leaf, without.
+    const strokes = [];
     const map = paint(256, 256, (g, w) => {
       g.clearRect(0, 0, w, w);
       for (let i = 0; i < 620; i++) {
@@ -264,14 +272,23 @@ function holly() {
         const v = 20 + 62 * light;
         g.fillStyle = white ? `rgb(${205 + v * 0.4},${212 + v * 0.4},${226 + v * 0.3})` : `rgb(${v * 0.62},${v * 0.98},${v * 0.5})`;
         g.beginPath();
-        g.ellipse(0, 0, range(7, 13), range(3, 5.4), 0, 0, 6.3);
+        const long = range(7, 13), broad = range(3, 5.4);
+        g.ellipse(0, 0, long, broad, 0, 0, 6.3);
         g.fill();
+        strokes.push([g.getTransform(), `rgb(${v * 0.62},${v * 0.98},${v * 0.5})`, long, broad]);
         g.restore();
         if (berries && light > 0.5 && i % 9 === 0) { g.fillStyle = "#a3141b"; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + range(-6, 6), y + range(-6, 6), 3.4, 0, 6.3); g.fill(); } }
       }
     });
     const m = new T.MeshLambertMaterial({ map, alphaTest: 0.45, side: T.DoubleSide });
     m.userData.season = "laden";
+    laid.push([m, map, paint(256, 256, (g) => {
+      strokes.forEach(([at, colour, long, broad], i) => {
+        g.setTransform(at); g.fillStyle = colour; g.beginPath(); g.ellipse(0, 0, long, broad, 0, 0, 6.3); g.fill();
+        if (berries && i > 310 && i % 9 === 0) { g.fillStyle = "#a3141b"; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(k * 6 - 6, (k % 2) * 6 - 3, 3.4, 0, 6.3); g.fill(); } }
+      });
+      g.resetTransform();
+    })]);
     return m;
   });
 }
@@ -324,6 +341,7 @@ export function village(renderer) {
     evening,
     update(dt, p, t, speed = 0) {
       const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
+      for (const [m, white, green] of laid) { const map = yearly.value.x > 0.3 ? white : green; if (m.map !== map) m.map = map; }
       lampPower.value = 0.34 + 0.66 * (1 - day.value);
       kit.update(distance);
       air(distance);

@@ -27,6 +27,9 @@ const animals = {
   // Made ready by tools/hound.py.
   hound: { file: "hound.glb", size: 1.36, measure: "y", face: 0, base: "ground", tris: [14000, 3600, 900], atlas: 1024,
     clips: { Stand: [0, 12], Walk: [1, 32], Lie: [2, 8], Doze: [3, 7], Sit: [4, 10] } },
+  // Made by tools/werewolf.py.
+  werewolf: { file: "werewolf.glb", size: 2.15, measure: "y", face: 0, base: "ground", tris: [31000, 9000, 2400], atlas: 1024,
+    clips: { Stand: [0, 10], Walk: [1, 30], Run: [2, 40], Howl: [3, 14], Snarl: [4, 24] } },
   // These two take most of their movements from tools/motions.js.
   cat: { file: "cat.glb", size: 0.4, measure: "y", face: -90, base: "ground", tris: [7300, 2200, 620], atlas: 1024, motion: "cat", skip: "Object_16", // Its whiskers, too fine to draw at this size.
     clips: { Stand: ["Stand", 8], Walk: ["Walk", 36], Trot: ["Trot", 56], Sit: ["Sit", 10], Wash: ["Wash", 14], Loaf: ["Loaf", 6], Doze: ["Doze", 6] } },

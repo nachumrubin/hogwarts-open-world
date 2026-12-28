@@ -3,6 +3,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { block, scene } from "../kit";
 import { clamp, height, smooth } from "../land";
 import { willow } from "./layout";
+import { struck as spell } from "../player/glim";
+import { still } from "../castle/Burrow";
+import { clock as world } from "../kit";
 
 const up = new T.Vector3(0, 1, 0);
 const angle = (v) => Math.atan2(v.x, v.z);
@@ -178,7 +181,15 @@ export function createWillow(audio) {
     sample = new T.Vector3();
   const target = new T.Vector3(),
     velocity = new T.Vector3();
-  const state = { phase: "idle", hits: 0, swings: 0 };
+  const state = { phase: "idle", hits: 0, swings: 0, say: null };
+  let seen = spell.t, told = -999;
+  // The way in: a dark gap among the roots.
+  const gap = new T.Group();
+  gap.name = "Willow gap";
+  gap.position.set(x + 1.1, height(x + 1.1, z + 2.2), z + 2.2);
+  const hollow = new T.Mesh(new T.CircleGeometry(0.62, 18).scale(1, 1.35, 1), new T.MeshBasicMaterial({ color: 0x040303 })), rim = new T.Mesh(new T.TorusGeometry(0.7, 0.13, 7, 20).scale(1, 1.3, 1.2), new T.MeshStandardMaterial({ color: 0x3d2f22, roughness: 1 }));
+  hollow.position.set(0, 0.5, 0.12); rim.position.set(0, 0.5, 0.1); rim.castShadow = rim.receiveShadow = true;
+  gap.add(hollow, rim); scene.add(gap);
 
   async function load() {
     loading = true;
@@ -241,6 +252,14 @@ export function createWillow(audio) {
       return false;
     }
     if (dt <= 0) return false;
+    // A spell that lands on it finds the knot, and it stands quite still for a while.
+    if (spell.t !== seen) {
+      seen = spell.t;
+      if (Math.hypot(spell.x - x, spell.z - z) < 7.5) { still.until = world.value + 45; if (attack) reset(); state.phase = "still"; state.say = "The Willow freezes  ·  There is a gap among the roots"; }
+    }
+    if (world.value < still.until) { last.copy(current); return false; }
+    if (state.phase === "still") { state.phase = "idle"; state.say = distance < 40 ? "The Willow stirs again" : null; }
+    if (!p.fly && distance < 24 && world.value - told > 120) { told = world.value; state.say = "The Whomping Willow  ·  A spell at its trunk would quiet it"; }
     if (last.distanceTo(current) > 9) last.copy(current);
     velocity.subVectors(current, last).divideScalar(dt).clampLength(0, 56);
     cooldown = Math.max(0, cooldown - dt);

@@ -35,7 +35,7 @@ export function noise(x, z) {
     v,
   );
 }
-import { trails, zone, streamX, island, willow, hut, railwayBridge, stationPlatform } from "./world/layout";
+import { trails, zone, streamX, island, willow, shack, hut, railwayBridge, stationPlatform } from "./world/layout";
 import { getHeightAt } from "./world/TerrainManager";
 import { deckAt, inVillage, streets } from "./world/VillageLand";
 export const roads = trails.map((line) =>
@@ -122,11 +122,13 @@ export const places = [
   ["Forbidden Forest", 285, 12, 0, 0],
   ["Siren’s Rest", island.x, island.z + 3, 0, -0.25],
   ["Whomping Willow", willow.x + 13, willow.z + 28, -0.433, 0.36],
+  ["The Shrieking Shack", shack.x + 24, shack.z + 5, -1.45, 0.12],
 ];
 export function location(x, y, z) {
   for (const name of locators) { const found = name(x, y, z); if (found) return found; }
   if (scorched(x, z, 4) && y < height(x, z) + 40) return "Dragon’s Lair";
   if (hypot(x - willow.x, z - willow.z) < 34) return "Whomping Willow";
+  if (hypot(x - shack.x, z - shack.z) < 30) return "The Shrieking Shack";
   if (openness(x, z) > 0.45 && y < height(x, z) + 40) return "Unicorn Sanctuary";
   if (hypot(x - island.x, z - island.z) < 17 && y > -2) return "Siren’s Rest";
   if (y < -20 && hypot(x+215,z-337)<23) return "Durmstrang Ship";
