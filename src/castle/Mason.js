@@ -21,7 +21,7 @@ const small = [];
 function sorted(b) {
   const large = [], fine = [], d = (i, j) => Math.hypot(b.p[i * 3] - b.p[j * 3], b.p[i * 3 + 1] - b.p[j * 3 + 1], b.p[i * 3 + 2] - b.p[j * 3 + 2]);
   for (let k = 0; k < b.i.length; k += 3) {
-    const [u, v, w] = [b.i[k], b.i[k + 1], b.i[k + 2]], out = Math.max(d(u, v), d(v, w), d(w, u)) > 0.75 ? large : fine;
+    const [u, v, w] = [b.i[k], b.i[k + 1], b.i[k + 2]], out = Math.max(d(u, v), d(v, w), d(w, u)) > 0.45 ? large : fine;
     out.push(u, v, w);
   }
   b.i = large; for (const k of fine) large.push(k);
@@ -30,7 +30,7 @@ function sorted(b) {
 export function plainer(eye) {
   for (const s of small) {
     if (!s.at) { if (!s.mesh.parent?.parent) continue; s.g.computeBoundingSphere(); s.at = s.g.boundingSphere.center.clone().applyMatrix4(s.mesh.matrixWorld); }
-    const far = s.at.distanceTo(eye) - s.g.boundingSphere.radius > (s.far ? 85 : 100);
+    const far = s.at.distanceTo(eye) - s.g.boundingSphere.radius > (s.far ? 140 : 160);
     if (far !== s.far) { s.far = far; s.g.setDrawRange(0, far ? s.large : Infinity); }
   }
 }

@@ -7,7 +7,7 @@ import { cos, sin, PI, clamp, hypot, abs, smooth, mix } from "./land";
 import { houses, loadRider } from "./skyLife";
 import { loadPeople } from "./students";
 import { loadPlayers } from "./player/Rider";
-import { fillStands } from "./supporters";
+import { fillStands, unpack } from "./supporters";
 import { group, halo, V } from "./sculpt";
 import { wingBeat } from "./quidditch";
 import { $ } from "./hud";
@@ -202,7 +202,7 @@ function loadAssets() {
     }),
     loadRider(),
     loadPlayers(),
-    loadPeople(),
+    loadPeople().then(async (create) => { await unpack(create); return create; }),
   ]);
 }
 

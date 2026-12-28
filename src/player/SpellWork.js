@@ -12,6 +12,7 @@ import { height } from "../land";
 import { alarm } from "../alarms";
 import { singe, singeHue, singeTop, singeOn } from "./glim";
 import { sky as weather } from "../season";
+import { strike } from "../bewitched";
 
 const { sin, cos, PI, min, max, random, hypot, exp, floor } = Math;
 const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -37,8 +38,8 @@ const INTO = {
   stone: ["sheep", "goat", "armchair", "cauldron", "teapot", "boar", "trunk"],
   air: ["stool", "teatable", "mandrake", "lollipops", "teapot", "candlestand", "sweets"],
 };
-const NAMES = { armchair: "an armchair", teapot: "a very large teapot", trunk: "a trunk", gramophone: "a gramophone", cauldron: "a cauldron", sofa: "a sofa", piano: "a piano", toychest: "a toy chest", sheep: "a sheep", goat: "a goat", boar: "a stone boar", stool: "a stool", teatable: "a tea table", mandrake: "a mandrake", lollipops: "a jar of lollipops", candlestand: "a candle stand", sweets: "a heap of sweets" };
-const LIVE = { sheep: "baa", goat: "bleat" };
+const NAMES = { armchair: "an armchair", teapot: "a very large teapot", trunk: "a trunk", gramophone: "a gramophone", cauldron: "a cauldron", sofa: "a sofa", piano: "a piano", toychest: "a toy chest", sheep: "a sheep", frog: "a frog", goat: "a goat", boar: "a stone boar", stool: "a stool", teatable: "a tea table", mandrake: "a mandrake", lollipops: "a jar of lollipops", candlestand: "a candle stand", sweets: "a heap of sweets" };
+const LIVE = { sheep: "baa", goat: "bleat", frog: "croak" };
 const DYES = [[1.35, 0.98, 0.22], [0.62, 1.05, 1.5], [1.4, 0.5, 0.95], [1.05, 1.12, 1.25], [0.85, 0.55, 1.5]];
 
 export function spellwork(p, audio, say, { stock, wild, village, aloft }) {
@@ -201,7 +202,15 @@ void main(){vec2 q=vUv*2.-1.;float r=length(q+.14*vec2(sin(q.y*4.+vOwn.x*30.),co
     touches: (q) => !!stock.at(q.x, q.y, q.z, 0.85) || (!roomAt(q.x, q.y, q.z) && !!treeAt(q.x, q.y, q.z, 0.1)),
     // True if Leviosa flings what it was already holding.
     fling(dir) { if (held?.state !== "carry") return false; held.state = "fall"; held.v.copy(dir).multiplyScalar(17).setY(dir.y * 17 + 3.5); say("Away it goes"); return true; },
-    hit(name, at, dust, eye, solid) {
+    hit(name, at, dust, eye, solid, who) {
+      // Somebody. They may have walked on a step since the spell was cast.
+      if (who && who.spot(v).setY(at.y).distanceTo(at) < 3) {
+        const told = strike(who, name, p, dust, (d, yaw, long) => {
+          const kind = pick(["goat", "sheep", "frog", "teapot", "armchair"]); poof(dust, d, 1.2); become(kind, d, yaw, kind === "frog" ? 0.45 : 1, () => {}).long = long; say(`${who.title ?? "Your target"} is ${NAMES[kind]} now`);
+        });
+        if (told) say(told);
+        if (told !== null) return true;
+      }
       const beast = stock.at(at.x, at.y, at.z, 1.6), inside = roomAt(at.x, at.y, at.z);
       if (name === "Incendio") {
         const t = !inside && !beast && treeAt(at.x, at.y, at.z, 2.3);

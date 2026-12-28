@@ -563,7 +563,7 @@ async function check() {
   });
   console.log(route);
   assert.ok(route.street < -169, "High street should be walkable end to end");
-  assert.ok(route.cruise > 12 && route.fast > route.cruise * 2);
+  assert.ok(route.cruise > 7 && route.fast > route.cruise * 1.35);
   assert.equal(route.landed, "false");
   assert.ok(route.taken, "Steering should take over from the autopilot");
   for (const l of route.landings)

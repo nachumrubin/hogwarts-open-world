@@ -152,6 +152,15 @@ export function broom() {
     }
     return t;
   }
+  // Whatever moved the view, it never ends up inside a wall, where the wall could not be seen.
+  function clear() {
+    boom.copy(contact).sub(eye);
+    const n = Math.ceil(boom.length() / 0.12);
+    for (let i = 1; i <= n; i++) {
+      probe.copy(eye).addScaledVector(boom, i / n);
+      if (hit(probe.x, probe.y, probe.z, 0.2)) { contact.copy(eye).addScaledVector(boom, Math.max(0.05, (i - 1) / n)); shift = 0; return; }
+    }
+  }
   const arms = [0, 1, 2, 3, 4].map(() => new T.Vector3());
   let using = 0;
   function follow(p, dt) {
@@ -188,7 +197,7 @@ export function broom() {
       shift = Math.max(0, shift - dt * 2.4);
       const k = smooth(0, 1, shift);
       glide.lerp(contact, 1 - k);
-      if (glide.distanceTo(eye) < 8) contact.copy(glide);
+      if (glide.distanceTo(eye) < 8) { contact.copy(glide); clear(); }
     }
     glide.copy(contact);
     camera.position.copy(contact);

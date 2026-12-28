@@ -24,9 +24,11 @@ import { railway } from "./train";
 import { END, buried, sheltered, south } from "./world/LineLand";
 import { broom } from "./flight";
 import { wands, SPELLS } from "./player/Wand";
+import { drift, sounds as bumps } from "./bewitched";
 import { mirror, mirrors } from "./library";
 import { hogwarts, carry, stepThrough, hurry } from "./castle/Castle";
 import { roomAt } from "./castle/Frame";
+import { nearTree } from "./world/WorldPopulator";
 import { life } from "./life";
 import { shriekingShack } from "./world/Shack";
 import { calls as below } from "./castle/Burrow";
@@ -288,7 +290,7 @@ function look(dx, dy) {
 }
 canvas.onpointermove = (e) => {
   if (e.pointerType === "touch" && drag) {
-    look((e.clientX - drag[0]) * 1.8, (e.clientY - drag[1]) * 1.8);
+    look((e.clientX - drag[0]) * 1.4, (e.clientY - drag[1]) * 1.4);
     drag = [e.clientX, e.clientY];
   }
 };
@@ -316,8 +318,12 @@ for (let id of ["rise", "sink"]) {
   pad.onpointermove = (e) => {
     if (!home) return;
     const x = e.clientX - home[0], y = e.clientY - home[1], l = hypot(x, y);
-    const push = clamp((l / RIM - 0.14) / 0.86), k = l ? push ** 1.25 / l : 0;
-    joy = [x * k, y * k];
+    const push = clamp((l / RIM - 0.14) / 0.86) ** 1.25;
+    // Nobody holds a thumb quite upright. Anything near enough to straight on is straight on, and
+    // turning grows from the edge of that. The same goes for straight back.
+    let lean = Math.atan2(x, -y); const back = abs(lean) > Math.PI / 2; if (back) lean = Math.sign(lean) * Math.PI - lean;
+    const slack = p.fly ? 0.2 : 0.36, a = Math.sign(lean) * max(0, abs(lean) - slack) / (1 - slack / (Math.PI / 2));
+    joy = l ? [Math.sin(a) * push, (back ? 1 : -1) * Math.cos(a) * push] : [0, 0];
     p.sprinting = y < l * 0.35 && l > RIM * (p.sprinting ? 1.12 : 1.5);
     el.classList.toggle("run", p.sprinting);
     const show = l ? min(l, RIM) / l : 0;
@@ -328,7 +334,7 @@ for (let id of ["rise", "sink"]) {
 }
 const held = (k) => +keys.has(k);
 // How long he has been on his feet and moving. He walks at first, then jogs.
-let stroll = 0, idle = 0, swing = 0, surge = 0;
+let stroll = 0, idle = 0, swing = 0, surge = 0, veer = 0, wedged = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -348,19 +354,19 @@ function move(dt) {
   // Stepping sideways is a dodge, so it starts at a jog.
   const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
   // A broom gathers speed, and lets it go again. It does not switch between two of them.
-  surge = p.fly ? surge + (+!!boost - surge) * (1 - Math.exp(-dt * (boost ? 4.2 : 2.4))) : +!!boost;
+  surge = p.fly ? surge + (+!!boost - surge) * (1 - Math.exp(-dt * (boost ? 2.6 : 2))) : +!!boost;
   const scale = p.ride || p.climb
     ? 0
-    : p.beak ? (p.fly ? 17 + 21 * surge : boost ? 7.4 : 2.1)
+    : p.beak ? (p.fly ? 12 + 12 * surge : boost ? 5.6 : 1.9)
     : p.fly
-      ? 21 + 32 * surge
+      ? 13 + 13 * surge
       : sub
-        ? (boost ? 9 : 4.6)
+        ? (boost ? 6 : 3.4)
         : boost
-          ? 8.2
+          ? 5.2
           // The thumb says how fast. Keys can only be up or down, so with them he warms up.
-          : thumb ? 4.6
-          : 1.5 + 2.8 * (dodge ? 1 : smooth(0.35, 1.1, stroll));
+          : thumb ? 2.7
+              : 1.5 + 1.6 * (dodge ? 1 : smooth(0.35, 1.1, stroll));
   if (p.climb) clamber(dt);
   // Buckbeak does not go backwards.
   // In the air a thumb pushed sideways steers without losing way.
@@ -381,23 +387,25 @@ function move(dt) {
     } else if (dt > 0 && !(auto = steer(p.landing, p, dt))) touchDown();
   }
   const keyTurn = held("ArrowRight") - held("ArrowLeft");
-  const aim = auto ? auto.spin : clamp(keyTurn + (p.fly || p.beak && !p.climb ? b : 0), -1, 1) * (p.beak ? 1.35 : 1.64);
+  const aim = auto ? auto.spin : clamp(keyTurn + (p.fly || p.beak && !p.climb ? b : 0), -1, 1) * (p.beak ? 1.05 : 1.2);
   // A broom leans into a turn and out of it again. It does not snap round.
-  swing = p.fly && !auto ? swing + (aim - swing) * (1 - Math.exp(-dt * 6.5)) : aim;
+  swing = p.fly && !auto ? swing + (aim - swing) * (1 - Math.exp(-dt * 5)) : aim;
   const turnRate = swing * poise.grip;
   p.yaw += dt * turnRate;
   if (thumb && (!p.ride || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
-    if (!p.fly && !p.beak && joy[1] < 0.55) p.yaw += dt * joy[0] * (1.15 + 0.5 * abs(joy[0]));
     // Left alone for a moment, it also comes back to level.
     if (clock.value - looked > 1.6 && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
   }
+  // It comes round gently, and not at all while he is walking straight on.
+  veer += ((thumb && !p.ride && !p.fly && !p.beak && joy[1] < 0.55 ? joy[0] * (0.7 + 0.6 * abs(joy[0])) : 0) - veer) * (1 - Math.exp(-dt * 7));
+  p.yaw += dt * veer;
   p.pitch = clamp(
     p.pitch + dt * (sub ? 0 : lift) * 1.24,
     -1.51,
     1.51,
   );
-  let ease = 1 - Math.exp(-dt * (p.beak ? (p.fly ? (a ? 1.5 : 0.9) : 2.6) : p.fly ? (a ? 3.4 : 1.7) : sub ? 4.8 : 11)),
+  let ease = 1 - Math.exp(-dt * (p.beak ? (p.fly ? (a ? 1.5 : 0.9) : 2.6) : p.fly ? (a ? 3.4 : 1.7) : sub ? 4.8 : 8)),
     strafe = p.fly || p.beak ? 0 : b,
     k = scale / max(1, hypot(a, strafe));
   speed += (a * k - speed) * ease;
@@ -416,7 +424,7 @@ function move(dt) {
   dx += recoil.x * (1 - decay);
   dz += recoil.y * (1 - decay);
   recoil.multiplyScalar(decay);
-  const rushing = p.fly && !auto && !p.beak && abs(speed) > 30 ? abs(speed) * dt : 0;
+  const rushing = p.fly && !auto && !p.beak && abs(speed) > 19 ? abs(speed) * dt : 0;
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
     let x = clamp(p.x + dx / steps, -1249, 1249),
@@ -433,6 +441,16 @@ function move(dt) {
     if (round) continue;
     if (canStep(p,x,p.z)) p.x = x;
     if (canStep(p,p.x,z)) p.z = z;
+  }
+  // Should he ever stand inside something solid, he is put down at the nearest free place.
+  wedged = !p.fly && !p.ride && !p.climb && !roomAt(p.x, p.y, p.z) && hit(p.x, p.y, p.z, 0.02) ? wedged + dt : 0;
+  if (wedged > 0.4) {
+    wedged = 0;
+    for (let r = 0.6, a = 0; r < 60; a += 0.9 / r, a > 6.3 && (a = 0, r += 0.6)) {
+      const x = p.x + sin(a) * r, z = p.z + cos(a) * r, floor = ground(x, z), y = floor + 1.72;
+      if (floor < 0.4 || abs(y - p.y) > 6 || hit(x, y, z, 0.4) || roomAt(x, y, z) || nearTree(x, z, (t, d) => d < (t.r + 0.4) ** 2)) continue;
+      p.x = x; p.z = z; p.y = y; speed = side = 0; break;
+    }
   }
   if (!p.fly && p.y > 80) hurry(p, p.x - wasX, p.z - wasZ, dt, (x, z) => canStep(p, x, z));
   if (auto) {
@@ -453,7 +471,7 @@ function move(dt) {
     speed = side = 0;
   } else if (p.fly) {
     if (!auto) vertical +=
-      (v * (boost ? 30 : 12) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
+      (v * (7 + 7 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
     const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;
@@ -578,7 +596,7 @@ magic.work = spellwork(p, audio, toast, { stock: moments.wild.stock, wild: momen
     if (e.code === "KeyL") light();
     if (e.code === "KeyQ") magic.cast();
     if (e.code === "KeyZ") next();
-    if (/^Digit[1-6]$/.test(e.code)) next(+e.code.at(-1) - 1);
+    if (/^Digit[1-7]$/.test(e.code)) next(+e.code.at(-1) - 1);
   });
   label();
 }
@@ -622,6 +640,8 @@ function draw(t = performance.now()) {
   moments.update(dt, hypot(speed, side));
   japes.update(dt, p); wonders.update(dt, p, aloft.dust);
   for (const c of chills.splice(0)) { audio.voice(p, c, c.kind); if (c.say) toast(c.say); }
+  drift(dt);
+  for (let i = bumps.length; i--;) if (clock.value >= bumps[i].after) { const [c] = bumps.splice(i, 1); audio.voice(p, c, c.kind); }
   for (const c of japes.calls.splice(0)) audio.voice(p, c, c.kind);
   aloft.update(dt, p, hypot(speed, side)); hush(dt);
   for (const c of aloft.calls.splice(0)) audio.voice(p, c, c.kind);

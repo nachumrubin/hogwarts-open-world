@@ -1,18 +1,19 @@
-// Clatter, the castle's resident nuisance: a floating jester in a patchwork coat, made from
+// Peeves, the castle's resident nuisance: a floating jester in a patchwork coat, made from
 // the owner's model. He keeps his loot spinning round him, and throws it.
 import * as T from "three";
 import { scene, clock } from "../kit";
 import { roomAt, deckUnder } from "./Frame";
 import { fetchModel } from "./Served";
 import { eyeMaterial, face } from "../face";
+import { enlist } from "../bewitched";
 
 const { sin, cos, PI, min, max, exp, hypot, atan2 } = Math, EYE = 1.72;
 const HAUNTS = new Set(["Grand Staircase", "Seventh Floor", "Entrance Hall", "Undercroft", "Great Hall", "Charms", "Potions", "History"]);
 const JEERS = ["“Finders, keepers! Losers, clangers!”", "“Is that your walk, or are you falling slowly?”", "“Grubb smells of soup! Tell him I said so!”", "“I have forty-one left socks. Ask me how!”", "“Duck! No? Suit yourself!”", "“This staircase goes to Tuesday! Hee hee!”"];
 
-export function clatter() {
+export function peeves() {
   const group = new T.Group(), body = new T.Group(), calls = [];
-  group.name = "Clatter"; group.visible = false; group.add(body); scene.add(group);
+  group.name = "Peeves"; group.visible = false; group.add(body); scene.add(group);
   const mat = (color, more) => new T.MeshStandardMaterial({ color, roughness: 0.8, ...more }), tin = mat(0x9aa6ad, { metalness: 0.55, roughness: 0.38 });
   const put = (geo, m, x, y, z, to = body) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
   // His bones are moved by hand below. At rest his arms hang out from his sides.
@@ -38,6 +39,18 @@ export function clatter() {
 
   const at = new T.Vector3(), want = new T.Vector3();
   let made = false, retry = 0, tumble = -9, state = "away", until = 6, next = 0, yaw = 0, near = 0, line = Math.floor(performance.now() / 1000) % JEERS.length, laugh = 0, threw = -9;
+  // Spells find him too, though he makes light of most of them.
+  let reel = -9;
+  const me = { title: "Peeves", seen: -9, sits: false, spot: (v) => v.copy(at).setY(at.y - 0.9), strike(name) {
+    const drop = () => { for (const l of loot) if (!l.free) { l.free = 2.6; l.at.copy(l.g.position); l.v.set(Math.random() * 3 - 1.5, 2 + Math.random() * 2, Math.random() * 3 - 1.5); l.floor = ground; } };
+    calls.push({ x: at.x, y: at.y, z: at.z, kind: "cackle" }); reel = clock.value;
+    if (name === "Stupefy") { drop(); until = 1.6; return "Peeves goes tumbling away  ·  “Spoilsport! Spoilsport!”"; }
+    if (name === "Expelliarmus") { drop(); laugh = 0; next = clock.value + 9; return "Peeves drops everything  ·  “My spoons! My lovely spoons!”"; }
+    if (name === "Aguamenti") return "Peeves  ·  “Bath night! Bath night!”";
+    laugh = 1.6; return "Peeves  ·  “Missed me! Do it again!”";
+  } };
+  let ground = 0;
+  enlist(me);
   return {
     calls, group,
     get out() { return state === "out"; },
@@ -45,7 +58,7 @@ export function clatter() {
     update(dt, p, say) {
       const t = clock.value, room = roomAt(p.x, p.y, p.z), here = !!room && HAUNTS.has(room.name) && !p.fly;
       dt = min(0.1, dt);
-      if (!made && here && t > retry) { made = true; fetchModel("clatter").then(dress).catch((e) => { made = false; retry = t + 8; console.warn("Clatter is late", e); }); }
+      if (!made && here && t > retry) { made = true; fetchModel("clatter").then(dress).catch((e) => { made = false; retry = t + 8; console.warn("Peeves is late", e); }); }
       if (state === "away") {
         if (!body.children.length) return;
         if (here) until -= dt;
@@ -53,10 +66,12 @@ export function clatter() {
         state = "out"; until = 34; next = t + 3.5; near = 0;
         at.set(p.x + sin(p.yaw) * 5, p.y + 3, p.z - cos(p.yaw) * 5);
         group.visible = true; laugh = 1.6; calls.push({ x: at.x, y: at.y, z: at.z, kind: "cackle" });
-        say("A jingle of bells  ·  Clatter is loose!");
+        say("A jingle of bells  ·  Peeves is loose!");
       }
+      me.seen = t;
       until -= dt;
       const leaving = !here || until < 0, floor = deckUnder(p.x, p.z, p.y);
+      ground = (floor > -1e9 ? floor : p.y - EYE) + 0.08;
       near += ((leaving ? 0 : 1) - near) * (1 - exp(-dt * (leaving ? 3 : 2.4)));
       if (leaving && near < 0.03) { state = "away"; until = 38; group.visible = false; for (const l of loot) l.free = 0; return; }
       // He swoops to and fro in front of whoever he is plaguing, never quite within reach.
@@ -69,6 +84,7 @@ export function clatter() {
       // Now and then he turns head over heels.
       if (t > next - 2.4 && t < next - 2.3 && line % 3 === 0 && t - tumble > 5) tumble = t;
       const roll = min(1, max(0, (t - tumble) / 1.1)), spin = roll * roll * (3 - 2 * roll) * PI * 2, ha = laugh > 0 ? min(1, laugh * 2) : 0, shake = ha * sin(t * 24);
+      const daze = t - reel < 1.8 ? (1 - (t - reel) / 1.8) ** 2 : 0; body.rotation.z += daze * 14;
       body.rotation.x += spin; body.rotation.order = "YXZ";
       const wind = max(0, 1 - Math.abs(next - t - 0.25) * 2.4), fling = max(0, 1 - Math.abs(t - threw - 0.12) * 5), idle = 1 - max(wind, fling);
       pose("Hips", -0.12 + 0.06 * sin(t * 1.1), 0, 0.05 * sin(t * 1.6));
@@ -92,7 +108,7 @@ export function clatter() {
         if (l) { // thrown to land just beside the player, never at them
           const side = line % 2 ? 1 : -1, tx = p.x + cos(p.yaw) * side * 1.1, tz = p.z + sin(p.yaw) * side * 1.1, T0 = 0.85;
           threw = t; l.free = 2.6; l.at.copy(l.g.position); l.v.set((tx - l.at.x) / T0, (floor + 0.1 - l.at.y) / T0 + 4.9 * T0, (tz - l.at.z) / T0); l.floor = floor + 0.08;
-          say("Clatter  ·  " + JEERS[line++ % JEERS.length]); laugh = 1.3; calls.push({ x: at.x, y: at.y, z: at.z, kind: "cackle" });
+          say("Peeves  ·  " + JEERS[line++ % JEERS.length]); laugh = 1.3; calls.push({ x: at.x, y: at.y, z: at.z, kind: "cackle" });
         }
       }
       for (const l of loot) {

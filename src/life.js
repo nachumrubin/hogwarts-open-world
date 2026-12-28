@@ -367,6 +367,8 @@ function person(i) {
         arrivals.push(() => {
           const number = i - 2 - Math.floor((i - 1) / 9);
           student = create(prof ? (i - 1) / 9 : number, style, prof);
+          // Half of them have an armful of books, and a few cannot put theirs down.
+          student.habit = prof ? "books" : ["books", null, "read", "books", null][number % 5] ?? null;
           group.add(student.actor);
           student.actor.traverse((o) => o.layers.enable(1));
         });

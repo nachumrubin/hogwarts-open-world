@@ -172,7 +172,7 @@ export function ambience() {
     const hub = sub ? 0 : p.ride ? 0 : sheltered(p.x, p.z) ? 0.42 : 0.3 * smooth(90, 25, hypot(p.x + 705, p.z - 5030));
     if (hub) street(hub * awake, sheltered(p.x, p.z) ? 2600 : 4200); else street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
     const gust = 0.75 + 0.25 * sin(t * 0.43) + 0.2 * sin(t * 1.13 + 2);
-    rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0042) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);
+    rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0075) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);
     // The Highland burn is loud down in its gorge.
     burn ??= bed(1250, 0.5, "bandpass");
     burn(sub || room || p.z > 200 || p.z < -680 ? 0 : 0.17 * smooth(34, 3, Math.abs(p.x - streamX(p.z))) * smooth(26, 2, under), 1050 + 380 * smooth(9, 0, under));
@@ -239,7 +239,7 @@ export function ambience() {
     } else if (id.startsWith("cast ")) {
       const kind = id.slice(5);
       puff(1300, 0.24, 0.3, 0.2, 0.02, 0.9, 0.14);
-      if (kind === "Stupefy") { note(980, 0.34, 0.09, 0.25, 0.22, 0.1, 0.005); puff(2400, 0.3, 0.3, 0.1, 0.22, 0.7, 0.01); }
+      if (kind === "Stupefy" || kind === "Expelliarmus") { note(980, 0.34, 0.09, 0.25, 0.22, 0.1, 0.005); puff(2400, 0.3, 0.3, 0.1, 0.22, 0.7, 0.01); }
       else if (kind === "Incendio") { puff(420, 1.1, 0.6, 0.1, 0.2, 0.6, 0.12); for (let j = 0; j < 22; j++) puff(1500 + Math.random() * 1800, 0.035, 0.22, 0.1, 0.9 + Math.random() * 3.6, 3, 0.003); }
       else if (kind === "Aguamenti") { puff(1700, 2, 0.35, 0.1, 0.2, 0.5, 0.2); for (let j = 0; j < 16; j++) note(500 + Math.random() * 700, 0.1, 0.03, 1.5, 0.4 + Math.random() * 2, 0.1, 0.01); }
       else if (kind === "Expecto Patronum") for (const [j, f] of [392, 587, 784, 988, 1175].entries()) { note(f, 4.2, 0.055, 1, 0.2 + j * 0.13, 0, 0.5); note(f * 2.005, 3, 0.014, 1, 0.3 + j * 0.13, 0, 0.6); }
@@ -328,7 +328,7 @@ export function ambience() {
       nextChirp = t + 0.42;
     }
     wind(
-      sub ? 0.49 : p.fly ? 0.23 + speed * 0.011 : 0.22,
+      sub ? 0.49 : p.fly ? 0.23 + speed * 0.02 : 0.22,
       sub ? 88 : p.fly ? 477 + speed * 12 : 370 + 78 * sin(t * 0.38),
     );
     leaves(

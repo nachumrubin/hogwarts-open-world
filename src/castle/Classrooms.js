@@ -53,7 +53,7 @@ function classroom({ name, place, n, side, wall = "wall", tone = STONE, gloom = 
     solidAt(X(u), F, z, 0.75, 0.75, 3.6); solidAt(X(u - 0.85), F, z, 0.4, 0.45, 3.4);
     for (const k of [-1, 1]) {
       const seat = z + k * (0.75 + 0.15 * ((i + n) % 3));
-      m.at(X(u), F + 0.79, seat, ahead + 0.2 * k, () => { m.box("plain", 0xe0d2ac, 0, 0, 0, 0.42, 0.012, 0.3).box("cloth", [0x4a1414, 0x1b2f4a, 0x23402a, 0x5a3c18][(i * 2 + n + (k > 0)) % 4], 0.42, 0.02, 0.02, 0.24, 0.05, 0.32); });
+      m.at(X(u - 0.17), F + 0.79, seat, ahead + 0.2 * k, () => { m.box("plain", 0xe0d2ac, 0, 0, 0, 0.42, 0.012, 0.3).box("cloth", [0x4a1414, 0x1b2f4a, 0x23402a, 0x5a3c18][(i * 2 + n + (k > 0)) % 4], 0.42, 0.02, 0.02, 0.24, 0.05, 0.32); });
       const last = i === 0 && s > 0 && k < 0, into = X(u - 0.83);
       room.sit.push({ ...(last && { late: [[X(-1.4), MID], [X(1), MID], [into, MID + 0.9], [into, seat]] }), id: 60 + n * 20 + room.sit.length * 3 + (w ? 7 : 0), house: ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"][(n + room.sit.length) % 4], x: X(u - 0.83), y: F, z: seat, yaw: ahead });
     }

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { camera, clock, paint, glowTexture } from "./kit";
 import { dyeing, tints } from "./people";
+import { pictured } from "./light";
 import { rand, seeded, sin, cos, tau, mix } from "./land";
 
 import locations from "./standSeats.json";
@@ -282,14 +283,11 @@ function poseStudent(create, n, house, variant, pixels) {
 }
 
 // What the dyes in people.js come to at each point, for the far crowd.
+const SIZE = 512;
 function shade(g, texture, pixels, look, build, wool) {
-  const size = 512;
+  const size = SIZE;
   if (!pixels.has(texture)) {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = size;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(texture.image, 0, 0, size, size);
-    pixels.set(texture, ctx.getImageData(0, 0, size, size).data);
+    pixels.set(texture, pixelsOf(texture.image));
   }
   const data = pixels.get(texture),
     { uv, _dye, rest } = g.attributes,
@@ -399,12 +397,25 @@ function simplify(parts) {
   return result;
 }
 
+// The far shapes are coloured from the people's own pictures, which a phone may have let go of
+// by now. They are fetched back beforehand.
+const kept = new Map(), CAST = [0, 1, 2, 5, 8, 9, 12, 10, 3, 4, 7, 8, 11, 13, 14, 15];
+export async function unpack(create) {
+  const maps = new Set();
+  for (const n of CAST) create(n, {}).actor.traverse((o) => { if (o.isSkinnedMesh) maps.add(o.material.map); });
+  for (const map of maps) if (!kept.has(map)) kept.set(map, pixelsOf(await pictured(map)));
+}
+function pixelsOf(image) {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+  canvas.width = canvas.height = SIZE; ctx.drawImage(image, 0, 0, SIZE, SIZE);
+  return ctx.getImageData(0, 0, SIZE, SIZE).data;
+}
 export function fillStands(pitch, create, houses) {
   const root = new T.Group();
   root.name = "Student supporters";
   pitch.add(root);
   const cheer = { value: 0 },
-    pixels = new Map(),
+    pixels = kept,
     fabrics = new Map();
   function material(map, dyes) {
     const key = dyes ?? map;
@@ -441,7 +452,7 @@ export function fillStands(pitch, create, houses) {
     fabrics.set(key, m);
     return m;
   }
-  const looks = [0, 1, 2, 5, 8, 9, 12, 10, 3, 4, 7, 8, 11, 13, 14, 15];
+  const looks = CAST;
   const batches = seats().map((places, i) => {
     const house = houses[+(i >= 8)];
     const { body, texture, dyes, wear, distant, staff } = poseStudent(

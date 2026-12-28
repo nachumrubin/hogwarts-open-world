@@ -264,7 +264,7 @@ export function keepersHut() {
       pane?.color.setScalar(0.5 + 0.75 * (1 - day.value) + 0.03 * sin(t * 8));
       dog.clear();
       if (away > 150) { body.visible = tin.visible = drops.visible = false; dog.done(); return; }
-      if (!called && t >= retry) { called = true; loadPerson("keeper").then((create) => { keeper = create(3, { house: "Gryffindor", hair: 0, skin: 0, eyes: "brown", scale: 1.52 }); body.add(keeper.actor); keeper.actor.traverse((q) => { if (q.isSkinnedMesh) { glow = q.material; glow.emissiveMap = glow.map; } }); keeper.pose(0, false, false, 0, 1, "Idle"); }).catch((e) => { called = false; retry = t + 8; console.warn("The keeper is late", e); }); }
+      if (!called && t >= retry) { called = true; loadPerson("keeper").then((create) => { keeper = create(3, { house: "Gryffindor", hair: 0, skin: 0, eyes: "brown", scale: 1.52 }); keeper.title = "The gamekeeper"; body.add(keeper.actor); keeper.actor.traverse((q) => { if (q.isSkinnedMesh) { glow = q.material; glow.emissiveMap = glow.map; } }); keeper.pose(0, false, false, 0, 1, "Idle"); }).catch((e) => { called = false; retry = t + 8; console.warn("The keeper is late", e); }); }
       const { clip } = live(min(dt, 0.1), p, t);
       const fire = (w) => 0.55 * smooth(4.6, 3, hypot(w.x - hut.x, w.z - hut.z));
       if (dog.wake()) {

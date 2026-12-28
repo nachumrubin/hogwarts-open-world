@@ -54,6 +54,8 @@ export function libraryHall(hang) {
   room.lamp(-242, F4 + 2.6, -188, 3.2, PALE);
   hang(room, x0, F4 + 2.7, -207, PI / 2, 1.7, 2.2); hang(room, x0, F4 + 5.4, door, PI / 2, 1.6, 2); hang(room, x0, F4 + 2.7, -189, PI / 2, 1.7, 2.2);
   flat(-287.6, x1, z0, z1, F4);
+  // The west wall north of the staircase tower, which has walls of its own.
+  wall(x0 - 0.7, (z0 - 209.5) / 2 - 0.35, 1.4, -209.5 - z0 + 0.7, F4 - 0.5, F4 + H);
   wall((x0 + x1) / 2, z0 - 0.7, x1 - x0 + 2, 1.4, F4 - 0.5, F4 + H); wall((x0 + x1) / 2, z1 + 0.2, x1 - x0 + 2, 1.4, F4 - 0.5, F4 + H); wall(x1 + 0.4, (z0 + z1) / 2, 1.4, 32, F4 - 0.5, F4 + H);
   slab(x0, x1, z0, z1, F4 + 8.2, F4 + H);
   return room;

@@ -21,7 +21,7 @@ export const STAFF = {
   larkspur: { name: "Professor Rufus Larkspur", file: "stargazer", scale: 1.02, eyes: "blue", says: ["“Look up. It is the only homework I set.”", "“The comet is late again. So are you.”"] },
   vesper: { name: "Professor Sabine Vesper", file: "seer", scale: 1, eyes: "blue", says: ["“I knew you would come. I wrote it down.”", "“The tea leaves say: more tea.”"] },
   galloway: { name: "Coach Fern Galloway", file: "player2", scale: 1.03, eyes: "green", says: ["“Heels down, chin up, and ask the broom nicely!”", "“Three hoops, then you may show off.”"] },
-  grubb: { name: "Mr Silas Grubb, the caretaker", file: "shopkeeper", scale: 0.95, coat: 0x4c443a, eyes: "grey", says: ["“Wipe your feet. Then wipe them again.”", "“If you see Clatter, tell him I want my spoons back.”"] },
+  grubb: { name: "Mr Silas Grubb, the caretaker", file: "shopkeeper", scale: 0.95, coat: 0x4c443a, eyes: "grey", says: ["“Wipe your feet. Then wipe them again.”", "“If you see Peeves, tell him I want my spoons back.”"] },
   rosmerta: { name: "Madam Rosmerta", file: "rosmerta", scale: 1, eyes: "hazel", says: ["“Welcome to the Three Broomsticks, love.”"] },
   flume: { name: "Ambrosius Flume", file: "shopkeeper", scale: 0.98, coat: 0x2c6a5a, eyes: "blue", says: ["“Welcome to Honeydukes! Do try the fudge.”"] },
   zonko: { name: "The joke seller", file: "charmwright", scale: 0.98, eyes: "green", says: ["“Welcome to Zonko’s! Nothing here is safe.”"] },
@@ -61,6 +61,7 @@ export async function member(id) {
   const s = STAFF[id], [make, hat] = await Promise.all([loadPerson(s.file), s.hat ? loadHat() : null]);
   const person = make(number += 7, { house: "Gryffindor", hair: 0, skin: s.skin ?? 0, eyes: s.eyes, scale: s.scale });
   person.actor.name = s.name;
+  person.voice = id; person.title = s.name;
   if (s.coat) dress(person.actor, id, s);
   if (hat) hat(person, ...s.hat);
   return person;
@@ -95,6 +96,7 @@ export function post(room, id, { x, y, z, yaw, sit = 0, reach = 3.6, teach = 0 }
       room.say = `${who.name}  ·  ${said ? "“" + said.text + "”" : who.says[line % who.says.length]}`;
     }
     const talking = talk ? talk.speaking : near ? t < until : (t + x) % 17 < 9;
+    person.habit = !sit && !near && (teach ? !who.shows && !talking : (t + x) % 29 < 16) ? "read" : teach && !who.shows ? "books" : null;
     if (sit) return person.pose(dt, false, false, t, 1, talking ? "Sit talk" : "Sit");
     // Up and down the platform between one thought and the next.
     let moving = false;

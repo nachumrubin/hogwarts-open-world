@@ -19,7 +19,7 @@ import { undercroft, geodeRoom, orchardCellar, potions, ENTRY, DEEP } from "./Un
 import { orreryLoft, LOFT } from "./Loft";
 import { doorway, warp, stepThrough } from "./Doorway";
 import { enliven, hurry } from "./Climb";
-import { clatter } from "./Clatter";
+import { peeves } from "./Peeves";
 import { flyingLesson } from "./FlyingLesson";
 import { post } from "./Staff";
 import { burrow, shackRoom, ways } from "./Burrow";
@@ -57,7 +57,7 @@ export function hogwarts() {
   highTable(byName.get("Great Hall"));
   ways(byName.get("Shack"));
   shopDoors();
-  const nuisance = clatter(), lesson = flyingLesson();
+  const nuisance = peeves(), lesson = flyingLesson();
   const footing = patch();
   footing.layers.set(INDOORS);
   scene.add(footing);

@@ -66,14 +66,14 @@ export function airborne(dust = scraps()) {
       const t = clock.value, ground = height(p.x, p.z), wet = waterLevelAt(p.x, p.z), over = p.y - max(ground, wet), water = wet > ground + 0.4, flying = p.fly && !p.landing && camera.position.z < 1500;
       f.set(sin(p.yaw), 0, -cos(p.yaw));
       flushed -= dt; jump -= dt;
-      if (flying && speed > 12 && flushed < 0) {
+      if (flying && speed > 8 && flushed < 0) {
         const far = 13 + speed * 0.6, x = p.x + f.x * far + between(-9, 9), z = p.z + f.z * far + between(-9, 9);
         let top = null; nearTree(x, z, (q, d) => { if (q.h > 5 && d < 90) top = q; return !!top; });
         if (over < 15 && !water && waterLevelAt(x, z) < height(x, z) && wood(x, z) < 0.4) { flush(x, z, 9 + floor(random() * 8), p.x, p.z); flushed = between(9, 17); }
         else if (top && p.y < top.y + top.h + 13 && p.y > top.y + top.h * 0.4) { flush(top.x, top.z, 8 + floor(random() * 7), p.x, p.z, top.y + top.h * 0.85); flushed = between(8, 15); }
       }
       // Company, high up.
-      high = flying && !p.beak && over > 24 && speed > 14 && day.value > 0.35 ? high + dt : 0;
+      high = flying && !p.beak && over > 24 && speed > 10 && day.value > 0.35 ? high + dt : 0;
       if (high > 5 && t > friends && !out.length) { birds.wake(); friends = t + between(50, 85); const long = between(13, 19); for (let i = 0; i < 6; i++) { const e = i % 2 ? 1 : -1; out.push({ at: new T.Vector3(p.x - f.x * 14 + f.z * -e * 5, p.y - 5 - i, p.z - f.z * 14 + f.x * e * 5), ahead: 2.6 + i * 1.1, side: e * (1.7 + i * 0.62), rise: -0.5 + 0.5 * (i % 3), left: long + i * 0.4, act: acting("Fly", i / 6), yaw: p.yaw, k: i * 1.3, roll: 0, v: new T.Vector3() }); } calls.push({ kind: "swallows", x: p.x, y: p.y, z: p.z }); }
       if (birds.wake()) {
         birds.clear();
@@ -95,7 +95,7 @@ export function airborne(dust = scraps()) {
         birds.done();
       }
       // The wake over land, and what jumps out of the water.
-      if (flying && speed > 9 && over < 4.2) {
+      if (flying && speed > 7 && over < 4.2) {
         wake += dt * speed * (1.3 - over * 0.24) * (water ? 1.6 : 1);
         while (wake > 1) { wake -= 1; const e = random() < 0.5 ? 1 : -1, s = between(0.2, 1.5) * e, b = between(-0.5, 2.6), x = p.x + f.x * b - f.z * s, z = p.z + f.z * b + f.x * s, y = max(height(x, z), waterLevelAt(x, z)) + 0.1, v = speed * 0.33;
           if (water) dust.add(x, y, z, f.x * v * 0.6 - f.z * e * 2.6, between(1.2, 3.2), f.z * v * 0.6 + f.x * e * 2.6, { s: 0.42, long: 0.8, hues: [0xdfeef4, 0xc4dbe6], heavy: 1 });
