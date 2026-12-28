@@ -40,7 +40,7 @@ KINDS = {
     # seat: how high the seat should come, in parts of the whole and in metres. dyed: what is blue in the picture turns this colour.
     "throne": dict(size=2.15, axis=1, levels=[14000, 4500, 1100], picture=1024, seat=(.32, .49)),
     "jug": dict(size=.36, axis=1, levels=[4000, 1000, 260], picture=512),
-    "bed": dict(fit=(1.54, 2.5, 2.4), levels=[18000, 9000, "2000p"], picture=1024, dyed=(150, 20, 26), cloth=True),
+    "bed": dict(fit=(1.54, 2.5, 2.4), levels=[18000, "9000p", "2000p"], picture=1024, dyed=(150, 20, 26), cloth=True),
     "telescope": dict(size=1.8, axis=1, levels=[12000, 4000, 1000], picture=1024, turn="ahead"),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
