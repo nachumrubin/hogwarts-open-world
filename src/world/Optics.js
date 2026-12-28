@@ -106,9 +106,9 @@ export function optics(uniforms) {
   );
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let last = -10;
-  return (renderer) => {
+  return (renderer, indoors) => {
     const below = camera.position.y < 0;
-    if (clock.value - last > 1 / 40 || clock.value < last) {
+    if (!indoors && clock.value - last > (below ? 1 / 40 : 1 / 24) || clock.value < last) {
       renderer.setRenderTarget(tile);
       renderer.render(waves, flat);
       last = clock.value;

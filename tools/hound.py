@@ -81,11 +81,11 @@ def stand(t):
     for s in "LR": d.leg(s, False, FORE, 0, 0); d.leg(s, True, HIND, 0, 0)
     return d
 def walk(t):
-    d = Dog(); w = TAU * t; d.root[1] -= .02 - .01 * np.cos(2 * w); d.own["Hips"] = RY(.05 * np.sin(w)) @ RZ(.03 * np.sin(w)); d.bend("Ribs", RY(-.07 * np.sin(w))); d.neck(.34 + .05 * np.sin(2 * w + 1), .03 * np.sin(w)); d.tail(.25, -.12, .12, w)
+    d = Dog(); w = TAU * t; d.root[1] -= .03 - .008 * np.cos(2 * w); d.own["Hips"] = RY(.05 * np.sin(w)) @ RZ(.03 * np.sin(w)); d.bend("Ribs", RY(-.07 * np.sin(w))); d.neck(.34 + .05 * np.sin(2 * w + 1), .03 * np.sin(w)); d.tail(.25, -.12, .12, w)
     for s, hind, phase in (("L", True, 0), ("L", False, .25), ("R", True, .5), ("R", False, .75)):
-        f = wrap(t + phase); q0 = HIND if hind else FORE; step = .54
-        if f < .62: q = f / .62; push = soft((q - .66) / .34); z_, y_, heel, pad = .5 - q, .035 * push, -.55 * push, .5 * push
-        else: q = (f - .62) / .38; up = np.sin(np.pi * q ** .85); z_, y_, heel, pad = -.5 + soft(q), .07 * up + .035 * (1 - soft(q * 3)), -.55 * (1 - soft(q * 1.7)) - (.25 if hind else .95) * up, .5 * (1 - soft(q * 2)) - .8 * up
+        f = wrap(t + phase); q0 = HIND if hind else FORE; step = .48
+        if f < .66: q = f / .66; push = soft((q - .66) / .34); z_, y_, heel, pad = .5 - q, .035 * push, -.55 * push, .5 * push
+        else: q = (f - .66) / .34; up = np.sin(np.pi * q ** .85); z_, y_, heel, pad = -.5 + soft(q), .07 * up + .035 * (1 - soft(q * 3)), -.55 * (1 - soft(q * 1.7)) - (.25 if hind else .95) * up, .5 * (1 - soft(q * 2)) - .8 * up
         d.leg(s, hind, q0 + [z_ * step + (.03 if hind else -.03), y_], heel, pad)
     return d
 def lie(t, asleep):
@@ -99,10 +99,11 @@ def lie(t, asleep):
     for i, a in ((3, -.1), (4, -.32), (5, -.25)): d.own[f"Tail{i}"] = RY(.3 + (0 if asleep else .16 * np.sin(4 * w - i))) @ RX(a)
     return d
 def sit(t):
-    d = Dog(); w = TAU * t; d.root += [0, -.43, .04]; d.own["Hips"] = RX(-.8); d.bend("Ribs", RX(.06)); d.bend("Chest", RX(.05)); d.neck(.62 + .02 * np.sin(2 * w), .3 * swell(t, .1, .45) - .3 * swell(t, .55, .9), .16 * swell(t, .5, .8))
-    for s, e in (("L", 1), ("R", -1)): d.leg(s, False, np.array([.27, FORE[1]]), 0, 0); d.leg(s, True, np.array([-.24, -.6]), 1.25, .02, .3)
-    d.own["Tail1"] = RX(1.12)
-    for i, a in ((2, -.3), (3, -.12), (4, -.1), (5, -.1)): d.own[f"Tail{i}"] = RY(.22 * np.sin(6 * w - i * .6)) @ RX(a)
+    # Rump, hocks and all four paws on the ground: the front legs are only so long.
+    d = Dog(); w = TAU * t; d.root += [0, -.505, -.04]; d.own["Hips"] = RX(-.7); d.bend("Ribs", RX(.16)); d.bend("Chest", RX(.16)); d.neck(.55 + .02 * np.sin(2 * w), .3 * swell(t, .1, .45) - .3 * swell(t, .55, .9), .16 * swell(t, .5, .8))
+    for s, e in (("L", 1), ("R", -1)): d.leg(s, False, np.array([.24, FORE[1]]), 0, 0); d.leg(s, True, np.array([-.26, -.567]), 1.2, .02, .3)
+    d.own["Tail1"] = RX(1.15)
+    for i, a in ((2, .1), (3, .05), (4, -.05), (5, -.1)): d.own[f"Tail{i}"] = RY(.22 * np.sin(6 * w - i * .6)) @ RX(a)
     return d
 CLIPS = {"Stand": (6, stand), "Walk": (.9, walk), "Lie": (9, lambda t: lie(t, False)), "Doze": (7, lambda t: lie(t, True)), "Sit": (6, sit)}
 

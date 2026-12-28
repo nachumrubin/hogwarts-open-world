@@ -94,6 +94,7 @@ const ROOM = { litter: 2600, fern: 1100, fungus: 420, thorn: 620 };
 const SIGHT = { litter: 27, fern: 44, fungus: 24, thorn: 60 };
 export function thicket(patches = []) {
   const material = shaded(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), "floor", { dark: 0.8 });
+  material.userData.season = "under";
   const root = new T.Group(), cells = new Map(), pose = new T.Object3D(), tone = new T.Color();
   root.name = "Thicket";
   scene.add(root);

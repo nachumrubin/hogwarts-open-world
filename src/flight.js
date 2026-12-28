@@ -197,7 +197,7 @@ export function broom() {
   }
   const upright = new T.Quaternion(), away = new T.Quaternion(), probeArm = new T.Vector3(), glide = new T.Vector3();
   let last = new T.Vector3(1e9, 0, 0);
-  return (p, side, speed, dt) => {
+  return (p, side, speed, dt, wand) => {
     const active = !p.watch && !p.ride, t = clock.value;
     if (!player && !loading && t >= retry) load();
     // Travel by map should not glide, fade or finish a half-made dismount.
@@ -216,7 +216,8 @@ export function broom() {
       const sit = smooth(0, 1, seat), pace = Math.hypot(speed, side);
       // On foot he turns to face the way he walks.
       let want = Math.PI - p.yaw;
-      if (pace > 0.12 && !p.fly) want -= Math.atan2(side, speed);
+      if (wand?.state.aiming) want += 0;
+      else if (pace > 0.12 && !p.fly) want -= Math.atan2(side, speed);
       if (heading === null || p.fly) heading = want;
       const turn = Math.atan2(sin(want - heading), cos(want - heading));
       heading += turn * (1 - Math.exp(-dt * 11));
@@ -241,6 +242,7 @@ export function broom() {
       wood.visible = seat > 0.02;
       wood.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, seat)));
       if (root.visible) figure.pose(dt, t, { pace: p.fly ? 0 : pace, swimming: swim, seat: sit, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
+      if (root.visible) wand?.arm(figure, dt, sit);
       if (active && p.fly) {
         const surface = waterLevelAt(p.x, p.z);
         if (p.y < surface + 2.4) {

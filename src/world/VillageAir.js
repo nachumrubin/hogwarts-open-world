@@ -1,4 +1,4 @@
-// What hangs in Hogsmeade's air: chimney smoke, low mist, lamp haloes and snow.
+// What hangs in Hogsmeade's air: chimney smoke, low mist, and lamp haloes.
 // All of it moves in the vertex shaders, so none of it costs work per frame.
 import * as T from "three";
 import { scene, clock, day, lampPower, glowTexture } from "../kit";
@@ -59,35 +59,8 @@ export function villageAir(chimneys, lamps, mists) {
     paint: "gl_FragColor=vec4(vec3(1.,.55,.2)*t.a*fade*exp(-haze*far*.6),1.);",
   }, "size=trait.x*(.6+.4*trait.y);fade=trait.y*mix(lampPower,1.,.6*trait.z)*mix(.34,.5,trait.z)*(1.+.05*sin(clock*7.+home.w*20.)*sin(clock*3.1+home.w*11.));"));
 
-  // Snow falls round the camera, in a box that wraps as it moves.
-  const count = 3400, seeds = new Float32Array(count * 4);
-  let r = 91;
-  for (let i = 0; i < seeds.length; i++) seeds[i] = (r = (r * 16807) % 2147483647) / 2147483647;
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(new Float32Array(count * 3), 3));
-  g.setAttribute("seed", new T.BufferAttribute(seeds, 4));
-  const fall = { value: 0 }, tall = { value: 600 };
-  const flakes = new T.Points(g, new T.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { clock, day, fall, tall },
-    vertexShader: `attribute vec4 seed;uniform float clock,fall,tall;varying float fade;
- void main(){vec3 box=vec3(38.,22.,38.);
- vec3 p=seed.xyz*box+vec3(clock*.75+.5*sin(clock*.7+seed.w*40.),-clock*(.85+.6*seed.w),clock*.34+.5*cos(clock*.6+seed.w*70.));
- p=mod(p-cameraPosition,box)-box*.5+cameraPosition;
- vec4 mv=viewMatrix*vec4(p,1.);float d=-mv.z;
- fade=smoothstep(.5,1.6,d)*(1.-smoothstep(12.,19.,d))*step(seed.w,fall);
- gl_PointSize=clamp(tall*(.022+.026*fract(seed.w*17.))/max(d,.1),1.,9.);gl_Position=projectionMatrix*mv;}`,
-    fragmentShader: `uniform float day;varying float fade;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(mix(vec3(.16,.2,.29),vec3(.9,.93,1.),day),fade*.85*(1.-smoothstep(.18,.5,r)));
- #include <colorspace_fragment>
- }`,
-  }));
-  flakes.frustumCulled = false;
-  flakes.renderOrder = 7;
-  scene.add(flakes);
-  const update = (distance, amount) => {
+  const update = (distance) => {
     for (const p of parts) p.visible = distance < 900;
-    fall.value = amount;
-    flakes.visible = amount > 0.01;
-    tall.value = innerHeight * 0.9;
   };
   // The second trait of a halo is how brightly its lamp burns.
   return Object.assign(update, { halo: parts[2].geometry.getAttribute("trait") });

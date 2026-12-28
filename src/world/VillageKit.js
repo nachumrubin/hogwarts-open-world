@@ -7,20 +7,22 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import { scene, camera, lampPower, clock } from "../kit";
 import { glass, splitPanes } from "./ShopWindows";
+import { yearly } from "../season";
 import { evening, townPlan } from "./GroundCover";
 import { inn, sheet } from "./VillageLand";
 
 // Snow on whatever faces the sky, lamplight from the plan, and lit panes.
 function weather(m, { panes = false, snow = 0.5, cells = false, ground = 1 } = {}) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { townPlan, lampPower, clock, evening });
+    Object.assign(s.uniforms, { townPlan, lampPower, clock, evening, yearly });
+    m.userData.dry = true;
     s.vertexShader = "attribute vec4 look;varying vec4 vLook;varying vec3 vPlace;varying float vSky,vFoot;\n" + s.vertexShader
       .replace("#include <uv_vertex>", `#include <uv_vertex>
  ${cells ? "vMapUv=(vMapUv+vec2(mod(look.a,4.),floor(look.a/4.)))/vec2(4.,2.);" : ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
  vLook=look;vPlace=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vFoot=vPlace.y-instanceMatrix[3].y;
  vSky=normalize(mat3(instanceMatrix)*normal).y;`);
-    s.fragmentShader = "uniform sampler2D townPlan;uniform float lampPower,clock;uniform vec2 evening;varying vec4 vLook;varying vec3 vPlace;varying float vSky,vFoot;float pane_=0.;\n" + s.fragmentShader
+    s.fragmentShader = "uniform vec4 yearly;uniform sampler2D townPlan;uniform float lampPower,clock;uniform vec2 evening;varying vec4 vLook;varying vec3 vPlace;varying float vSky,vFoot;float pane_=0.;\n" + s.fragmentShader
       .replace("#include <map_fragment>", `
  vec4 skin=texture2D(map,vMapUv);${panes ? "pane_=skin.a;" : ""}
  float blot=.5+.25*sin(vPlace.x*2.3+1.7*sin(vPlace.z*1.9))+.25*sin(vPlace.z*2.7+vPlace.y*3.1);
@@ -28,7 +30,7 @@ function weather(m, { panes = false, snow = 0.5, cells = false, ground = 1 } = {
  // Damp creeps up from the ground.
  coat*=mix(1.,mix(.58,1.,smoothstep(.0,1.1,vFoot+blot*.35)),${ground.toFixed(2)});
  // On a pitched roof the snow has slid and thawed into patches. Level tops keep it.
- float cap=smoothstep(.5,.64,vSky*.6+(blot-.5)*.62+(skin.g-.3)*.35+${(snow * 0.34 - 0.13).toFixed(3)})*step(.1,vSky)*.94*(1.-pane_);
+ float cap=smoothstep(.5,.64,vSky*.6+(blot-.5)*.62+(skin.g-.3)*.35+${(snow * 0.34 - 0.13).toFixed(3)})*step(.1,vSky)*.94*(1.-pane_)*yearly.x;
  coat=mix(coat,vec3(.63,.67,.75),cap);
  ${panes ? `// Dark slate and lead above the eaves, some courses greener than others.
  float roof=smoothstep(.12,.34,vSky)*smoothstep(2.4,3.2,vFoot);

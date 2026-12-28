@@ -1,3 +1,5 @@
+import { falling } from "./world/Falling";
+import { sky, yearly } from "./season";
 import { loadPeople } from "./students";
 import { ghosts } from "./Ghosts";
 import { walk } from "./world/VillageLand";
@@ -535,24 +537,22 @@ export function life() {
     ...Array.from({ length: 15 }, (_, i) => bird(i)),
     ...Array.from({ length: 22 }, (_, i) => creature(i + 6)),
   ];
-  const drops = particles(3600, 0.145, 0xcce6ff),
-    sparks = particles(240, 0.18, 0xffc661);
+  const sparks = particles(240, 0.18, 0xffc661), weather = falling();
   return (dt, p) => {
     let t = clock.value;
     residents.forEach((move) => move(dt, p, t));
     fauna.forEach((move) => move(t));
-    drops.visible = p.weather === "Rain" && p.y > 0;
-    sparks.visible = !drops.visible;
-    for (let o of [drops, sparks])
-      if (o.visible) {
-        o.position.copy(camera.position);
-        const v = o.geometry.attributes.position;
-        for (let i = 0; i < v.count; i++) {
-          let y =
-            v.getY(i) + dt * (o === drops ? -16 : 0.31 + 0.41 * sin(t + i));
-          v.setY(i, y < -14 ? 14 : y > 14 ? -14 : y);
-        }
-        v.needsUpdate = true;
+    weather(dt, p);
+    // Motes and midges, on warm dry evenings.
+    sparks.visible = sky.fall < 0.1 && yearly.value.x < 0.5;
+    if (sparks.visible) {
+      sparks.position.copy(camera.position);
+      const v = sparks.geometry.attributes.position;
+      for (let i = 0; i < v.count; i++) {
+        const y = v.getY(i) + dt * (0.31 + 0.41 * sin(t + i));
+        v.setY(i, y < -14 ? 14 : y > 14 ? -14 : y);
       }
+      v.needsUpdate = true;
+    }
   };
 }

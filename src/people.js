@@ -134,7 +134,8 @@ function prepare({ scene: model, animations }) {
     wand.visible = false;
     bones.FingersR.add(wand);
     const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
-    let playing, slack = 0;
+    let playing, slack = 0, owed = 0, turn = number, away = 0;
+    const ahead = new T.Vector3();
     // The shape for this distance, and the face. Returns the distance.
     function show(dt, t, talking) {
       const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
@@ -145,6 +146,14 @@ function prepare({ scene: model, animations }) {
     return {
       actor, modern: true, look, build, bones, show,
       pose(dt, moving, gathering, t, pace, override) {
+        // Someone far off, or behind the camera, moves in fewer, longer steps.
+        owed += dt;
+        ahead.setFromMatrixPosition(actor.matrixWorld).sub(camera.position);
+        away = ahead.length();
+        const e = camera.matrixWorld.elements, unseen = away > 7 && -(ahead.x * e[8] + ahead.y * e[9] + ahead.z * e[10]) < -2;
+        const every = unseen ? 6 : away > 75 ? 4 : away > 34 ? 2 : 1;
+        if (playing && ++turn % every && owed < 0.2) return;
+        dt = owed; owed = 0;
         const moment = (t + number * 7.7) % 36;
         const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? acts.Idle;
         if (act !== playing) {

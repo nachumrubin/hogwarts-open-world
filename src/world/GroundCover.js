@@ -208,7 +208,7 @@ export const village = `
   float past=(.5-tn.r)*5.,lane=(.5-tn.b)*5.+frayed*.8,water=(1.-tn.g)*16.;
   float dry=smoothstep(2.4,4.4,water+frayed);
   // Winter turf is dull and brown between the drifts.
-  base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.62);
+  base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.62*yearly.x);
   lay(base,rise,${SHINGLE},uv,.27,wb,vec3(.072,.069,.062),(1.-smoothstep(4.4,6.6,water+frayed*1.6))*.95);
   lay(base,rise,${PEBBLE},uv,.43,wb,vec3(.085,.087,.086)*mix(.6,1.,dry),1.-smoothstep(2.6,4.7,water+frayed));
   lay(base,rise,${TRAIL},uv,.41,wb,vec3(.083,.08,.076),1.-smoothstep(-.4,.9,lane));
@@ -229,11 +229,13 @@ export const village = `
   float cover_=mix(.1+.9*drift_,.95*smoothstep(-.75,.15,past+(wc-.5)*.9),step(past,0.));
   cover_*=mix(.2+.45*drift_,1.,smoothstep(-.6,.9,lane));
   cover_=mix(cover_,cover_*.55,1.-smoothstep(0.,2.2,past)*smoothstep(-.2,1.2,lane));
-  float white_=wintry*shelf*dry*cover_;
+  // The town is swept: what lies here is this, not the open country's snow.
+  float white_=wintry*shelf*dry*mix(cover_,1.,.4*yearly.x)*yearly.x;
+  bare_=max(bare_,mix(1.,0.,step(wintry,.5)));
   lay(base,rise,${SNOW},uv,.23,wb,vec3(.6,.635,.71),white_);
   soaked*=1.-white_;
   lamplight=tn.a;
- } else base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.6);
+ } else base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.6*yearly.x);
 `;
 // Relief from the scans' heights. It fades before it would shimmer.
 export const relief = `

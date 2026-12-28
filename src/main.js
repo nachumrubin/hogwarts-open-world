@@ -10,6 +10,7 @@ import { encounters } from "./encounters";
 import { depths } from "./depths";
 import { railway } from "./train";
 import { broom } from "./flight";
+import { wands, SPELLS } from "./player/Wand";
 import { mirror, mirrors } from "./library";
 import { hogwarts, carry, stepThrough, hurry } from "./castle/Castle";
 import { roomAt } from "./castle/Frame";
@@ -19,6 +20,7 @@ import { region } from "./region";
 import { village } from "./world/Village";
 import { keepersHut } from "./world/KeepersHut";
 import * as T from "three";
+import { turnYear, season, yearly, sky as heaven } from "./season";
 import { day, landmark,scene, camera, clock, hit, visibility } from "./kit";
 import {
   ground,
@@ -42,6 +44,7 @@ import { castle } from "./castle";
 import { nature } from "./nature";
 import { hud, toast, $ } from "./hud";
 register(import.meta.glob("./approved/*.approved.json",{eager:true,import:"default"}));
+const SHOOTING = import.meta.env.DEV && location.search.includes("shot");
 const canvas = $("#world"),
   renderer = new T.WebGLRenderer({
     antialias: true,
@@ -64,7 +67,23 @@ let speed = 0,
   pointerTurn = 0,
   bob = 0,
   last = 0,
-  q = "Balanced";
+  q = "Balanced",
+  // Balanced gives up a little sharpness when the device cannot keep up, and takes it back later.
+  finer = 1;
+const beat = { mean: 16, since: 0, before: 0, rest: 0 };
+function keepUp(ms) {
+  if (q !== "Balanced" || ms > 250 || SHOOTING) return;
+  beat.mean += (ms - beat.mean) * 0.05;
+  beat.since += ms;
+  if (beat.since < 2500) return;
+  beat.since = 0;
+  if (beat.rest > 0) return void beat.rest--;
+  // If fewer pixels did not help, the pixels were never the trouble.
+  if (beat.before && beat.mean > beat.before * 0.94) { finer = Math.min(1, finer + 0.12); beat.before = 0; beat.rest = 20; return quality(); }
+  beat.before = 0;
+  if (beat.mean > 23 && finer > 0.66) { beat.before = beat.mean; finer = Math.max(0.64, finer - 0.12); quality(); }
+  else if (beat.mean < 17.5 && finer < 1) { finer = Math.min(1, finer + 0.06); beat.rest = 8; quality(); }
+}
 function quality(next = q) {
   q = next;
   renderer.setPixelRatio(
@@ -72,7 +91,7 @@ function quality(next = q) {
       ? Math.min(devicePixelRatio, 2)
       : q === "Performance"
         ? 0.65
-        : Math.min(1.25, devicePixelRatio),
+        : Math.min(1.25, devicePixelRatio) * finer,
   );
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -101,9 +120,9 @@ function setBoost(enabled) {
   touchBoost = enabled;
   boostButton.setAttribute("aria-pressed", String(enabled));
 }
-boostButton.onpointerdown = () => setBoost(p.fly && !touchBoost);
+boostButton.onpointerdown = () => { setBoost(!touchBoost); };
 boostButton.onclick = (e) => {
-  if (e.detail === 0) setBoost(p.fly && !touchBoost);
+  if (e.detail === 0) setBoost(!touchBoost);
 };
 const recoil = new T.Vector2();
 let shake = 0;
@@ -173,7 +192,7 @@ addEventListener("blur", () => {
   setBoost(false);
 });
 let drag = null,
-  joy = [0, 0];
+  joy = [0, 0], looked = -9;
 canvas.onpointerdown = (e) => {
   drag = [e.clientX, e.clientY];
   canvas.setPointerCapture(e.pointerId);
@@ -193,6 +212,7 @@ document.addEventListener("mousemove", (e) => {
     look(e.movementX, e.movementY);
 });
 function look(dx, dy) {
+  looked = clock.value;
   const turn = dx * 0.0026 * p.sensitivity;
   p.yaw += turn;
   if (p.fly && !p.watch) pointerTurn += turn;
@@ -204,34 +224,48 @@ canvas.onpointermove = (e) => {
     drag = [e.clientX, e.clientY];
   }
 };
-for (let id of ["stick", "rise", "sink"]) {
+for (let id of ["rise", "sink"]) {
   const el = $("#" + id);
   const key = id === "rise" ? "Space" : "KeyC";
   el.onpointerdown = (e) => {
     el.setPointerCapture(e.pointerId);
-    if (id === "stick") el.onpointermove(e);
-    else keys.add(key);
+    keys.add(key);
   };
-  el.onpointermove = (e) => {
-    if (id !== "stick" || !el.hasPointerCapture(e.pointerId)) return;
-    const b = el.getBoundingClientRect();
-    joy = [
-      clamp((e.clientX - b.x - 50) / 31, -1, 1),
-      clamp((e.clientY - b.y - 50) / 31, -1, 1),
-    ];
-    el.style.setProperty("--x", joy[0] * 30 + "px");
-    el.style.setProperty("--y", joy[1] * 30 + "px");
+  el.onlostpointercapture = () => keys.delete(key);
+}
+// The stick appears wherever the left thumb comes down, so there is nothing to aim for.
+// A small push walks, a full push jogs, and pushing on past the rim runs.
+{
+  const pad = $("#pad"), el = $("#stick"), RIM = 52;
+  let home = null;
+  pad.onpointerdown = (e) => {
+    pad.setPointerCapture(e.pointerId);
+    const w = pad.getBoundingClientRect();
+    home = [clamp(e.clientX, RIM + 8, w.right), clamp(e.clientY, 0, innerHeight - RIM - 8)];
+    el.style.left = home[0] - 60 + "px";
+    el.style.top = home[1] - 60 + "px";
+    el.classList.add("held");
+    pad.onpointermove(e);
   };
-  el.onlostpointercapture = () => {
-    if (id === "stick") {
-      joy = [0, 0];
-      el.removeAttribute("style");
-    } else keys.delete(key);
+  pad.onpointermove = (e) => {
+    if (!home) return;
+    let x = e.clientX - home[0], y = e.clientY - home[1];
+    const l = hypot(x, y), far = RIM * 2.1;
+    // The base follows a thumb that wanders off, so turning back answers at once.
+    if (l > far) { home[0] += x * (1 - far / l); home[1] += y * (1 - far / l); el.style.left = home[0] - 60 + "px"; el.style.top = home[1] - 60 + "px"; }
+    const push = clamp((l / RIM - 0.14) / 0.86), k = l ? push ** 1.25 / l : 0;
+    joy = [x * k, y * k];
+    p.sprinting = l > RIM * 1.45 && y < 0;
+    el.classList.toggle("run", p.sprinting);
+    const show = l ? min(l, RIM) / l : 0;
+    el.style.setProperty("--x", x * show + "px");
+    el.style.setProperty("--y", y * show + "px");
   };
+  pad.onlostpointercapture = () => { home = null; joy = [0, 0]; p.sprinting = false; el.removeAttribute("style"); el.classList.remove("held", "run"); };
 }
 const held = (k) => +keys.has(k);
 // How long he has been on his feet and moving. He walks at first, then jogs.
-let stroll = 0;
+let stroll = 0, idle = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -239,7 +273,10 @@ function move(dt) {
   }
   // A staircase that moves takes whoever stands on it along.
   if (!p.fly) p.yaw -= carry(p);
-  const boost = held("ShiftLeft") || held("ShiftRight") || (p.fly && touchBoost),
+  const thumb = hypot(...joy);
+  if (touchBoost && !p.fly && !thumb && !held("KeyW")) idle += dt; else idle = 0;
+  if (idle > 1.2) setBoost(false);
+  const boost = held("ShiftLeft") || held("ShiftRight") || touchBoost || p.sprinting,
     sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
   p.swimming=sub;
@@ -255,7 +292,9 @@ function move(dt) {
         ? (boost ? 9 : 4.6)
         : boost
           ? 8.2
-          : 1.5 + 2.8 * (dodge ? 1 : smooth(1.2, 2.4, stroll));
+          // The thumb says how fast. Keys can only be up or down, so with them he warms up.
+          : thumb ? 4.6
+          : 1.5 + 2.8 * (dodge ? 1 : smooth(0.35, 1.1, stroll));
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
     v = held("Space") - held("KeyC");
@@ -273,12 +312,18 @@ function move(dt) {
   const keyTurn = held("ArrowRight") - held("ArrowLeft");
   const turnRate = auto ? auto.spin : clamp(keyTurn + (p.fly ? b : 0), -1, 1) * 1.64;
   p.yaw += dt * turnRate;
+  if (thumb && !p.ride) {
+    // The view swings round after him, so one thumb is enough to go anywhere.
+    if (!p.fly && joy[1] < 0.55) p.yaw += dt * joy[0] * (1.15 + 0.5 * abs(joy[0]));
+    // Left alone for a moment, it also comes back to level.
+    if (clock.value - looked > 1.6 && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
+  }
   p.pitch = clamp(
     p.pitch + dt * (held("ArrowUp") - held("ArrowDown")) * 1.24,
     -1.51,
     1.51,
   );
-  let ease = 1 - Math.exp(-dt * (p.fly ? 3.4 : sub ? 4.8 : 11)),
+  let ease = 1 - Math.exp(-dt * (p.fly ? (a ? 3.4 : 1.7) : sub ? 4.8 : 11)),
     strafe = p.fly ? 0 : b,
     k = scale / max(1, hypot(a, strafe));
   speed += (a * k - speed) * ease;
@@ -302,6 +347,16 @@ function move(dt) {
   for (let i = 0; i < steps; i++) {
     let x = clamp(p.x + dx / steps, -1249, 1249),
       z = clamp(p.z + dz / steps, -1249, 1249);
+    if (canStep(p, x, z)) { p.x = x; p.z = z; continue; }
+    // Slip round trunks and corners rather than stopping dead.
+    const sx = x - p.x, sz = z - p.z;
+    let round = false;
+    for (const turn of [0.5, -0.5, 1, -1]) {
+      const c = cos(turn), s = sin(turn), k = turn === 0.5 || turn === -0.5 ? 0.9 : 0.6, nx = p.x + (sx * c - sz * s) * k, nz = p.z + (sx * s + sz * c) * k;
+      // Only if the way beyond is open too, or he would shake in a corner.
+      if (canStep(p, nx, nz) && canStep(p, nx + (nx - p.x), nz + (nz - p.z))) { p.x = nx; p.z = nz; round = true; break; }
+    }
+    if (round) continue;
     if (canStep(p,x,p.z)) p.x = x;
     if (canStep(p,p.x,z)) p.z = z;
   }
@@ -401,12 +456,30 @@ const dive = depths(),
   mount = broom(),
   population = life();
 const moments = encounters(p, audio);
+const magic = wands(p, audio, toast);
+{
+  const lamp = $("#lumos"), cast = $("#cast"), pick = $("#spell");
+  const label = () => { const s = SPELLS[magic.state.spell]; cast.firstChild.data = s.icon; $("#spellName").textContent = s.short ?? s.name; cast.ariaLabel = `Cast ${s.name} (Q)`; };
+  const light = () => { magic.light(); };
+  const next = (i) => { magic.choose(i); label(); };
+  // On a touch screen the other thumb is often down, and then there is no click.
+  for (const [el, act] of [[lamp, light], [cast, () => magic.cast()], [pick, () => next()]]) { el.onpointerdown = act; el.onclick = (e) => { if (e.detail === 0) act(); }; }
+  addEventListener("keydown", (e) => {
+    if (e.repeat || $("dialog").open || /^(INPUT|SELECT)$/.test(e.target?.tagName)) return;
+    if (e.code === "KeyL") light();
+    if (e.code === "KeyQ") magic.cast();
+    if (e.code === "KeyZ") next();
+    if (/^Digit[1-5]$/.test(e.code)) next(+e.code.at(-1) - 1);
+  });
+  label();
+}
 const updateHud = hud(p, travel, fly, audio.toggle, quality);
-let ready = false;
+let ready = false, lampLit = false;
 let mist=0;
 const murk = new T.Color();
 function draw(t = performance.now()) {
   const dt = last ? min(0.1, (t - last) * 0.001) : 0;
+  if (last) keepUp(t - last);
   last = t;
   if ($("dialog").open) {
     keys.clear();
@@ -415,26 +488,12 @@ function draw(t = performance.now()) {
   }
   clock.value += dt;
   p.hour = (p.hour + (dt * p.speed) / 60) % 24;
-  p.weather =
-    p.climate === "Dynamic"
-      ? [
-          "Clear",
-          "Mist",
-          "Mist",
-          "Clear",
-          "Clear",
-          "Rain",
-          "Clear",
-          "Clear",
-          "Clear",
-          "Clear",
-          "Mist",
-          "Rain",
-        ][Math.floor(p.hour / 2)]
-      : p.climate;
+  turnYear(p, dt);
   rail(dt);
   move(dt);
-  mount(p, side, speed, dt);
+  mount(p, side, speed, dt, magic);
+  magic.update(dt);
+  if (lampLit !== magic.state.lit) $("#lumos").setAttribute("aria-pressed", String((lampLit = magic.state.lit)));
   school.update(dt, p, toast);
   school.shell.update(p.hour);
   population(dt, p);
@@ -472,7 +531,7 @@ function draw(t = performance.now()) {
     scene.fog.density += cold * 0.0016;
     scene.fog.color.lerp(murk.setRGB(0.015 + day.value * (0.4 - 0.1 * dusk), 0.021 + day.value * (0.48 - 0.27 * dusk), 0.04 + day.value * (0.58 - 0.34 * dusk)), near * 0.8);
   }
-  if (school.deep) renderer.render(scene, camera); else water(renderer,squid);
+  if (school.deep) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
 
   if (!ready) {
     ready = true;
@@ -503,10 +562,14 @@ if (import.meta.env.DEV)
     settled,
     hogsmeade,
     keeper,
+    magic,
     school,
     quality,
     audio,
     clock,
+    season,
+    yearly,
+    heaven,
   };
 T.DefaultLoadingManager.onProgress = (_, i, n) =>
   $("progress") && ($("progress").value = (i / n) * 100);

@@ -79,12 +79,16 @@
         <button id="help"><span></span>Controls<kbd>H</kbd></button>
       </div>
       <div id="touch">
+        <div id="pad"></div>
         <div id="stick"></div>
+        <button id="lumos" aria-pressed="false" aria-label="Light your wand (L)">✦<span>Lumos</span></button>
+        <button id="cast">✷<span>Cast</span></button>
+        <button id="spell" aria-label="Next spell (Z)"><b id="spellName"></b> ›</button>
         <button id="boost" aria-pressed="false" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true">
             <path d="m5 13 7-7 7 7M5 19l7-7 7 7" />
           </svg>
-          Boost
+          <span id="boostName">Boost</span>
         </button>
         <div id="rise">↑</div>
         <div id="sink">↓</div>
@@ -163,8 +167,25 @@
             >Weather<select id="climate">
               <option>Dynamic</option>
               <option>Clear</option>
+              <option>Cloudy</option>
               <option>Mist</option>
               <option>Rain</option>
+              <option>Snow</option>
+            </select></label
+          >
+          <label
+            >Season<select id="season">
+              <option>Turning</option>
+              <option>Spring</option>
+              <option>Summer</option>
+              <option>Autumn</option>
+              <option>Winter</option>
+            </select></label
+          >
+          <label
+            >Moon<select id="moon">
+              <option value="">Follows the nights</option>
+              <option value="Full">Always full</option>
             </select></label
           >
           <label

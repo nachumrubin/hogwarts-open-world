@@ -187,8 +187,29 @@ export function block(x, z, w, d, y, h, yaw = 0) {
   solid.push(bounds);
   return bounds;
 }
+// Walls sorted into squares of the map, so only the nearby ones are tested.
+const CELL = 12, squares = new Map();
+let sorted = -1;
+export const resort = () => { sorted = -1; };
+function sort() {
+  squares.clear();
+  for (const o of solid) {
+    const a = (o.r || o.a) + 0.6, b = (o.r || o.b) + 0.6;
+    for (let i = Math.floor((o.x - a) / CELL); i <= Math.floor((o.x + a) / CELL); i++)
+      for (let j = Math.floor((o.z - b) / CELL); j <= Math.floor((o.z + b) / CELL); j++) {
+        const k = i * 4096 + j;
+        if (!squares.has(k)) squares.set(k, []);
+        squares.get(k).push(o);
+      }
+  }
+  sorted = solid.length;
+}
+const nobody = [];
 export function hit(x, y, z, r = 0.29) {
-  for (const o of solid)
+  if (sorted !== solid.length) sort();
+  // Anything wider than the margin has to look at every wall.
+  const list = r > 0.6 ? solid : squares.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || nobody;
+  for (const o of list)
     if (o.r) {
       const u = x - o.x, v = z - o.z;
       if (y > o.y && y < o.top + 1.6 && abs(u) < o.r + r && abs(v) < o.r + r && abs(u * o.c - v * o.s) < o.a + r && abs(u * o.s + v * o.c) < o.b + r) return true;
@@ -241,6 +262,7 @@ export function landmark(build,x,y,z,rotate=false){
  if(rotate){[o.x,o.z]=[o.z,-o.x];[o.a,o.b]=[o.b,o.a]}
  o.x+=x;o.z+=z;o.y+=y;o.top+=y
  }
+ resort()
  for(const row of details)if(row[0].parent===group){
  const p=group.localToWorld(row[0].boundingSphere.center.clone());row[1]=p.x;row[2]=p.z
  }

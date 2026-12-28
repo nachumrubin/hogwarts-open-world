@@ -1,3 +1,5 @@
+import { glimmer } from "./player/glim";
+import { weathered, yearly, turf, sky as heaven, moonDir, moonFace } from "./season";
 import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
 import { cover as coverArea, paintCover } from "./world/SanctuaryLand";
@@ -6,6 +8,7 @@ import { shroud } from "./world/HollowLand";
 import * as G from "./world/GroundCover";
 import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
+import { shadowRings, rings, farthest } from './shadows'
 import {createWater} from './world/WaterManager'
 export const lake=()=>createWater(skyPower,sunAngle,rain)
 import { scene, camera, texture, clock, day, paint } from "./kit";
@@ -29,23 +32,25 @@ export const skyPower = { value: 0 },
   submerged = { value: 0 },
   shade = { value: 0 };
 export function sky(renderer) {
+  const front = { value: 0 };
   scene.fog = new T.FogExp2(0xffebd4, 0.0013);
   const sun = new T.DirectionalLight(),
     ambient = new T.HemisphereLight();
   scene.add(ambient)
-  const csm=new CSM({camera,parent:scene,cascades:3,maxFar:430,mode:"practical",shadowMapSize:1024,lightMargin:300})
+  const csm=new CSM({camera,parent:scene,cascades:3,maxFar:farthest,mode:"custom",customSplitsCallback:rings,shadowMapSize:1024,lightMargin:300})
   for(const light of csm.lights){
     light.shadow.bias=-.00023
     light.shadow.normalBias=.13
   }
+  const cast=shadowRings(csm,camera)
   const seen=new WeakSet()
-  function bind(m){
+  function bind(m,o){
     if(!m||seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial))return
     seen.add(m)
-    const original=m.onBeforeCompile,key=m.customProgramCacheKey()
+    const original=m.onBeforeCompile,year=weathered(m,o),key=m.customProgramCacheKey()+(year?year.key:'')
     csm.setupMaterial(m)
     const setup=m.onBeforeCompile
-    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);setup.call(this,shader,r)}
+    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);year?.apply(shader);glimmer(shader);setup.call(this,shader,r)}
     m.customProgramCacheKey=()=>key
     m.needsUpdate=true
   }
@@ -64,11 +69,14 @@ export function sky(renderer) {
         rain,
         submerged,
         shade,
+        moonDir,
+        moonFace,
+        front,
       },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade;
+      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front;uniform vec3 moonDir;
  void main(){
  vec3 d=normalize(dir);float a=atan(d.x,-d.z)-sunAngle;
  vec2 uv=vec2(.61+a/6.283185,.50+max(0.,asin(d.y)-.14)/3.141593);
@@ -79,7 +87,22 @@ export function sky(renderer) {
  col+=vec3(1.,.72,.29)*(.35*exp(-dist*11.)+1.8*smoothstep(.017,.011,dist))*skyPower;
  float stars=step(.9987,fract(sin(dot(floor(d*570.),vec3(24.3,53.8,91.57)))*338.3));
  col=mix(vec3(.004,.009,.026)+.045*col+stars*.53,col,day);
- col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),rain*.8);
+ // The moon, lit from the side the month says, with its seas and a soft ring about it.
+ float md=dot(d,moonDir);
+ if(day<.9&&md>.9){
+  vec3 mx=normalize(cross(vec3(0.,1.,0.),moonDir)),my=cross(moonDir,mx);
+  vec2 q=vec2(dot(d,mx),dot(d,my))/.046;float r2=dot(q,q),full=.5+.5*cos(moonFace*6.2832);
+  float glow_=exp(-max(0.,sqrt(r2)-1.)*.75)*.3+exp(-max(0.,sqrt(r2)-1.)*.16)*.075*smoothstep(.9,.975,md);
+  col+=vec3(.55,.66,.9)*glow_*full*(1.-day)*(1.-.8*front);
+  if(r2<1.){
+   vec3 n=vec3(q,sqrt(1.-r2));float w=moonFace*6.2832;
+   float lit=smoothstep(-.06,.14,dot(n,vec3(sin(w),0.,cos(w))));
+   float seas=.5+.5*sin(q.x*4.1+sin(q.y*5.3)*1.3)*sin(q.y*3.7+1.2+sin(q.x*3.1));
+   vec3 face=vec3(1.,.97,.88)*(.92-.34*smoothstep(.45,.85,seas))*(.75+.25*n.z);
+   col=mix(col,mix(vec3(.012,.018,.035),face,lit),smoothstep(1.,.94,r2)*(1.-day)*(1.-.88*front));
+  }
+ }
+ col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),front*.86);
  col=mix(col,vec3(.04,.29,.33)*(.3+day),submerged);
  // Under the hollow's roof the eye finds only dull scraps of sky.
  col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.30,.36,.34),shade);
@@ -96,7 +119,8 @@ export function sky(renderer) {
     const t = ((hour - 6) * PI) / 12,
       light = smooth(-0.19, 0.19, sin(t)),
       warm = (1 - smooth(0.18, 0.73, sin(t))) * light;
-    const wet = weather === "Rain" ? 1 : weather === "Mist" ? 0.58 : 0;
+    const wet = max(heaven.fall, heaven.front * 0.8, heaven.mist * 0.45);
+    front.value = max(heaven.front, heaven.mist * 0.45);
     day.value = light;
     skyPower.value = warm;
     sunAngle.value = 0.345 + t * 0.89 - 0.14;
@@ -108,7 +132,7 @@ export function sky(renderer) {
     if (camera.far !== horizon) {
       camera.far=horizon;
       camera.updateProjectionMatrix();
-      csm.updateFrustums();
+      cast.fit();
     }
     dome.position.copy(camera.position);
     const fog = scene.fog;
@@ -120,7 +144,7 @@ export function sky(renderer) {
     fog.density =
       0.00131 +
       (1 - light) * 0.00068 +
-      (weather === "Mist" ? 0.0035 : wet * 0.00105);
+      heaven.mist * 0.0035 + wet * 0.00105 + (heaven.snowing ? heaven.fall * 0.0032 : 0);
     if (underwater) {
       fog.color.set(0x11505a).multiplyScalar(0.27 + light * 0.73);
       fog.density = 0.005;
@@ -128,6 +152,7 @@ export function sky(renderer) {
     ambient.color.set(0xaccbff).lerp(new T.Color(0xfff4ef), light * 0.52);
     ambient.groundColor.set(0x82726e);
     // Barely any daylight reaches the floor of Aragog's Hollow.
+    moonDir.value.set(cos(t), 0.44, 0.32 + 0.3 * (1 - light)).normalize();
     const dark = shadeAt(camera.position.x, camera.position.y, camera.position.z);
     shade.value = dark;
     ambient.intensity = (0.43 + light * 1.22) * (1 - dark * 0.52);
@@ -135,7 +160,8 @@ export function sky(renderer) {
       .set(0xb7d7ff)
       .lerp(new T.Color(0xfff0d0), light)
       .lerp(new T.Color(0xffb763), warm);
-    sun.intensity = (0.46 + light * 2.16) * (1 - wet * 0.76) * (1 - dark * 0.45);
+    // By a full moon you can see your shadow.
+    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * 2.32) * (1 - wet * 0.76) * (1 - dark * 0.45);
     if (abs(hour - last) > 0.13 || camera.position.distanceTo(anchor) > 130) {
       last = hour;
       anchor.copy(camera.position);
@@ -143,25 +169,25 @@ export function sky(renderer) {
       sun.position
         .copy(sun.target.position)
         .add(
-          new T.Vector3(cos(t), 0.44 + max(0, sin(t)) * 0.95, 0.32)
+          new T.Vector3(cos(t), 0.44 + max(0, sin(t)) * 0.95, 0.32 + 0.3 * (1 - light))
             .normalize()
             .multiplyScalar(530),
         );
       csm.lightDirection.subVectors(sun.target.position,sun.position).normalize()
     }
     if(clock.value-checked>1){
-      scene.traverse(o=>Array.isArray(o.material)?o.material.forEach(bind):bind(o.material))
+      scene.traverse(o=>Array.isArray(o.material)?o.material.forEach(m=>bind(m,o)):bind(o.material,o))
       checked=clock.value
     }
     if(aspect!==camera.aspect||Math.abs(fov-camera.fov)>.5){
-      aspect=camera.aspect;fov=camera.fov;csm.updateFrustums()
+      aspect=camera.aspect;fov=camera.fov;cast.fit()
     }
     for(const light of csm.lights){
       light.intensity=sun.intensity
       light.color.copy(sun.color)
     }
     camera.updateMatrixWorld()
-    csm.update()
+    cast.update(clock.value)
   };
 }
 // Fallen leaves, then the mud of the trails and waterline.
@@ -184,6 +210,7 @@ export function terrain() {
     texture(key);
   G.layGround();
   const m = new T.MeshStandardMaterial({roughness:1})
+  m.userData.season = "ground"
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, G.groundUniforms, {
       clock,
@@ -277,6 +304,9 @@ export function terrain() {
  base=mix(base,earth*vec3(.52,.55,.5),kind.b);
  }
  base=mix(base,mix(b*vec3(2.2,2.35,1.8),base,smoothstep(.2,4.,wp.y)),1.-laid);
+ // Turf takes the colour of the season. Snow is thin on paths and under the trees.
+ base*=mix(vec3(1.),seasonal,1.-smoothstep(.6,1.,paved));
+ bare_=max(paved*.6,max(under*.5,bog*.35));
  ${G.waterside}${G.cliffs}${G.snowfield}${G.village}
  if(wp.y<0.){
  vec2 p=wp.xz*2.3;

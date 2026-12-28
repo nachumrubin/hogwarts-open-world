@@ -263,7 +263,7 @@ export function createWater(skyPower, sunAngle, rain) {
   };
   seeded(414, banks);
   const render = optics(shared);
-  const surface = basin(lakeBasin, 304, 264);
+  const surface = basin(lakeBasin, 220, 190);
   const lake = new Reflector(surface, {
     textureWidth: 768,
     textureHeight: 432,
@@ -306,8 +306,11 @@ export function createWater(skyPower, sunAngle, rain) {
   const reflect = lake.onBeforeRender,
     pos = new T.Vector3(),
     rot = new T.Quaternion();
-  let updated = -20;
+  let updated = -20, turn = 0, inside = false;
   lake.onBeforeRender = function (...args) {
+    // Seldom from far away, where the lake is a sliver, and every other frame near it.
+    const off = Math.hypot(Math.max(0, Math.abs(camera.position.x - lakeBasin.x) - lakeBasin.width / 2), Math.max(0, Math.abs(camera.position.z - lakeBasin.z) - lakeBasin.length / 2));
+    if (inside || ++turn % 2 || (off > 60 && clock.value - updated < Math.min(1.5, off / 200) && clock.value >= updated)) return;
     if (
       pos.distanceToSquared(camera.position) < 0.008 &&
       rot.angleTo(camera.quaternion) < 0.002 &&
@@ -320,13 +323,15 @@ export function createWater(skyPower, sunAngle, rain) {
     rot.copy(camera.quaternion);
     reflect.apply(this, args);
   };
-  return (renderer, squid) => {
-    lake.visible = camera.position.y >= 0;
-    ceiling.visible = !lake.visible;
+  return (renderer, squid, indoors) => {
+    const below = camera.position.y < 0;
+    lake.visible = !below;
+    inside = indoors;
+    ceiling.visible = below;
     shared.wake.value.copy(squid);
     shared.sunDir.value
       .set(Math.sin(sunAngle.value), 0.165, -Math.cos(sunAngle.value))
       .normalize();
-    render(renderer);
+    render(renderer, indoors);
   };
 }

@@ -1,3 +1,4 @@
+import { season } from "./season";
 import "./style.css";
 import {streamX} from './world/layout'
 import { wood, glades, bog } from './world/WoodLand'
@@ -29,6 +30,8 @@ const icons = {
   ),
   Night: svg('<path d="M20 15a9 9 0 0 1-11-12A9.5 9.5 0 1 0 20 15Z"/>'),
   Mist: svg('<path d="M3 7h13M6 12h15M2 17h17"/>'),
+  Cloudy: svg('<path d="M6 18a4.5 4.5 0 0 1 0-9 6.5 6.5 0 0 1 12 1.4A3.9 3.9 0 0 1 18 18Z"/>'),
+  Snow: svg('<path d="M12 2v20M3.4 7l17.2 10M20.6 7 3.4 17M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/>'),
   Rain: svg(
     '<path d="M6 14a4 4 0 0 1 0-8 6 6 0 0 1 11 1 3.6 3.6 0 0 1 1 7ZM8 17l-2 4m7-4-2 4m7-4-2 4"/>',
   ),
@@ -316,7 +319,7 @@ export function hud(p, travel, fly, sound, quality) {
   }
   if (matchMedia("(pointer: coarse)").matches) {
     $("#controls p").textContent =
-      "Drag to look around. Steer with the stick and use ↑ and ↓ for height. Tap Boost while flying to speed up, then tap again to slow down.";
+      "Put your left thumb down anywhere on the left to move. Push gently to walk, further to jog, and past the ring to run. Drag on the right to look around. In flight, ↑ and ↓ change height and Boost speeds up.";
   }
   for (let [act, key] of [
     ["Walk or steer", "W A S D"],
@@ -325,6 +328,9 @@ export function hud(p, travel, fly, sound, quality) {
     ["Mount or land", "F"],
     ["Rise or swim up", "Space"],
     ["Descend or dive", "C"],
+    ["Light your wand", "L"],
+    ["Cast a spell", "Q"],
+    ["Next spell", "Z or 1–5"],
     ["Local action / Follow match", "E"],
     ["Board or leave train", "E"],
     ["Change camera view", "R"],
@@ -341,6 +347,8 @@ export function hud(p, travel, fly, sound, quality) {
   $("#speed").value = p.speed;
   $("#speed").onchange = (e) => (p.speed = +e.target.value);
   $("#climate").onchange = (e) => (p.climate = e.target.value);
+  $("#season").onchange = (e) => (season.fixed = e.target.value);
+  $("#moon").onchange = (e) => (p.moon = e.target.value);
   $("#quality").onchange = (e) => quality(e.target.value);
   $("#sensitivity").oninput = (e) => (p.sensitivity = +e.target.value);
   addEventListener("keydown", (e) => {
@@ -362,13 +370,15 @@ export function hud(p, travel, fly, sound, quality) {
       ? "Hogwarts Express"
       : region(p.x, p.y, p.z);
     $("#time").textContent = format(p.hour);
-    $("#weather").textContent = p.y < 0 ? Math.round(-p.y)+" m deep" : p.weather;
+    $("#weather").textContent = p.y < 0 ? Math.round(-p.y)+" m deep" : season.name + " · " + p.weather;
     let icon =
       p.weather === "Clear" && (p.hour > 18 || p.hour < 6)
         ? "Night"
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
-    $("#boost").hidden = !p.fly || p.ride || p.watch;
+    $("#boost").hidden = p.ride || p.watch;
+    $("#boostName").textContent = p.fly ? "Boost" : p.swimming ? "Swim" : "Run";
+    $("#rise").style.display = $("#sink").style.display = p.fly || p.swimming ? "" : "none";
     $("#broom b").textContent = p.landing ? "Keep flying" : p.fly ? "Land" : "Mount Broom";
     mapDraw(mini, p.x, p.z, 165, p);
     compass(p.yaw);

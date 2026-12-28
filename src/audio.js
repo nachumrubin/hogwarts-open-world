@@ -132,6 +132,18 @@ export function ambience() {
         note(142 + i * 19, 1.3, 0.118, 0.51, i * 0.062, cos(i) * 0.6, 0.004);
         puff(2310, 0.11, 0.18, sin(i), 0.71 + Math.random() * 0.92);
       }
+    } else if (id === "lumos" || id === "nox") {
+      const up = id === "lumos";
+      (up ? [784, 1175, 1568] : [1175, 784, 523]).forEach((f, j) => { note(f, 0.9, 0.035, 1, j * 0.07, 0.2, 0.02); note(f * 2.01, 0.5, 0.01, 1, j * 0.07, 0.2, 0.02); });
+      puff(up ? 2600 : 900, 0.4, 0.09, 0.2, 0, 0.8, 0.12);
+    } else if (id.startsWith("cast ")) {
+      const kind = id.slice(5);
+      puff(1300, 0.24, 0.3, 0.2, 0.02, 0.9, 0.14);
+      if (kind === "Stupefy") { note(980, 0.34, 0.09, 0.25, 0.22, 0.1, 0.005); puff(2400, 0.3, 0.3, 0.1, 0.22, 0.7, 0.01); }
+      else if (kind === "Incendio") { puff(420, 1.1, 0.6, 0.1, 0.2, 0.6, 0.12); for (let j = 0; j < 22; j++) puff(1500 + Math.random() * 1800, 0.035, 0.22, 0.1, 0.9 + Math.random() * 3.6, 3, 0.003); }
+      else if (kind === "Aguamenti") { puff(1700, 2, 0.35, 0.1, 0.2, 0.5, 0.2); for (let j = 0; j < 16; j++) note(500 + Math.random() * 700, 0.1, 0.03, 1.5, 0.4 + Math.random() * 2, 0.1, 0.01); }
+      else if (kind === "Expecto Patronum") for (const [j, f] of [392, 587, 784, 988, 1175].entries()) { note(f, 4.2, 0.055, 1, 0.2 + j * 0.13, 0, 0.5); note(f * 2.005, 3, 0.014, 1, 0.3 + j * 0.13, 0, 0.6); }
+      else for (const [j, f] of [523, 659, 784, 1047, 1319, 1568].entries()) note(f, 1.3, 0.036, 1.01, 0.2 + j * 0.1, sin(j), 0.03);
     } else if (id === "willow") {
       // Groaning timber, followed by a short crack as the branches release.
       note(113, .59, .114, .62, 0, pan, .12);
@@ -402,6 +414,8 @@ export function ambience() {
       puff(1900, 0.16, 0.09 * v, pan, 0.02, 0.9, 0.02);
       note(1568, 0.8, 0.02 * v, 1, 0.05, pan, 0.006);
       note(2349, 0.6, 0.011 * v, 1, 0.11, pan, 0.006);
+    } else if (kind === "zap") {
+      puff(260, 0.3, 0.8 * v, pan, 0, 0.8, 0.004); puff(2900, 0.2, 0.4 * v, pan, 0, 0.7, 0.004); note(180, 0.25, 0.16 * v, 0.4, 0, pan, 0.004);
     } else if (kind === "cackle") {
       // A tinny giggle that climbs and trips over itself.
       for (let j = 0; j < 8; j++) { const f = 520 + 70 * (j % 4) + 26 * j; note(f, 0.09, 0.07 * v, 0.8, j * 0.115, pan, 0.006); puff(f * 2.4, 0.07, 0.13 * v, pan, j * 0.115, 5, 0.006); }

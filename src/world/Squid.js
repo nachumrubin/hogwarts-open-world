@@ -1,5 +1,5 @@
 import * as T from "three";
-import { scene, paint, clock } from "../kit";
+import { scene, paint, clock, camera } from "../kit";
 import { range, rand, sin, cos, PI, tau, smooth, height } from "../land";
 
 const axis = new T.Vector3(0, 0, 1);
@@ -128,10 +128,11 @@ export function giantSquid() {
       path: Array.from({ length: count + 1 }, () => new T.Vector3()),
     });
   }
+  let flexed = -9;
   function flex(t, surf) {
     let n = 0;
     for (const { g, long, a, length, path } of arms) {
-      const pos = g.attributes.position;
+      const pos = g.attributes.position, nor = g.attributes.normal;
       for (let i = 0; i <= count; i++) {
         const u = i / count,
           phase = 2 * a + u * 7 - t * 1.42;
@@ -163,6 +164,8 @@ export function giantSquid() {
             .addScaledVector(normal, radius * cos(angle))
             .addScaledVector(binormal, radius * sin(angle));
           pos.setXYZ(i * (sides + 1) + j, dir.x, dir.y, dir.z);
+          dir.sub(center).normalize();
+          nor.setXYZ(i * (sides + 1) + j, dir.x, dir.y, dir.z);
         }
         if (i > 3 && i < count - 2 && (!long || u > 0.81))
           for (const sign of [-1, 1]) {
@@ -177,8 +180,7 @@ export function giantSquid() {
             cups.setMatrixAt(n++, tmp.matrix);
           }
       }
-      pos.needsUpdate = true;
-      g.computeVertexNormals();
+      pos.needsUpdate = nor.needsUpdate = true;
     }
     cups.count = n;
     cups.instanceMatrix.needsUpdate = true;
@@ -207,8 +209,10 @@ export function giantSquid() {
     );
     const distance = root.position.distanceTo(player);
     root.visible =
-      player.y < 0 ? distance < 165 : root.position.y > -10 && distance < 940;
-    if (root.visible) flex(t, surf);
+      player.y < 0 ? distance < 165 : root.position.y > -10 && distance < 620;
+    // Far off, or behind you, a few strokes a second are enough.
+    const ahead = (x - camera.position.x) * -camera.matrixWorld.elements[8] + (z - camera.position.z) * -camera.matrixWorld.elements[10] > -40;
+    if (root.visible && ahead && Math.abs(t - flexed) > (distance < 90 ? 0 : distance < 250 ? 0.06 : 0.16)) { flexed = t; flex(t, surf); }
     return root.position;
   };
 }

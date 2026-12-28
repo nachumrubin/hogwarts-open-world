@@ -41,7 +41,7 @@ function foliage(map, wind = 0.06) {
   return m;
 }
 export function leaves(pine) {
-  return foliage(
+  const m = foliage(
     paint(640, 1024, (g) => {
       const line = (x, y, u, v, w, c) => {
         g.strokeStyle = c;
@@ -58,7 +58,7 @@ export function leaves(pine) {
             X = x + r * cos(t),
             Y = y + 0.74 * r * sin(t);
           const l = value + range(-23, 18) - ((Y - y) / size) * 19;
-          g.fillStyle = "hsl(49,13%," + l + "%)";
+          g.fillStyle = pine ? "hsl(49,13%," + l + "%)" : "hsl(100,24%," + l + "%)";
           g.beginPath();
           g.ellipse(X, Y, range(1.7, 5.4), range(1, 3), t, 0, tau);
           g.fill();
@@ -122,6 +122,8 @@ export function leaves(pine) {
     }),
     0.004,
   );
+  m.userData.season = pine ? "needle" : "leaf";
+  return m;
 }
 export function grass(flower) {
   return foliage(

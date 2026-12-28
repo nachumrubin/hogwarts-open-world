@@ -1,6 +1,7 @@
 // Hogsmeade: sets out the houses, walls, lamps, trees and guests that
 // VillageLand.js has planned, and keeps the place alive.
 import * as T from "three";
+import { yearly } from "../season";
 import { scene, add, box, block, cyl, plane, plain, lit, stone, flush, paint, texture, day, lampPower, clock, camera, landmark } from "../kit";
 import { height, seeded, rand, range, pick, clamp, smooth, hypot, abs, min, max, sin, cos, PI } from "../land";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
@@ -45,6 +46,9 @@ function laden(source, heavy) {
   });
   const m = source.clone();
   m.map = map;
+  m.userData = { season: "laden" };
+  m.onBeforeCompile = source.onBeforeCompile;
+  m.customProgramCacheKey = source.customProgramCacheKey;
   return m;
 }
 const { round } = Math;
@@ -69,13 +73,15 @@ function boulders(items) {
   m.onBeforeCompile = (s) => {
     s.vertexShader = "varying vec3 vPlace,vUpward;varying float vFoot;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
  vPlace=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vUpward=normalize(mat3(instanceMatrix)*normal);vFoot=position.y;`);
-    s.fragmentShader = "varying vec3 vPlace,vUpward;varying float vFoot;\n" + s.fragmentShader.replace("#include <map_fragment>", `
+    s.fragmentShader = "uniform vec4 yearly;varying vec3 vPlace,vUpward;varying float vFoot;\n" + s.fragmentShader.replace("#include <map_fragment>", `
  vec3 face=pow(abs(vUpward),vec3(3.));face/=face.x+face.y+face.z;
  vec3 skin=texture2D(map,vPlace.zy*.45).rgb*face.x+texture2D(map,vPlace.xz*.45).rgb*face.y+texture2D(map,vPlace.xy*.45).rgb*face.z;
  skin=mix(vec3(dot(skin,vec3(.35))),skin,.4)*vec3(.92,.95,.96)*mix(.42,1.,smoothstep(-.35,.25,vFoot));
  skin=mix(skin,skin*vec3(.62,.85,.4),.6*smoothstep(.1,.5,vUpward.y)*smoothstep(.45,.0,vFoot));
- diffuseColor.rgb*=mix(skin,vec3(.66,.7,.78),smoothstep(.68,.92,vUpward.y+.12*sin(vPlace.x*5.)+(skin.g-.2)*.5)*smoothstep(.12,.4,vFoot));`);
+ diffuseColor.rgb*=mix(skin,vec3(.66,.7,.78),smoothstep(.68,.92,vUpward.y+.12*sin(vPlace.x*5.)+(skin.g-.2)*.5)*smoothstep(.12,.4,vFoot)*yearly.x);`);
+    s.uniforms.yearly = yearly;
   };
+  m.userData.dry = true;
   m.customProgramCacheKey = () => "millrace stones";
   for (const it of items) add(shapes[it.n], m, 0xffffff, it.x, it.y, it.z, it.r * it.w, it.r, it.r, it.a);
   return m;
@@ -264,7 +270,9 @@ function holly() {
         if (berries && light > 0.5 && i % 9 === 0) { g.fillStyle = "#a3141b"; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x + range(-6, 6), y + range(-6, 6), 3.4, 0, 6.3); g.fill(); } }
       }
     });
-    return new T.MeshLambertMaterial({ map, alphaTest: 0.45, side: T.DoubleSide });
+    const m = new T.MeshLambertMaterial({ map, alphaTest: 0.45, side: T.DoubleSide });
+    m.userData.season = "laden";
+    return m;
   });
 }
 // Upright and leaning sprays, so a bush has body from above as well.
@@ -318,13 +326,13 @@ export function village(renderer) {
       const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
       lampPower.value = 0.34 + 0.66 * (1 - day.value);
       kit.update(distance);
-      air(distance, distance < 260 && p.weather !== "Rain" ? cold * (p.weather === "Mist" ? 0.8 : 0.55) : 0);
+      air(distance);
       people(dt, p, t);
       beasts.update(dt, p, speed);
       windows.update(dt, p);
       evening.update(dt, p, distance);
       peaks(smooth(620, 260, distance));
-      return { cold, near: smooth(620, 260, distance) };
+      return { cold: cold * yearly.value.x, near: smooth(620, 260, distance) };
     },
   };
 }

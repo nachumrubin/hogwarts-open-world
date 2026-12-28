@@ -455,8 +455,9 @@ progress::-webkit-progress-value {
   #touch div {
     position: absolute;
     border-radius: 50%;
-    width: 50px;
-    height: 50px;
+    width: 58px;
+    height: 58px;
+    font-size: 20px;
     display: grid;
     place-items: center;
     border: 1px solid #ffe3a392;
@@ -465,31 +466,54 @@ progress::-webkit-progress-value {
     right: 20px;
     bottom: 155px;
   }
+  #touch #pad {
+    left: 0;
+    bottom: 0;
+    right: auto;
+    width: 46vw;
+    height: 58vh;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    touch-action: none;
+  }
   #touch #stick {
     left: 28px;
-    bottom: 35px;
+    top: calc(100vh - 160px);
+    top: calc(100dvh - 160px);
+    bottom: auto;
     right: auto;
-    width: 100px;
-    height: 100px;
+    width: 120px;
+    height: 120px;
+    pointer-events: none;
+    opacity: 0.55;
+    transition: opacity 0.25s;
+  }
+  #touch #stick.held {
+    opacity: 1;
+  }
+  #touch #stick.run {
+    border-color: #ffd274;
+    box-shadow: 0 0 18px #ffd27499;
   }
   #stick:before {
     content: "";
-    width: 39px;
-    height: 39px;
+    width: 50px;
+    height: 50px;
     border-radius: 100%;
     background: #f5d59790;
     transform: translate(var(--x, 0), var(--y, 0));
   }
   #touch #sink {
-    bottom: 115px;
+    bottom: 104px;
   }
   #touch #rise {
-    bottom: 175px;
+    bottom: 171px;
   }
   #boost:not([hidden]) {
     position: absolute;
-    right: 82px;
-    bottom: 147px;
+    right: 104px;
+    bottom: 92px;
     display: grid;
     justify-items: center;
     align-content: center;
@@ -507,6 +531,56 @@ progress::-webkit-progress-value {
     text-shadow: none;
     box-shadow: 0 0 16px #ffd27488;
   }
+  #lumos,
+  #cast {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    border-radius: 50%;
+    border: 1px solid #ffe3a3b0;
+    background: #05161990;
+    color: var(--gold);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #lumos span,
+  #cast span {
+    font-size: 11px;
+  }
+  #lumos {
+    right: 172px;
+    bottom: 92px;
+    width: 58px;
+    height: 58px;
+    font-size: 18px;
+  }
+  #cast {
+    right: 20px;
+    bottom: 20px;
+    width: 72px;
+    height: 72px;
+    font-size: 24px;
+  }
+  #spell {
+    position: absolute;
+    right: 104px;
+    bottom: 38px;
+    padding: 9px 12px;
+    border-radius: 18px;
+    border: 1px solid #ffe3a370;
+    background: #05161990;
+    color: var(--gold);
+    font-size: 13px;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #lumos[aria-pressed="true"] {
+    background: #dfeaff;
+    color: #13242c;
+    text-shadow: none;
+    box-shadow: 0 0 20px #cfe0ffaa;
+  }
   #map {
     bottom: auto;
     top: 103px;
@@ -519,9 +593,15 @@ progress::-webkit-progress-value {
     display: none;
   }
   #shortcuts {
-    flex-direction: column;
-    align-items: end;
-    gap: 7px;
+    top: 70px;
+    bottom: auto;
+    align-items: center;
+    gap: 14px;
+  }
+  /* The matches have their own buttons there. */
+  #ride,
+  #encounter {
+    max-width: 46vw;
   }
 }
 #ride {
@@ -676,4 +756,9 @@ dialog:has(#letter:not([hidden])) .eyebrow {
 dialog:has(#letter:not([hidden])) #close {
   background: #792a21;
   color: #ecc980;
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #shortcuts {
+    top: 104px;
+  }
 }

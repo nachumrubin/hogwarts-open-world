@@ -1,5 +1,6 @@
 // How the castle looks from within. Torches, fires and windows of a room are worked out
 // once into a small block of light, which every surface and every visitor then reads.
+import { glim, glimHue, GLIM_HEAD, GLIM_ROOM } from "../player/glim";
 import * as T from "three";
 import { texture, artPath, clock, day } from "../kit";
 import { skyPower } from "../air";
@@ -59,7 +60,7 @@ void main(){vec4 w=modelMatrix*vec4(position,1.);vAt=w.xyz;vN=normalize(mat3(mod
 const FRAG = `precision highp sampler3D;
 varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;
 uniform sampler3D light,way;uniform vec3 lo,hi,skylight;uniform vec4 round_;uniform float clock,bump,gain,sheen;
-#ifdef MAPPED
+${GLIM_HEAD}#ifdef MAPPED
 uniform sampler2D map,relief;
 #endif
 void main(){
@@ -89,7 +90,7 @@ void main(){
  if(round_.w>0.)ao*=1.-.4*exp(-max(0.,round_.z-distance(vAt.xz,round_.xy))*1.6)*abs(N.y);
  else ao*=(1.-.4*exp(-max(r.x,0.)*1.6)*(1.-f.x))*(1.-.4*exp(-max(r.z,0.)*1.6)*(1.-f.y));
  vec3 E=L.rgb*hold*face+skylight*L.a*face;
- vec3 o=c*E*ao;
+${GLIM_ROOM} vec3 o=c*E*ao;
  if(sheen>0.){vec3 v=normalize(cameraPosition-vAt);o+=(L.rgb+skylight*L.a)*sheen*pow(max(0.,dot(reflect(-v,n),d)),24.)*s;}
  o*=.6;o=1.-exp(-o*(1.+.35*o));
  // A little more depth between lit stone and shade.
@@ -98,7 +99,7 @@ void main(){
  #include <colorspace_fragment>
 }`;
 export function interior(cell) {
-  const [light, way] = volume(cell), mats = {}, own = { light: { value: light }, way: { value: way }, lo: { value: cell.lo }, hi: { value: cell.hi }, round_: { value: cell.round ?? new T.Vector4() }, skylight, clock };
+  const [light, way] = volume(cell), mats = {}, own = { light: { value: light }, way: { value: way }, lo: { value: cell.lo }, hi: { value: cell.hi }, round_: { value: cell.round ?? new T.Vector4() }, skylight, clock, glim, glimHue };
   for (const name of Object.keys(SCALE)) {
     const art = ART[name], [bump, gain] = LOOK[name] ?? [0, 1];
     const map = art ? picture(art) : name === "books" ? bookSpines() : null;

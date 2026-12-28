@@ -499,6 +499,7 @@ export function ancients(trees) {
   const hide = (s) => { s.uniforms.eye = eye; s.uniforms.reach = reach; };
   const farMaterial = shaded(new T.MeshLambertMaterial({ map, alphaTest: 0.3, side, vertexColors: true }), "stand-in", {
     head: "uniform vec3 eye;uniform float reach;\n", vertex: vanish, uniforms: hide, dark: 1, crown: true });
+  farMaterial.userData.season = "old";
   const farDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map, alphaTest: 0.1, side });
   // Stand-ins cast the shadows of near trees too: far cheaper, and just as dark.
   // Their trunks draw in a little so they stay inside the real bark.
@@ -546,6 +547,7 @@ export function ancients(trees) {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.105,.035),damp*.75);`, fragmentHead: "varying float low;" });
     const leafy = (map, key) => shaded(new T.MeshLambertMaterial({ map, alphaTest: 0.34, side, vertexColors: true }), key, { vertex: creak, dark: 0.85, crown: true });
     const green = [leafy(leaf, "leaf"), leafy(needle, "needle")];
+    for (const m of green) m.userData.season = "old";
     const wisps = beardCard();
     wisps.anisotropy = 4;
     // Coverage from multisampling keeps the fine ends soft instead of stepped.
@@ -554,6 +556,7 @@ export function ancients(trees) {
       #ifdef USE_INSTANCING
       transformed.xz+=(1.-uv.y)*(1.-uv.y)*.22*vec2(sin(beat*2.3+position.x),cos(beat*1.9+position.z));
       #endif`, dark: 0.75, crown: true });
+    bearded.userData.dry = true;
     const made = [];
     // Five broad trees, two dead ones, two firs.
     for (let i = 0; i < 9; i++) {
