@@ -519,7 +519,7 @@ let ready = false, lampLit = false;
 let mist=0;
 const murk = new T.Color();
 function draw(t = performance.now()) {
-  const dt = last ? min(0.1, (t - last) * 0.001) : 0;
+  const dt = last ? clamp((t - last) * 0.001, 0, 0.1) : 0;
   if (last) keepUp(t - last);
   last = t;
   if ($("dialog").open) {
