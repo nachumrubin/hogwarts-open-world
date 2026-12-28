@@ -18,7 +18,7 @@ export function balance() {
       if (!s.left) { Object.assign(s, { roll: 0, grip: 1, strain: 0, rest: 4, warned: false }); news = "caught"; }
       return news;
     }
-    const pull = min(2.6, abs(turn) * abs(speed) / 84), load = max(0, pull ** 1.6 - 0.22) + max(0, abs(heave) - 34) / 42;
+    const pull = min(2.6, abs(turn) * abs(speed) / 84), load = max(0, pull ** 1.6 - 0.22) + max(0, abs(heave) - 26) / 32;
     s.strain = max(0, min(1.05, s.strain + dt * (load * 1.22 - 0.56)));
     if (s.rest) s.strain = min(s.strain, 0.4);
     const w = max(0, (s.strain - 0.42) / 0.58); s.wobble += (w - s.wobble) * (1 - exp(-dt * 8));

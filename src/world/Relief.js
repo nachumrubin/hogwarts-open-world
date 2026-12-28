@@ -53,6 +53,10 @@ export function gorge(z) {
 
 export function roughen(heights, masks, side = 2048) {
   const metre = 2500 / (side - 1);
+  // Most of the country is either wholly free or wholly protected. Only along the borders
+  // between the two does every point have to be asked about.
+  const C = 8, wide = Math.ceil(side / C) + 1, rough = new Float32Array(wide * wide);
+  for (let b = 0; b < wide; b++) for (let a = 0; a < wide; a++) rough[b * wide + a] = keep(a * C * metre - 1250, b * C * metre - 1250);
   for (let j = 1; j < side - 1; j++) {
     const z = j * metre - 1250, line = min(1023, Math.round(((z + 1250) * 1023) / 2500)) * 1024;
     const inGorge = z > streamChannel.start - 10 && z < streamChannel.end + 14, sx = inGorge ? streamX(z) : 0, deep = inGorge ? gorge(z) : 0, water = inGorge ? streamY(z) : 0;
@@ -62,7 +66,8 @@ export function roughen(heights, masks, side = 2048) {
       const x = i * metre - 1250, m = (line + min(1023, Math.round(((x + 1250) * 1023) / 2500))) * 4;
       const way = masks[m] / 255;
       if (way > 0.62) continue;
-      let k = keep(x, z);
+      const c = (j >> 3) * wide + (i >> 3), near = rough[c] + rough[c + 1] + rough[c + wide] + rough[c + wide + 1];
+      let k = near === 0 ? 0 : near === 4 ? 1 : keep(x, z);
       if (!k) continue;
       // The mask is the path's own softness: nothing on the path, everything ten paces off.
       k *= smooth(0.62, 0.05, way) * smooth(1.2, 5, h);
