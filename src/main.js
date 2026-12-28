@@ -342,7 +342,7 @@ function move(dt) {
   // Stepping sideways is a dodge, so it starts at a jog.
   const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
   // A broom gathers speed, and lets it go again. It does not switch between two of them.
-  surge = p.fly ? surge + (+!!boost - surge) * (1 - Math.exp(-dt * 2.2)) : +!!boost;
+  surge = p.fly ? surge + (+!!boost - surge) * (1 - Math.exp(-dt * (boost ? 4.2 : 2.4))) : +!!boost;
   const scale = p.ride || p.climb
     ? 0
     : p.beak ? (p.fly ? 17 + 21 * surge : boost ? 7.4 : 2.1)
