@@ -130,7 +130,7 @@ export const trodden = `
  lay(base,rise,${VERGE},uv,.62,wc,vec3(.071,.082,.072),(1.-town)*(1.-turf)*.9*(1.-smoothstep(1.7,4.6,gd.x+(wc-.5)*2.6)));
  lay(base,rise,${TRAIL},uv,.41,wb,vec3(.098,.105,.112)*(.82+.4*wc),(1.-town)*(1.-turf)*(1.-smoothstep(1.1,2.7,gd.x+(wc-.5)*.9))*(1.-.5*smoothstep(.6,.85,wander(uv*.47+wb*3.))));
  // Wood chips and mud round Hagrid's door.
- lay(base,rise,${CHIPS},uv,.45,wb,vec3(.072,.066,.055),(1.-smoothstep(9.,17.,length(uv-vec2(138.,62.))+(wc-.5)*9.))*.95);
+ lay(base,rise,${CHIPS},uv,.45,wb,vec3(.062,.062,.055),(1.-smoothstep(7.,14.,length(uv-vec2(138.,62.))+(wc-.5)*9.))*.95);
 `;
 export const bogBanks = `
  lay(floorColor,rise,${SPROUT},uv,.52,wb,vec3(.036,.043,.036),(1.-max(wet,trod))*smoothstep(.42,.7,wb*.6+wc*.4)*.85);
@@ -149,8 +149,8 @@ export const clearingsCover = `
  lay(base,rise,${GOLD},uv,.7,wb,vec3(.066,.07,.058),gold*(.52+.55*smoothstep(.35,.7,wb*.55+wc*.45)));
  // The centaurs' moor is thin turf over broken rock.
  float moor=smoothstep(.15,.7,grove.a)*(1.-paved);
- lay(base,rise,${HEATH},uv,.13,wb,vec3(.052,.071,.13),moor*(.45+.5*wa));
- lay(base,rise,${SCREE},uv,.33,wb,vec3(.085,.082,.076),moor*smoothstep(.5,.78,wb*.5+wc*.5)*.95);
+ lay(base,rise,${HEATH},uv,.13,wb,vec3(.052,.071,.13),moor*(.6+.5*wa));
+ lay(base,rise,${SCREE},uv,.33,wb,vec3(.085,.082,.076),moor*smoothstep(.62,.88,wb*.5+wc*.5)*.85);
  float scorch=length(uv-vec2(${lair.x.toFixed(1)},${lair.z.toFixed(1)}))+(wc-.5)*7.;
  lay(base,rise,${BURNT},uv,.6,wc,vec3(.021,.0205,.02),1.-smoothstep(${(lair.r - 1).toFixed(1)},${(lair.r + 7).toFixed(1)},scorch));
 `;

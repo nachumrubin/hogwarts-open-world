@@ -119,9 +119,9 @@ const FINAL = (kind) => `{
  float up_=(vec4(normal,0.)*viewMatrix).y;
  vec2 g_=at_.xz+at_.y*vec2(.31,.23);float n_=soft_(g_*.19)*.5+soft_(g_*1.1+7.)*.32+soft_(g_*5.3)*.18;
  float s_=yearly.x*smoothstep(.35,.7,at_.y);
- float cap_=${kind === "blade" ? "s_*.62" : kind === "needle" || kind === "leaf" ? "s_*(.18+.72*smoothstep(.25,.75,n_))*smoothstep(.0,.5,vMapUv.y+.3)*.85" : kind === "old" ? "s_*smoothstep(.45,.95,up_+(n_-.5)*.5)*.7" : kind === "ground" ? "smoothstep(0.,.22,up_-.58+(n_-.5)*.55-(1.-s_)*1.1)" : "smoothstep(.0,.3,up_-.5+(n_-.5)*.5-(1.-s_)*1.15)"};
+ float cap_=${kind === "blade" ? "s_*.62" : kind === "straw" ? "s_*smoothstep(.35,.8,n_)*.55" : kind === "needle" || kind === "leaf" ? "s_*(.18+.72*smoothstep(.25,.75,n_))*smoothstep(.0,.5,vMapUv.y+.3)*.85" : kind === "old" ? "s_*smoothstep(.45,.95,up_+(n_-.5)*.5)*.7" : kind === "ground" ? "smoothstep(0.,.22,up_-.58+(n_-.5)*.55-(1.-s_)*1.1)" : "smoothstep(.0,.3,up_-.5+(n_-.5)*.5-(1.-s_)*1.15)"};
  cap_*=1.-bare_;
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.69,.78)*(.9+.2*n_),cap_*.95);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.58,.69)*(.86+.28*n_),cap_*.95);
  }`}
  }`;
 export function weathered(m, object) {
@@ -136,7 +136,7 @@ export function weathered(m, object) {
       let f = head + s.fragmentShader;
       if (kind === "leaf") f = f.replace("#include <color_fragment>", LEAF);
       if (kind === "old") f = f.replace("#include <map_fragment>", "#include <map_fragment>\n" + OLD);
-      if (kind === "blade" || kind === "under") f = f.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb*=seasonal;");
+      if (kind === "blade" || kind === "straw" || kind === "under") f = f.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb*=seasonal;");
       s.fragmentShader = f.replace(/#include <lights_(lambert|phong|physical)_fragment>/, (all) => FINAL(kind) + "\n" + all);
     },
   };

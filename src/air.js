@@ -190,7 +190,7 @@ export function sky(renderer) {
       .lerp(new T.Color(0xfff3e0), light)
       .lerp(new T.Color(0xffb763), warm);
     // By a full moon you can see your shadow.
-    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * 4.1) * (1 - wet * 0.76) * (1 - dark * 0.45) * (underwater ? 0.58 : 1);
+    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * 4.1 * (1 - 0.32 * yearly.value.x)) * (1 - wet * 0.76) * (1 - dark * 0.45) * (underwater ? 0.58 : 1);
     // At dusk the light passes from the sun to the moon.
     const up = smooth(0.05, 0.4, light), low = max(0.05, 0.17 + 1.1 * sin(t));
     sunDir.value.set(sin(sunAngle.value), 0.17 + 1.1 * sin(t), -cos(sunAngle.value)).normalize();

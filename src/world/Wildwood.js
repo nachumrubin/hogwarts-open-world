@@ -5,6 +5,7 @@ import { clearing } from "../refuges";
 import { register, nearTree, reserved } from "./WorldPopulator";
 import { ancients, TALL } from "./AncientTrees";
 import { thicket } from "./Thicket";
+import { sward } from "./Sward";
 import { witchflora } from "./Witchflora";
 import { scorched } from "./Lair";
 import { cleared } from "./SanctuaryLand";
@@ -72,14 +73,15 @@ export function wildwood(others) {
     t.site.layer = { visible: false };
     return false;
   });
-  const stand = ancients([...others, ...trees]), floorGrowth = thicket(flora.patches);
+  const stand = ancients([...others, ...trees]), floorGrowth = thicket(flora.patches), turf = sward();
   return {
-    trees, stand, flora, floor: floorGrowth,
+    trees, stand, flora, floor: floorGrowth, turf,
     get ready() { return stand.ready; },
     update(dt, p) {
       stand.update();
       flora.update(dt, p);
       floorGrowth.update(p);
+      turf.update(p);
     },
   };
 }
