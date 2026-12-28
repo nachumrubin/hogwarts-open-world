@@ -153,7 +153,7 @@ function crown(tree, level, count) {
   return seeded(tree.seed + 77, () => {
     const pos = [], uv = [], normal = [], color = [], index = [], x = V(), y = V(), turn = new T.Quaternion(), e = new T.Euler();
     const card = (c, size, tilt) => {
-      turn.setFromEuler(e.set(-PI / 2 + range(-tilt, tilt), range(-tilt, tilt), range(0, 6.28), "YXZ"));
+      turn.setFromEuler(e.set((tilt ? -PI / 2 : 0) + range(-tilt, tilt) + (tilt ? 0 : range(-0.35, 0.35)), tilt ? range(-tilt, tilt) : range(0, 6.28), tilt ? range(0, 6.28) : range(-0.5, 0.5), "YXZ"));
       x.set(size, 0, 0).applyQuaternion(turn);
       y.set(0, size, 0).applyQuaternion(turn);
       const n = pos.length / 3;
@@ -171,7 +171,7 @@ function crown(tree, level, count) {
     for (let i = 0; i < count; i++) {
       const t = tree.tips[floor((i / count) * tree.tips.length)] ?? V(0, 22, 0);
       const c = t.clone().add(V(range(-1.8, 1.8), range(-0.5, 1.9), range(-1.8, 1.8)));
-      card(c, range(4.2, 6.6) * (level === 2 ? 1.75 : 1), i % 2 ? 0.6 : 1.3);
+      card(c, range(4.2, 6.6) * (level === 2 ? 1.75 : 1), [0, 0.6, 1.3][i % 3]);
     }
     // A cap over the middle, so the trunk never opens a hole in the roof.
     for (let i = 0; i < (level === 2 ? 4 : 13); i++) {
@@ -254,11 +254,24 @@ function firTree(seed) {
   });
 }
 // Whorls of drooping sprays. The far stand-in uses the same shape with fewer.
-function firCrown(seed, layers, per, from, map = [0, 0, 1, 1], wide = 1) {
+function firCrown(seed, layers, per, from, map = [0, 0, 1, 1], wide = 1, hang = false, size = 1) {
   return seeded(seed, () => {
     const out = { pos: [], uv: [], normal: [], color: [], index: [] };
+    // The leading shoots stand upright and tie the top tiers together.
+    if (hang) for (let i = 0; i < 6; i++) {
+      const a = i * 1.047, c = cos(a), s = sin(a), low = i < 3 ? 25.2 : 21, high = i < 3 ? 32.4 : 28.6, w = i < 3 ? 1.75 : 2.5, n = out.pos.length / 3;
+      for (const [q, t] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) {
+        const e = 0.72 + 0.4 * t;
+        const near = q * w * (t ? 0.07 : 1);
+        out.pos.push(c * near, low + (high - low) * t, s * near);
+        out.uv.push(map[0] + (map[2] - map[0]) * (q + 1) / 2, map[1] + (map[3] - map[1]) * t);
+        out.normal.push(c * q * 0.7, 0.7, s * q * 0.7);
+        out.color.push(e, e, e);
+      }
+      out.index.push(n, n + 1, n + 3, n, n + 3, n + 2);
+    }
     for (let i = 0; i < layers; i++) {
-      const u = i / (layers - 1), h = from + (30.6 - from) * u ** 0.92, len = 6.4 * (1 - u) ** 0.78 + 0.55;
+      const u = i / (layers - 1), h = from + (30.6 - from) * u ** 0.92, len = 6.4 * (1 - u) ** 0.78 * size + 0.55;
       for (let k = 0; k < per; k++) {
         const a = (k / per) * 2 * PI + i * 1.1 + range(-0.2, 0.2), l = len * range(0.82, 1.12), w = l * 0.46 * wide, drop = range(0.3, 0.52), n = out.pos.length / 3;
         const c = cos(a), s = sin(a), v = 0.36 + 0.86 * u;
@@ -272,6 +285,17 @@ function firCrown(seed, layers, per, from, map = [0, 0, 1, 1], wide = 1) {
           out.color.push(e, e, e);
         }
         out.index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3, n + 2, n + 4, n + 3, n + 3, n + 4, n + 5);
+        if (!hang) continue;
+        // Twigs hang below the bough, so from the side it is a curtain and not a plate.
+        const m = out.pos.length / 3, deep = max(0.55, l * range(0.3, 0.42)), way = i % 2 ? 1 : -1;
+        for (const [t, q] of [[0.05, -1], [0.05, 1], [0.55, -1], [0.55, 1], [1.02, -1], [1.02, 1]]) {
+          const r = t * l, y = h + 0.16 * l - drop * l * (t * 1.25 - 0.32 * t * t) - 0.05 * l + (q > 0 ? 0.35 : -0.65) * 2 * deep * (1 - 0.45 * t), e = v * (0.42 + 0.5 * t) * (q > 0 ? 1.08 : 0.78);
+          out.pos.push(c * r - s * way * 0.12 * q * l, y, s * r + c * way * 0.12 * q * l);
+          out.uv.push(map[0] + (map[2] - map[0]) * (q + 1) / 2, map[1] + (map[3] - map[1]) * Math.min(1, t));
+          out.normal.push(c * 0.8, 0.6, s * 0.8);
+          out.color.push(e, e, e);
+        }
+        out.index.push(m, m + 2, m + 1, m + 1, m + 2, m + 3, m + 2, m + 4, m + 3, m + 3, m + 4, m + 5);
       }
     }
     return out;
@@ -282,7 +306,7 @@ function firCrown(seed, layers, per, from, map = [0, 0, 1, 1], wide = 1) {
 // Uses one atlas: leaves top left, needles top right, bark along the bottom.
 function standIn(kind) {
   return seeded(1200 + kind, () => {
-    const out = kind === 1 ? firCrown(1201, 6, 4, 9.5, [0.5, 0.5, 1, 1], 1.5) : { pos: [], uv: [], normal: [], color: [], index: [] };
+    const out = kind === 1 ? firCrown(1201, 5, 4, 10.5, [0.5, 0.5, 1, 1], 1.4, false, 0.78) : { pos: [], uv: [], normal: [], color: [], index: [] };
     const quad = (points, map, normal, v) => {
       const n = out.pos.length / 3;
       points.forEach((p, i) => {
@@ -294,6 +318,18 @@ function standIn(kind) {
       });
       out.index.push(n, n + 1, n + 3, n, n + 3, n + 2);
     };
+    // A whole fir, painted from the side, on three crossed cards.
+    if (kind === 1) for (let i = 0; i < 3; i++) {
+      const a = i * 1.047 + 0.3, c = cos(a), s = sin(a), w = 6.9 * range(0.93, 1.07), low = 7.2 + range(-0.5, 0.5), n = out.pos.length / 3;
+      for (const [q, y, v] of [[-1, low, 0.5], [0, low, 0.36], [1, low, 0.5], [-1, 31.6, 1.12], [0, 31.6, 1.12], [1, 31.6, 1.12]]) {
+        out.pos.push(c * q * w, y, s * q * w);
+        out.uv.push(0.752 + 0.243 * q * (i % 2 ? -1 : 1), y > 20 ? 0.485 : 0.006);
+        const m = V(c * q * 0.9, 0.6, s * q * 0.9).normalize();
+        out.normal.push(m.x, m.y, m.z);
+        out.color.push(v, v, v);
+      }
+      out.index.push(n, n + 1, n + 4, n, n + 4, n + 3, n + 1, n + 2, n + 5, n + 1, n + 5, n + 4);
+    }
     const R = kind === 1 ? 0.95 : 1.42, bark = [0.02, 0.03, 0.4, 0.47];
     const rows = kind === 2 ? [[-1.5, 2.1], [3, 1.15], [13, 0.95], [27, 0.12]] : [[-1.5, 1.9], [3, 1.05], [21, 0.5]];
     for (let j = 1; j < rows.length; j++) for (let k = 0; k < 5; k++) {
@@ -305,16 +341,19 @@ function standIn(kind) {
       quad([[0, h - 0.3, 0], [0, h + 0.3, 0], [e.x, e.y, e.z], [e.x, e.y + 0.08, e.z]], bark, V(0, 1, 0), [0.7, 0.8]);
     }
     if (kind === 0) {
-      const card = (a, r, y, size, tip) => {
+      const card = (a, r, y, size, tip, edge) => {
         const c = cos(a), s = sin(a), up = cos(tip), lie = sin(tip), v = shadeOf(y, r);
-        const p = (u, w) => [c * r - s * u * size + c * w * size * up, y - w * size * lie, s * r + c * u * size + s * w * size * up];
+        const p = edge ? (u, w) => [c * (r + u * size), y + w * size - u * size * 0.3, s * (r + u * size)] : (u, w) => [c * r - s * u * size + c * w * size * up, y - w * size * lie, s * r + c * u * size + s * w * size * up];
         quad([p(-0.5, -0.5), p(0.5, -0.5), p(-0.5, 0.5), p(0.5, 0.5)], [0, 0.5, 0.5, 1], V(c * lie, 0.35 + up, s * lie).normalize(), [v * 1.05, v * 0.82]);
       };
       const off = range(0, 6);
-      for (let i = 0; i < 7; i++) card(off + i * 0.9, range(6.6, 8.4), range(18, 21.4), range(7.6, 9.6), range(0.45, 0.85));
-      for (let i = 0; i < 5; i++) card(off + i * 1.257 + 0.4, range(3, 4.8), range(24, 26.6), range(7.4, 9), range(0.2, 0.55));
+      for (let i = 0; i < 7; i++) card(off + i * 0.9, range(6.6, 8.4), range(18, 21.4), range(7.6, 9.6), range(0.8, 1.25));
+      // These stand along the boughs, so the crown has body in profile too.
+      for (let i = 0; i < 5; i++) card(off + i * 1.257 + 0.2, range(5, 6.6), range(20, 23.4), range(8, 10), 0.2, true);
+      for (let i = 0; i < 5; i++) card(off + i * 1.257 + 0.4, range(3, 4.8), range(24, 26.6), range(7.4, 9), range(0.45, 1));
       card(off, 0.6, 28.6, 7.6, 0.12);
       card(off + 1.8, 1.4, 27.6, 8, 0.25);
+      for (let i = 0; i < 2; i++) card(off + 0.7 + i * 1.6, range(-0.6, 0.6), 27.2, 8.6, 0.2, true);
     }
     return attributes(out);
   });
@@ -392,8 +431,34 @@ const atlas = (leaf, needle) => paint(1024, 1024, (g) => {
     }
   });
   g.drawImage(needle.image, 512, 0, 512, 512);
-  g.fillStyle = "#3a332c"; g.fillRect(0, 520, 1024, 504);
-  seeded(12, () => { for (let i = 0; i < 700; i++) { const v = range(24, 74); g.fillStyle = `rgba(${v},${v * 0.88},${v * 0.76},.6)`; g.fillRect(range(0, 1024), range(520, 1000), range(2, 7), range(20, 120)); } });
+  g.fillStyle = "#3a332c"; g.fillRect(0, 520, 440, 504);
+  seeded(12, () => { for (let i = 0; i < 700; i++) { const v = range(24, 74); g.fillStyle = `rgba(${v},${v * 0.88},${v * 0.76},.6)`; g.fillRect(range(0, 432), range(520, 1000), range(2, 7), range(20, 120)); } });
+  // A fir from the side: tier on tier of drooping boughs, ragged, with sky between them.
+  seeded(903, () => {
+    const shades = Array.from({ length: 6 }, (_, i) => paint(256, 256, (c) => {
+      c.drawImage(needle.image, 0, 0, 256, 256);
+      c.globalCompositeOperation = "source-atop";
+      c.fillStyle = i < 3 ? `rgba(3,7,5,${0.62 - i * 0.2})` : `rgba(104,134,88,${(i - 3) * 0.1})`;
+      c.fillRect(0, 0, 256, 256);
+    }).image);
+    g.save();
+    g.beginPath(); g.rect(516, 524, 508, 500); g.clip();
+    g.fillStyle = "#2a231c"; g.beginPath(); g.moveTo(762, 1024); g.lineTo(770, 526); g.lineTo(778, 1024); g.fill();
+    const bough = (y, a, len, w, shade) => {
+      g.save(); g.translate(770, y); g.rotate(a);
+      g.drawImage(shades[shade], -w / 2, -len, w, len);
+      g.restore();
+    };
+    for (let i = 0; i < 21; i++) {
+      const u = i / 20, y = 985 - 418 * u, len = (232 * (1 - u) ** 0.9 + 22) * (i % 3 ? 0.88 : 1.04);
+      // The far side first and dark, then the two flanks, then boughs that come toward you.
+      for (const s of [-1, 1]) bough(y - 6, s * range(1.5, 1.8), len * range(0.5, 0.8), len * 0.3 + 12, 0);
+      for (const s of [-1, 1]) if (rand() < 0.86) bough(y, s * range(1.66, 2.02), len * range(0.62, 1.1), len * range(0.26, 0.38) + 12, pick([1, 2, 3, 3]));
+      for (let k = 0; k < 2; k++) bough(y, pick([-1, 1]) * range(2.25, 3.1), len * range(0.3, 0.5), len * 0.34 + 12, pick([2, 3, 4, 5]));
+    }
+    g.drawImage(shades[4], 756, 524, 28, 74);
+    g.restore();
+  });
 });
 // Four tapering wisps, soft at the edges.
 export const beardCard = () => seeded(88, () => paint(1024, 1024, (g) => {
@@ -504,7 +569,7 @@ export function ancients(trees) {
   // Stand-ins cast the shadows of near trees too: far cheaper, and just as dark.
   // Their trunks draw in a little so they stay inside the real bark.
   farDepth.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nif(uv.y<.49)transformed.xz*=.72;");
+    s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nif(uv.y<.49&&uv.x<.45)transformed.xz*=.72;");
   };
   const stand = [0, 1, 2].map(standIn);
   for (const [key, list] of tiles) {
@@ -572,7 +637,7 @@ export function ancients(trees) {
         root.add(mesh);
         return mesh;
       };
-      const leaves = fir ? attributes(firCrown(tree.seed, 15, 6, 9)) : i > 4 ? null : crown(tree, 0, 92);
+      const leaves = fir ? attributes(firCrown(tree.seed, 21, 5, 8.6, [0, 0, 1, 1], 1, true)) : i > 4 ? null : crown(tree, 0, 112);
       // Fairly level stretches of the bare lower boughs, where a bird could stand.
       const perches = [];
       for (const { line, depth } of tree.boughs ?? []) if (!depth) for (let k = 1; k < 6 && k + 1 < line.length; k++) {

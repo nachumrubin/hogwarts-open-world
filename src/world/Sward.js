@@ -39,8 +39,11 @@ const make = {
       const at = (t, k) => [c * (r + (o - r) * t) - s * w * k, h * t, s * (r + (o - r) * t) + c * w * k];
       const stem = pick([0x3b3a22, 0x45401f, 0x34321f]), bell = pick([0x4d3a44, 0x584350, 0x453540, 0x55472f, 0x464425]);
       tri([at(0, -1), at(0, 1), at(0.6, 0)], stem, [0.5, 0.5, 0.9], [0, 0, 0.4]);
-      tri([at(0.36, -2.4), at(0.36, 2.4), at(1.1, 0)], bell, [0.65, 0.65, 1.15], [0.2, 0.2, 0.7]);
-      tri([[c * o, h * 0.4, s * o], [c * o * 1.12, h * 0.75, s * o * 1.12], [c * o * 0.9, h * 1.05, s * o * 0.9]], bell, [0.6, 0.9, 1.1], [0.3, 0.5, 0.7]);
+      // Bells in small pairs up the last half of the stem.
+      for (let k = 0; k < 4; k++) {
+        const t = 0.45 + k * 0.16, b = a + k * 2.1 + range(-0.5, 0.5), u = range(0.018, 0.03) * (1.2 - 0.18 * k), [x, y, z] = at(t, 0), p = cos(b) * u, q = sin(b) * u, e = 0.6 + 0.17 * k;
+        tri([[x - p, y, z - q], [x + p, y + u * 0.6, z + q], [x + q * 0.4, y + u * 2.3, z - p * 0.4]], bell, [e, e, e + 0.2], [t * 0.6, t * 0.6, t * 0.65]);
+      }
     }
   }),
   // Bracken, already rusting.
