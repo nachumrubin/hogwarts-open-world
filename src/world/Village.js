@@ -2,6 +2,7 @@
 // VillageLand.js has planned, and keeps the place alive.
 import * as T from "three";
 import { yearly } from "../season";
+import { burning } from "../air";
 import { shack } from "./layout";
 import { scene, add, box, block, cyl, plane, plain, lit, stone, flush, paint, texture, day, lampPower, clock, camera, landmark } from "../kit";
 import { height, seeded, rand, range, pick, clamp, smooth, hypot, abs, min, max, sin, cos, PI } from "../land";
@@ -348,7 +349,7 @@ export function village(renderer) {
       left.update(p);
       const distance = hypot(p.x - centre.x, p.z - centre.z), cold = winter(p.x, p.z) * smooth(95, 45, p.y - max(18, height(p.x, p.z)));
       for (const [m, white, green] of laid) { const map = yearly.value.x > 0.3 ? white : green; if (m.map !== map) m.map = map; }
-      lampPower.value = 0.34 + 0.66 * (1 - day.value);
+      lampPower.value = burning();
       kit.update(distance);
       air(distance);
       people(dt, p, t);

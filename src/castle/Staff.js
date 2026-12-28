@@ -2,6 +2,7 @@
 // dressed in colours of their own.
 import * as T from "three";
 import { clock } from "../kit";
+import { unbound } from "../air";
 import { loadPerson, loadHat } from "../people";
 import { speak, linesOf } from "../voices";
 import { talkOver, work, apply } from "./Lessons";
@@ -39,16 +40,17 @@ function dress(actor, id, { coat, much = 0.86 }) {
   actor.traverse((o) => {
     if (!/^Body\d/.test(o.name)) return;
     if (!dressed.has(id)) {
-      const was = o.material, m = was.clone();
+      // What it did before the sky took it over: the sky will take over this one too, and doing it twice breaks it.
+      const was = o.material, m = was.clone(), [first, key] = unbound.get(was) ?? [was.onBeforeCompile, was.customProgramCacheKey()];
       m.onBeforeCompile = (s) => {
-        was.onBeforeCompile(s);
+        first(s);
         s.uniforms.own_ = { value: cloth };
         // Everything that is neither skin nor hair. Bright trim keeps its own colour.
         s.fragmentShader = "uniform vec3 own_;\n" + s.fragmentShader.replace("diffuseColor.rgb=c_;", `float k_=(1.-step(.5,vDye.b))*(1.-step(.5,vDye.g))*(1.-smoothstep(.02,.4,min(vDye.r,vDye.a)))*smoothstep(.55,.3,l_)*step(.12,vRest.y);
  c_=mix(c_,own_*(.4+l_*5.),k_*${much.toFixed(2)});
  diffuseColor.rgb=c_;`);
       };
-      m.customProgramCacheKey = () => was.customProgramCacheKey() + " staff " + much;
+      m.customProgramCacheKey = () => key + " staff " + much;
       dressed.set(id, m);
     }
     o.material = dressed.get(id);

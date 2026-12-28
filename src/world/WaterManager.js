@@ -203,7 +203,7 @@ const fragment = `
    #ifdef LAKE
    vec2 uv=proj.xy/proj.w;
    vec3 mirror=texture2D(tDiffuse,clamp(uv+n*vec2(.12,.27),.002,.998)).rgb;
-   vec3 deep=vec3(.006,.059,.073);
+   vec3 deep=vec3(.008,.03,.04);
    #else
    vec2 env=vec2(.61+(atan(R.x,-R.z)-sunAngle)/6.283,.50+max(0.,asin(clamp(R.y,0.,1.))-.14)/3.14159);
    vec3 mirror=texture2D(skyMap,env).rgb*(day*.68+.06)*mix(vec3(.29,.35,.28),vec3(1.),smoothstep(.0,.43,R.y));
@@ -235,8 +235,9 @@ const fragment = `
    float glint=pow(max(dot(R,sunDir),0.),320.)*(1.-rain)*day;
    float alpha=mix(.19+.78*opacity,1.,max(F,foam));
    #ifdef LAKE
-   float absorption=1.-exp(-depth*.085);
-   body=mix(vec3(.09,.52,.46),vec3(.008,.105,.16),smoothstep(1.,24.,depth));
+   // A Highland loch: brown with peat at the edge, then dark.
+   float absorption=1.-exp(-depth*.3);
+   body=mix(vec3(.085,.085,.05),vec3(.012,.036,.046),smoothstep(.3,7.,depth));
    body*=(.12+.88*day)*(.89+.36*n.x);
    alpha=mix(.07+.92*absorption,1.,max(F,foam));
    #endif
@@ -248,7 +249,7 @@ const fragment = `
    #include <colorspace_fragment>
  }`;
 
-export function createWater(skyPower, sunAngle, rain) {
+export function createWater(skyPower, sunAngle, rain, sunDir) {
   // Retain the landscape seed formerly consumed by the 256² noise map.
   for (let i = 0; i < 256 * 256 * 2; i++) rand();
   const shared = {
@@ -258,7 +259,7 @@ export function createWater(skyPower, sunAngle, rain) {
     sunAngle,
     rain,
     skyMap: { value: texture("sky") },
-    sunDir: { value: new T.Vector3() },
+    sunDir,
     wake: { value: new T.Vector3(0, -50, 0) },
   };
   seeded(414, banks);
@@ -329,9 +330,6 @@ export function createWater(skyPower, sunAngle, rain) {
     inside = indoors;
     ceiling.visible = below;
     shared.wake.value.copy(squid);
-    shared.sunDir.value
-      .set(Math.sin(sunAngle.value), 0.165, -Math.cos(sunAngle.value))
-      .normalize();
     render(renderer, indoors);
   };
 }

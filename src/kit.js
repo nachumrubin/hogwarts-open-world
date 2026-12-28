@@ -240,6 +240,12 @@ const halo = new T.SpriteMaterial({
   transparent: true,
   color: 0xff993c,
 });
+// The glass of the lamps, clear and grey by day.
+export const flame = new T.MeshBasicMaterial();
+export function light(power) {
+  halo.opacity = power;
+  flame.color.setRGB(0.3 + 0.7 * power, 0.36 + 0.64 * power, 0.5 + 0.5 * power);
+}
 export function glow(x, y, z, size, mat = halo) {
   let s = new T.Sprite(mat);
   s.position.set(x, y, z);

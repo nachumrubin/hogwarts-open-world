@@ -2,7 +2,7 @@
 // lamps of the castle court. The castle itself is in src/castle.
 import * as T from "three";
 import { rand, PI, tau, sin, cos, hypot } from "./land";
-import { add, both, box, plane, cyl, rod, ball, slate, plain, lit, glow, paint, flush } from "./kit";
+import { add, both, box, plane, cyl, rod, ball, slate, plain, lit, flame, glow, paint, flush } from "./kit";
 const trim = 0x8d806b, dark = 0x393236, roof = 0x434b58, brass = 0xb28b47;
 function lancet(luminous) {
   const map = paint(256, 640, (g, w, h) => {
@@ -123,7 +123,7 @@ export function lamp(x, y, z, s = 1) {
       1,
       8,
     );
-  cyl(lit, 0xffda84, x, y + 2.58 * s, z, 0.225 * s, 0.52 * s, 1.21, 6);
+  cyl(flame, 0xffda84, x, y + 2.58 * s, z, 0.225 * s, 0.52 * s, 1.21, 6);
   for (let i = 0; i < 6; i++) {
     let a = (i * PI) / 3;
     rod(

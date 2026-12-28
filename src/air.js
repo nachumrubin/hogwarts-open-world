@@ -10,8 +10,8 @@ import * as T from "three";
 import {CSM} from 'three/addons/csm/CSM.js'
 import { shadowRings, rings, farthest } from './shadows'
 import {createWater} from './world/WaterManager'
-export const lake=()=>createWater(skyPower,sunAngle,rain)
-import { scene, camera, texture, clock, day, paint } from "./kit";
+export const lake=()=>createWater(skyPower,sunAngle,rain,sunDir)
+import { scene, camera, texture, clock, day, paint, light as trim } from "./kit";
 import {
   height,
   path,
@@ -32,7 +32,11 @@ export const skyPower = { value: 0 },
   sunAngle = { value: 0 },
   rain = { value: 0 },
   submerged = { value: 0 },
-  shade = { value: 0 };
+  shade = { value: 0 },
+  // Towards the sun, for everything that shines, glints or casts a shadow.
+  sunDir = { value: new T.Vector3(0, 1, 0) };
+// How far the lamps are lit: hardly at all by day, half way at dusk.
+export const burning = () => 0.1 + 0.9 * max(1 - day.value, skyPower.value * 0.6, rain.value * 0.45);
 // What a material did before the sky took it over, for those who make another out of it.
 export const unbound = new WeakMap();
 const lamplit = new T.Color(0xffdcae);
@@ -56,7 +60,10 @@ export function sky(renderer) {
     unbound.set(m,[original,m.customProgramCacheKey()])
     csm.setupMaterial(m)
     const setup=m.onBeforeCompile
-    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);year?.apply(shader);glimmer(shader);setup.call(this,shader,r)}
+    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);year?.apply(shader);glimmer(shader);
+      // The brightest sunlit surfaces roll off softly instead of clipping.
+      shader.fragmentShader=shader.fragmentShader.replace("#include <tonemapping_fragment>","gl_FragColor.rgb=min(gl_FragColor.rgb,.55)+.45*(1.-exp(-max(gl_FragColor.rgb-.55,0.)/.45));\n#include <tonemapping_fragment>")
+      setup.call(this,shader,r)}
     m.customProgramCacheKey=()=>key
     m.needsUpdate=true
   }
@@ -78,19 +85,27 @@ export function sky(renderer) {
         moonDir,
         moonFace,
         front,
+        sunDir,
+        haze: { value: scene.fog.color },
       },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front;uniform vec3 moonDir;
+      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front;uniform vec3 moonDir,sunDir,haze;
  void main(){
  vec3 d=normalize(dir);float a=atan(d.x,-d.z)-sunAngle;
  vec2 uv=vec2(.61+a/6.283185,.50+max(0.,asin(d.y)-.14)/3.141593);
  vec3 col=texture2D(sky,uv).rgb;
- float dist=length(vec2(sin(a*.5)*2.,d.y-.163));
+ float dist=length(vec2(sin(a*.5)*2.,d.y-sunDir.y));
+ // The photograph was taken at sundown. By day its orange belongs neither to the clouds nor the horizon.
+ float grey=dot(col,vec3(.26,.6,.14)),orange=smoothstep(-.06,.16,col.r-col.b)*(1.-skyPower);
+ col=mix(col,vec3(.9,.98,1.08)*max(grey,.36+.3*exp(-max(d.y,0.)*5.)),orange*.92);
+ col=mix(col,pow(col,vec3(.86,.84,.8))*1.3,1.-skyPower);
  vec3 evening=col*vec3(1.26,.84,.70)+vec3(.58,.27,.065)*exp(-dist*3.)+vec3(.13,.049,.025);
  col=mix(col,evening,skyPower);
  col+=vec3(1.,.72,.29)*(.35*exp(-dist*11.)+1.8*smoothstep(.017,.011,dist))*skyPower;
+ float high=acos(clamp(dot(d,sunDir),-1.,1.));
+ col+=vec3(1.,.95,.84)*(.3*exp(-high*4.5)+.5*exp(-high*22.)+2.*smoothstep(.02,.012,high))*(1.-skyPower);
  float stars=step(.9987,fract(sin(dot(floor(d*570.),vec3(24.3,53.8,91.57)))*338.3));
  col=mix(vec3(.004,.009,.026)+.045*col+stars*.53,col,day);
  // The moon, lit from the side the month says, with its seas and a soft ring about it.
@@ -109,6 +124,8 @@ export function sky(renderer) {
   }
  }
  col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),front*.86);
+ // The far land fades into the foot of the sky.
+ col=mix(col,haze,.88*exp(-max(d.y,0.)*13.)*(1.-.45*skyPower));
  col=mix(col,vec3(.04,.29,.33)*(.3+day),submerged);
  // Under the hollow's roof the eye finds only dull scraps of sky.
  col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.30,.36,.34),shade);
@@ -129,8 +146,10 @@ export function sky(renderer) {
     front.value = max(heaven.front, heaven.mist * 0.45);
     day.value = light;
     skyPower.value = warm;
-    sunAngle.value = 0.345 + t * 0.89 - 0.14;
+    // It rises in the north-east, stands in the south at noon and sets in the north-west, as in a Scottish summer.
+    sunAngle.value = PI - (PI - 0.66) * cos(t);
     rain.value = wet;
+    trim(burning());
     const underwater = camera.position.y < 0;
     submerged.value = +underwater;
     // The water column attenuates the view before the far shore.
@@ -146,8 +165,8 @@ export function sky(renderer) {
     const fog = scene.fog;
     fog.color
       .set(0x152439)
-      .lerp(new T.Color(0xc8dfec), light)
-      .lerp(new T.Color(0xdad3d1), warm * 0.91)
+      .lerp(new T.Color(0xa9c3d8), light)
+      .lerp(new T.Color(0xcdbfba), warm * 0.91)
       .lerp(new T.Color(0x9baeb6), wet * light);
     fog.density =
       0.00131 +
@@ -157,20 +176,24 @@ export function sky(renderer) {
       fog.color.set(0x11505a).multiplyScalar(0.27 + light * 0.73);
       fog.density = 0.005;
     }
-    ambient.color.set(0xaccbff).lerp(new T.Color(0xfff4ef), light * 0.52);
+    // The shade is lit by the blue of the sky, and a little by the ground.
+    ambient.color.set(0xaccbff).lerp(new T.Color(0xc3d9fa), light).lerp(new T.Color(0xc9c4e6), warm);
     ambient.groundColor.set(0x82726e);
     // Barely any daylight reaches the floor of Aragog's Hollow.
     moonDir.value.set(cos(t), 0.44, 0.32 + 0.3 * (1 - light)).normalize();
     const dark = shadeAt(camera.position.x, camera.position.y, camera.position.z);
     shade.value = dark;
-    ambient.intensity = (0.43 + light * 1.22) * (1 - dark * 0.52) + fill.value * (0.35 + 1.15 * (1 - light));
+    ambient.intensity = (0.43 + light * 1.2) * (1 - dark * 0.52) + fill.value * (0.35 + 1.15 * (1 - light));
     if (fill.value) ambient.color.lerp(lamplit, 0.75 * (1 - light));
     sun.color
       .set(0xb7d7ff)
-      .lerp(new T.Color(0xfff0d0), light)
+      .lerp(new T.Color(0xfff3e0), light)
       .lerp(new T.Color(0xffb763), warm);
     // By a full moon you can see your shadow.
-    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * 2.32) * (1 - wet * 0.76) * (1 - dark * 0.45);
+    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * 4.1) * (1 - wet * 0.76) * (1 - dark * 0.45) * (underwater ? 0.58 : 1);
+    // At dusk the light passes from the sun to the moon.
+    const up = smooth(0.05, 0.4, light), low = max(0.05, 0.17 + 1.1 * sin(t));
+    sunDir.value.set(sin(sunAngle.value), 0.17 + 1.1 * sin(t), -cos(sunAngle.value)).normalize();
     if (abs(hour - last) > 0.13 || camera.position.distanceTo(anchor) > 130) {
       last = hour;
       anchor.copy(camera.position);
@@ -178,7 +201,8 @@ export function sky(renderer) {
       sun.position
         .copy(sun.target.position)
         .add(
-          new T.Vector3(cos(t), 0.44 + max(0, sin(t)) * 0.95, 0.32 + 0.3 * (1 - light))
+          new T.Vector3(cos(t), 0.44, 0.32 + 0.3 * (1 - light)).normalize()
+            .lerp(new T.Vector3(sin(sunAngle.value), low, -cos(sunAngle.value)).normalize(), up)
             .normalize()
             .multiplyScalar(530),
         );
@@ -323,8 +347,10 @@ export function terrain() {
  float f=pow(1.-abs(sin(n.x+.58*sin(n.y))+cos(n.y+clock*.4))*.5,12.);
  vec3 sand=vec3(.37,.34,.23)*(.65+st.r+.08*sin(p.x*2.+sin(p.y)));
  ${G.shallows}
- base=mix(base*vec3(.55,1.73,1.66),sand,smoothstep(.76,.96,slope)*smoothstep(-18.,-1.,wp.y));
- base+=vec3(.19,.29,.23)*f;
+ // Seen from above the bed is brown. Its colours show only once you are down among them.
+ float dived=step(cameraPosition.y,0.);
+ base=mix(base*mix(vec3(.8,.85,.7),vec3(.55,1.73,1.66),dived),sand*mix(.6,1.,dived),smoothstep(.76,.96,slope)*smoothstep(-18.,-1.,wp.y));
+ base+=vec3(.19,.29,.23)*f*mix(.12,1.,dived);
  }
  diffuseColor.rgb*=base;`,
       ).replace("#include <normal_fragment_maps>", G.relief)

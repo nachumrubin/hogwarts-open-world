@@ -1,6 +1,7 @@
 // The country between Hogsmeade and London, as seen from the train. It is put together a
 // piece at a time while the train is still in the first tunnel, and only drawn from there on.
 import * as T from "three";
+import { burning } from "../air";
 import { scene, camera, clock, day, lampPower, artPath, flush, rock, slate, stone, brick, ball, cyl, box, rod, plane, plain, lit } from "../kit";
 import { seeded, rand, range, pick } from "../land";
 import { firCrown, oakCrown, heath, meadowGrass, boulder } from "../nature";
@@ -318,7 +319,7 @@ export function line() {
       const z = camera.position.z;
       root.visible = z > 1232;
       if (!root.visible) return;
-      lampPower.value = 0.34 + 0.66 * (1 - day.value); lightUp();
+      lampPower.value = burning(); lightUp();
       for (const { g, from, to } of made) g.visible = z > from - 1150 && z < to + 1150;
       loch.visible = abs(z - 1720) < 1300; river.visible = abs(z - 2132) < 1200;
       if (sails) sails.rotation.z += dt * 0.5;
