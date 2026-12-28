@@ -1,14 +1,17 @@
 """Turn the recordings from speak.py into what the game loads.
 
-  python3 tools/voices/pack.py WORK_FOLDER
+  python3 tools/voices/pack.py WORK_FOLDER [person ...]
+
+With names, only those are made again and the rest is left as it was.
 
 One sound file for each person, with a list of what is said where (src/voices.json),
 and three loops of many voices at once: a full hall, a village street and a classroom.
 """
 import json, os, subprocess, sys
 import numpy as np, soundfile as sf
-work = sys.argv[1]; here = os.path.dirname(os.path.abspath(__file__)); root = here + "/../.."; out = root + "/public/voices"; os.makedirs(out, exist_ok=True)
+work, *only = sys.argv[1:]; here = os.path.dirname(os.path.abspath(__file__)); root = here + "/../.."; out = root + "/public/voices"; os.makedirs(out, exist_ok=True)
 R = 24000; rng = np.random.default_rng(5); lines = json.load(open(here + "/lines.json")); index, said = {}, {}
+if only: index = json.load(open(root + "/src/voices.json"))
 def pitched(path, k):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-af", f"asetrate={int(R * k)},aresample={R},atempo={1 / k:.4f},highpass=f=70", "-f", "f32le", "-ac", "1", "-"], capture_output=True, check=True).stdout
     a = np.frombuffer(raw, "<f4").copy(); loud = np.where(np.abs(a) > .012)[0]; a = a[max(0, loud[0] - 700):loud[-1] + 2600]; n = 500; a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n)
@@ -16,6 +19,7 @@ def pitched(path, k):
 def save(name, a, rate):
     a = np.tanh(a * 1.1); sf.write(f"{work}/_.wav", a, R); subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{work}/_.wav", "-ac", "1", "-b:a", rate, "-map_metadata", "-1", f"{out}/{name}.mp3"], check=True)
 for who, spec in lines.items():
+    if only and who not in only: continue
     at, parts, index[who], said[who] = 0.25, [np.zeros(R // 4)], {}, []
     for kind, all_ in spec.items():
         if not isinstance(all_, list): continue
@@ -23,7 +27,25 @@ for who, spec in lines.items():
         for i, text in enumerate(all_):
             a = pitched(f"{work}/{who}.{kind}.{i}.wav", spec["pitch"]); said[who].append(a); index[who][kind].append([round(at, 3), round(len(a) / R, 3), text]); parts += [a, np.zeros(R // 4)]; at += len(a) / R + .25
     save(who, np.concatenate(parts), "40k")
+
+# ---- a young mandrake: a very cross baby with something of a rusty hinge about it
+def cry(long, pitch, seed):
+    g = np.random.default_rng(seed); n = int(R * long); t = np.arange(n) / R; f = np.zeros(n); loud = np.zeros(n); at = 0.0
+    while at < long - .25:  # one breath after another, each rising, holding and breaking
+        d = min(g.uniform(.55, .95), long - at); i, j = int(at * R), min(n, int((at + d) * R)); u = np.linspace(0, 1, j - i)
+        f[i:j] = pitch * (0.72 + .42 * np.sin(np.pi * np.minimum(1, u * 1.25)) ** .7 - .22 * np.maximum(0, u - .75) * 4) * g.uniform(.94, 1.08)
+        loud[i:j] = np.minimum(1, u * 14) * np.minimum(1, (1 - u) * 6) * g.uniform(.8, 1); at += d + g.uniform(.05, .12)
+    f *= 1 + .025 * np.sin(2 * np.pi * 7.5 * t) + .012 * np.interp(t, np.arange(0, long + .02, .012), g.standard_normal(int(long / .012) + 3)[:len(np.arange(0, long + .02, .012))])
+    ph = np.cumsum(f) / R; a = 2 * (ph % 1) - 1; a += .5 * (2 * ((ph * .5) % 1) - 1) * np.clip(np.sin(2 * np.pi * .9 * t + seed), 0, 1) + .16 * g.standard_normal(n)
+    F = np.fft.rfftfreq(n, 1 / R); shape = sum(k / (1 + ((F - c) / w) ** 2) for c, w, k in [(1050, 170, 1), (1750, 220, .8), (3300, 380, .55), (4600, 500, .25)]) + .04
+    a = np.fft.irfft(np.fft.rfft(a) * shape * (F > 200) * (F < 8000), n) * loud; return a * .1 / np.sqrt(np.mean(a ** 2))
+if not only or "mandrake" in only:
+    at, parts, index["mandrake"] = .25, [np.zeros(R // 4)], {"cry": []}
+    for i, (long, pitch) in enumerate([(3.0, 520), (3.4, 610), (2.8, 470), (3.2, 560)]):
+        a = cry(long, pitch, i + 1); index["mandrake"]["cry"].append([round(at, 3), long, "Waaah!"]); parts += [a, np.zeros(R // 4)]; at += len(a) / R + .25
+    save("mandrake", np.concatenate(parts), "48k")
 json.dump(index, open(root + "/src/voices.json", "w"), ensure_ascii=False, separators=(",", ":"))
+if only: sys.exit()
 
 # ---- many voices at once, as a loop without a seam
 def crowd(name, seconds, count, who, low, echo, wet, laughs=0):

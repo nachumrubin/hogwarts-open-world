@@ -26,6 +26,7 @@ import { post } from "./Staff";
 import { burrow, shackRoom, ways } from "./Burrow";
 import { shops, shopDoors } from "./Shops";
 import { growGreenhouses } from "./Greenhouses";
+import { mandrakes } from "./Mandrakes";
 
 export { carry, stepThrough, hurry };
 const INDOORS = 1;
@@ -35,7 +36,7 @@ export function hogwarts() {
   const shell = seeded(90125, outside);
   outer.on = false;
   scene.add(shell.group);
-  const greenery = growGreenhouses();
+  const greenery = growGreenhouses(), repotting = mandrakes();
   const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
   const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
   for (const [r, n, side] of doors) { well.sees.push(r.name); doorway(well, r, GS.x + (side === "w" ? -GS.half : GS.half), level(n), GS.z, side === "w" ? Math.PI / 2 : -Math.PI / 2); }
@@ -89,7 +90,7 @@ export function hogwarts() {
     update(dt, p, say) {
       const away = Math.hypot(p.x + 300, p.z + 185);
       if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); } }
-      swing(clock.value); greenery();
+      swing(clock.value); greenery(); repotting(dt, p, say);
       viewer.value.set(p.x, p.y, p.z);
       room = roomAt(p.x, p.y, p.z) ?? null;
       if (room) open(room);

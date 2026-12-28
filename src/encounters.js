@@ -18,6 +18,7 @@ export function encounters(p, audio) {
     bow: "Bow to the hippogriff",
     mount: "Climb onto Buckbeak",
     offer: "Hold out your hand",
+    tend: "Repot a mandrake",
     match: "Watch the match",
     return: "Leave spectator view",
   };
@@ -32,6 +33,7 @@ export function encounters(p, audio) {
       window.dispatchEvent(new Event("owlpost"));
       return;
     }
+    if (action === "tend") { p.tend?.(); p.tend = null; return; }
     if (action === "match" || action === "return") {
       p.watch = !p.watch;
       p.watchBehind = false;
@@ -57,6 +59,7 @@ export function encounters(p, audio) {
     for (const { calls } of [wild.fauna, wild.woods.flora, wild.goose, wild.stock, wild.lake, wild.beast, wild.buck])
       for (const c of calls.splice(0)) c.foot ? audio.creature(p, c, c.kind) : audio.voice(p, c, c.kind);
     if (post(p)) choice = "post";
+    if (p.tend) choice = "tend";
     action = near ? (p.watch ? "return" : "match") : choice;
     if (!near) p.watch = false;
     // The view follows him as he goes, until the player looks elsewhere.

@@ -232,7 +232,7 @@ export function broom() {
       let want = Math.PI - p.yaw;
       if (wand?.state.aiming) want += 0;
       else if (pace > 0.12 && !p.fly && !p.beak) want -= Math.atan2(side, speed);
-      else if (p.bowTo && !p.fly && !p.beak) want = Math.atan2(p.bowTo.x - p.x, p.bowTo.z - p.z);
+      else if ((p.bowTo ?? p.hands?.at) && !p.fly && !p.beak) want = Math.atan2((p.bowTo ?? p.hands.at).x - p.x, (p.bowTo ?? p.hands.at).z - p.z);
       if (heading === null || p.fly) heading = want;
       const turn = Math.atan2(sin(want - heading), cos(want - heading));
       heading += turn * (1 - Math.exp(-dt * 11));
@@ -262,7 +262,7 @@ export function broom() {
       // The broom shrinks away under him as he steps off.
       wood.visible = seat > 0.02;
       wood.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, seat)));
-      if (root.visible) figure.pose(dt, t, { astride: up, going: p.fly ? 0 : pace, pace: p.fly || p.beak ? 0 : pace, swimming: swim, seat: sit, bow: p.bowing ?? 0, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
+      if (root.visible) figure.pose(dt, t, { astride: up, going: p.fly ? 0 : pace, pace: p.fly || p.beak ? 0 : pace, swimming: swim, seat: sit, bow: p.bowing ?? 0, busy: p.hands, muffled: p.muffled, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
       if (root.visible) wand?.arm(figure, dt, Math.max(sit, up));
       if (active && p.fly && !p.beak) {
         const surface = waterLevelAt(p.x, p.z);

@@ -34,7 +34,7 @@ export function ambience() {
     foot = 0,
     listener,
     area = "";
-  let meter;
+  let meter, wrap;
   function route(node, pan) {
     const stereo = ctx.createStereoPanner();
     stereo.pan.value = clamp(pan, -1, 1);
@@ -90,11 +90,12 @@ export function ambience() {
   function toggle() {
     if (!ctx) {
       ctx = new AudioContext();
-      out = ctx.createGain();
+      out = ctx.createGain(); wrap = ctx.createBiquadFilter(); wrap.type = "lowpass"; wrap.frequency.value = 20000;
       out.gain.value = 0;
       meter = ctx.createAnalyser();
       meter.fftSize = 1024;
       out
+        .connect(wrap)
         .connect(meter)
         .connect(ctx.createDynamicsCompressor())
         .connect(ctx.destination);
@@ -129,6 +130,8 @@ export function ambience() {
   const pending = [];
   function voices(p) {
     const t = ctx.currentTime;
+    // With ear muffs on, everything comes from a long way off.
+    wrap.frequency.setTargetAtTime(p.muffled ? 1500 : 20000, t, 0.25);
     for (const q of queue.splice(0)) if (hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 26) pending.push({ ...q, until: t + 3 });
     for (let i = pending.length - 1; i >= 0; i--) {
       const q = pending[i], f = recording(q.who);
