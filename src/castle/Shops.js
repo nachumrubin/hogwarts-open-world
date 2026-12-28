@@ -399,7 +399,7 @@ export function shops() {
 export function shopDoors() {
   for (const r of all) {
     const { lot, title } = SHOPS[r.shop], [x, z] = doormat(lot);
-    r.porch = [x, z, lot.yaw];
+    r.porch = [x, z, lot.yaw, height(x, z)];
     warp([x, height(x, z), z, lot.yaw], [r.door[0], Y, r.door[1], PI], `${title}  ·  ${LINES[r.shop]}`, "Hogsmeade");
   }
 }
