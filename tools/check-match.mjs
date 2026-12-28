@@ -8,7 +8,7 @@ export default async function checkMatch(p, errors) {
     fly();
     for (const code of ["KeyW", "ShiftLeft", "Space"])
       dispatchEvent(new KeyboardEvent("keydown", { code }));
-    for (let j = 0; j < 117; j++) {
+    for (let j = 0; j < 240; j++) {
       if (j === 26)
         dispatchEvent(new KeyboardEvent("keyup", { code: "Space" }));
       move(0.05);
