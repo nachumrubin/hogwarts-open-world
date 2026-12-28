@@ -5,6 +5,9 @@ import * as T from "three";
 
 const REACH = [21, 96, 400];
 const PERIOD = [0.028, 0.13, 1.6], SLIP = [0.03, 0.035, 0.05];
+// On a broom the ground goes by so fast that the wide rings would be drawn many times a second,
+// and each time is felt. They reach well past what is seen, so in the air they may lag behind.
+const GLIDE = [0.028, 0.7, 5], DRIFT = [0.03, 0.1, 0.17];
 const { tan, sqrt, floor, PI } = Math;
 const up = new T.Vector3(0, 1, 0), turn = new T.Matrix4(), back = new T.Matrix4(), at = new T.Vector3(), none = new T.Vector3();
 
@@ -16,6 +19,7 @@ export function shadowRings(csm, camera) {
     light.shadow.autoUpdate = false;
     return { light, at: new T.Vector3(1e9, 0, 0), time: -9, radius: 0, facing: new T.Vector3() };
   });
+  const was = new T.Vector3(); let then = 0, pace = 0;
   return {
     fit() {
       // Far enough to the side to cover the corners of the view.
@@ -32,11 +36,14 @@ export function shadowRings(csm, camera) {
     },
     update(now) {
       let busy = false;
+      if (now > then) { const v = was.distanceTo(camera.position) / (now - then); if (v < 90) pace += (v - pace) * Math.min(1, (now - then) * 3); }
+      was.copy(camera.position); then = now;
+      const fast = pace > 11, slip = fast ? DRIFT : SLIP, period = fast ? GLIDE : PERIOD;
       state.forEach((s, i) => {
-        const moved = s.at.distanceTo(camera.position) > s.radius * SLIP[i], age = now - s.time;
+        const moved = s.at.distanceTo(camera.position) > s.radius * slip[i], age = now - s.time;
         const jumped = s.at.distanceTo(camera.position) > s.radius * 0.3 || s.facing.dot(csm.lightDirection) < 0.98;
         // Two large rings in one frame would be felt, unless you have just travelled.
-        if (!(jumped || age < 0 || moved || age > PERIOD[i]) || (busy && i && !jumped)) return;
+        if (!(jumped || age < 0 || moved || age > period[i]) || (busy && i && !jumped)) return;
         if (i) busy = true;
         s.time = now;
         s.at.copy(camera.position);

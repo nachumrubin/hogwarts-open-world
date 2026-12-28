@@ -297,7 +297,7 @@ for (let id of ["rise", "sink"]) {
 }
 const held = (k) => +keys.has(k);
 // How long he has been on his feet and moving. He walks at first, then jogs.
-let stroll = 0, idle = 0;
+let stroll = 0, idle = 0, swing = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -349,7 +349,10 @@ function move(dt) {
     } else if (dt > 0 && !(auto = steer(p.landing, p, dt))) touchDown();
   }
   const keyTurn = held("ArrowRight") - held("ArrowLeft");
-  const turnRate = auto ? auto.spin : clamp(keyTurn + (p.fly || p.beak && !p.climb ? b : 0), -1, 1) * (p.beak ? 1.35 : 1.64);
+  const aim = auto ? auto.spin : clamp(keyTurn + (p.fly || p.beak && !p.climb ? b : 0), -1, 1) * (p.beak ? 1.35 : 1.64);
+  // A broom leans into a turn and out of it again. It does not snap round.
+  swing = p.fly && !auto ? swing + (aim - swing) * (1 - Math.exp(-dt * 6.5)) : aim;
+  const turnRate = swing;
   p.yaw += dt * turnRate;
   if (thumb && (!p.ride || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
@@ -520,8 +523,20 @@ const updateHud = hud(p, travel, fly, audio.toggle, quality);
 let ready = false, lampLit = false;
 let mist=0;
 const murk = new T.Color();
+// Frames never come quite evenly. The world moves by their average, and makes up the difference
+// little by little, so that an odd late frame is not seen as a jerk.
+let even = 0, owed = 0;
+function steady(raw) {
+  if (SHOOTING || !even || raw > 0.09 || raw <= 0) { even = raw; owed = 0; return raw; }
+  even += (raw - even) * 0.12;
+  owed += raw - even;
+  const paid = clamp(owed * 0.08, -even * 0.2, even * 0.2);
+  owed -= paid;
+  if (abs(owed) > 0.12) owed = 0;
+  return even + paid;
+}
 function draw(t = performance.now()) {
-  const dt = last ? clamp((t - last) * 0.001, 0, 0.1) : 0;
+  const dt = steady(last ? clamp((t - last) * 0.001, 0, 0.1) : 0);
   if (last) keepUp(t - last);
   last = t;
   if ($("dialog").open) {

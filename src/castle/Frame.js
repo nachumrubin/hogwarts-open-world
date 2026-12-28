@@ -1,6 +1,7 @@
 // What holds the player up and what stops them inside the castle: floors at any
 // height, stairs, landings that move, walls, round walls and ceilings.
 import { barriers } from "../kit";
+import { height as earth } from "../land";
 
 const { floor, abs, hypot, atan2, max, min, PI } = Math, tau = PI * 2;
 // Ground is 75 m. The front steps rise to the entrance hall, and each storey is 6 m.
@@ -87,6 +88,9 @@ export function deckUnder(x, z, y) {
   const list = decks.get(key(x, z)), limit = y - EYE + STEP;
   let best = -Infinity;
   if (list) for (const o of list) { const h = o.height(x, z, limit); if (h <= limit && h > best) best = h; }
+  // The cellars, and the insides of the shops, lie deep under open country. Whoever is out on
+  // the grass above them stands on the grass.
+  if (best > -Infinity) { const lawn = earth(x, z); if (best < lawn - 1 && y - EYE > lawn - 1.2 && !roomAt(x, y, z)) return -Infinity; }
   return best;
 }
 
