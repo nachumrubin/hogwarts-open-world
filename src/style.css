@@ -767,6 +767,7 @@ dialog:has(#letter:not([hidden])) #close {
 @media (pointer: coarse) {
   #encounter {
     max-width: 94vw;
+    bottom: max(23%, 176px);
   }
   #encounter kbd {
     display: none;
