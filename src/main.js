@@ -281,8 +281,10 @@ function move(dt) {
   if (idle > 1.2) setBoost(false);
   const boost = held("ShiftLeft") || held("ShiftRight") || touchBoost || p.sprinting,
     sub = !p.fly && !p.ride && ground(p.x, p.z) < -1.2 && p.y < 1;
-  if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C to dive · Space to surface");
+  if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C or ↓ to dive · Space or ↑ to surface");
   p.swimming=sub;
+  // In the water the up and down arrows raise and lower him instead of his gaze.
+  const lift = held("ArrowUp") - held("ArrowDown");
   // Stepping sideways is a dodge, so it starts at a jog.
   const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
   const scale = p.ride
@@ -300,7 +302,7 @@ function move(dt) {
           : 1.5 + 2.8 * (dodge ? 1 : smooth(0.35, 1.1, stroll));
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
-    v = held("Space") - held("KeyC");
+    v = clamp(held("Space") - held("KeyC") + (sub ? lift : 0), -1, 1);
   p.stroll = [a, b];
   stroll = clamp(stroll + ((a || b) && !p.fly && !sub ? dt * (boost ? 2 : 1) : -dt * 4), 0, 3.2);
   let auto = null;
@@ -323,7 +325,7 @@ function move(dt) {
     if (clock.value - looked > 1.6 && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
   }
   p.pitch = clamp(
-    p.pitch + dt * (held("ArrowUp") - held("ArrowDown")) * 1.24,
+    p.pitch + dt * (sub ? 0 : lift) * 1.24,
     -1.51,
     1.51,
   );
@@ -332,9 +334,8 @@ function move(dt) {
     k = scale / max(1, hypot(a, strafe));
   speed += (a * k - speed) * ease;
   side += (strafe * k - side) * ease;
-  const forward = sub && p.y < 0 ? speed*cos(p.pitch) : speed;
-  let dx = (forward * sin(p.yaw) + side * cos(p.yaw)) * dt,
-    dz = (-forward * cos(p.yaw) + side * sin(p.yaw)) * dt;
+  let dx = (speed * sin(p.yaw) + side * cos(p.yaw)) * dt,
+    dz = (-speed * cos(p.yaw) + side * sin(p.yaw)) * dt;
   if (auto) {
     speed = auto.pace;
     side = 0;
@@ -386,14 +387,17 @@ function move(dt) {
     const y = clamp(p.y + vertical * dt, auto ? floor - 0.02 : max(clearance, floor + 0.42), 510);
     if (!hit(p.x, y, p.z)) p.y = y;
   } else if (floor < .52 && p.y < 1) {
-    // Hold at the surface until a deliberate dive, then follow the gaze.
-    const aim = p.y < 0 ? speed*sin(p.pitch) : 0;
-    const desired = v ? v*(boost?8:4.6) : p.y>=0 ? 1.7 : aim;
+    // He floats until he dives. From then on he keeps his depth, wherever he looks or
+    // swims, until he is told to come up.
+    if (v < 0 || p.y < -.3) p.under = true;
+    const desired = v ? v*(boost?8:4.6) : !p.under ? 1.7 : p.y > -.3 ? -.8 : 0;
     vertical += (desired-vertical)*(1-Math.exp(-dt*6));
     p.y = clamp(p.y+dt*vertical, floor, .52);
     if(p.y===floor || p.y===.52)vertical=0;
+    if(p.y===.52)p.under=false;
   } else {
     vertical=0;
+    p.under=false;
     const target = max(0.5, floor);
     p.y = max(
       target - 0.26,
