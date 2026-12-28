@@ -57,7 +57,7 @@ const DRAW = {
   },
 };
 // The shape each takes up: across, through, up.
-const ROOM = { "london-taxi": [1.9, 4.7, 1.9], "london-bus": [2.7, 9.3, 4.3], "luggage-cart": [0.8, 1.3, 1.1], "platform-bench": [2, 0.7, 0.9], "platform-lamp": [0.3, 0.3, 3.4], "iron-column": [0.6, 0.6, 6], newsstand: [3.6, 2, 2.6], "ticket-booth": [3.6, 2.7, 3.2], "phone-box": [1, 1, 2.4], "paper-box": [1, 0.8, 1.9], "station-clock": [0.7, 0.7, 4], "post-box": [0.6, 0.6, 1.5], suitcases: [1, 0.65, 0.9], trunk: [1.15, 0.65, 0.6], owlcage: [0.5, 0.5, 0.7] };
+const ROOM = { "london-taxi": [1.9, 4.7, 1.9], "london-bus": [2.7, 9.3, 4.3], "luggage-cart": [0.8, 1.3, 1.1], "platform-bench": [2, 0.7, 0.9], "platform-lamp": [0.3, 0.3, 3.4], "iron-column": [0.6, 0.6, 6], newsstand: [3.6, 2, 2.6], "ticket-booth": [3.6, 2.7, 3.2], "phone-box": [1, 1, 2.4], "paper-box": [1, 0.8, 1.9], "station-clock": [0.7, 0.7, 4], "post-box": [0.6, 0.6, 1.5], "commuter-man": [0.6, 0.6, 1.8], "commuter-woman": [0.6, 0.6, 1.8], suitcases: [1, 0.65, 0.9], trunk: [1.15, 0.65, 0.6], owlcage: [0.5, 0.5, 0.7] };
 
 // ---- clocks that tell the time
 const face = paint(256, 256, (g) => { g.fillStyle = "#f3ecd8"; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); g.fillStyle = "#1b1a18"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "bold 28px Georgia"; ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"].forEach((n, i) => { const a = (i * PI) / 6; g.save(); g.translate(128 + 92 * sin(a), 128 - 92 * cos(a)); g.rotate(a); g.fillText(n, 0, 0); g.restore(); }); for (let i = 0; i < 60; i++) { const a = (i * PI) / 30; g.save(); g.translate(128, 128); g.rotate(a); g.fillRect(-1, -121, i % 5 ? 1.5 : 4, i % 5 ? 6 : 10); g.restore(); } });
@@ -132,7 +132,7 @@ export function kingsCross(root) {
     // The concourse.
     () => {
       ticks.push(departures(all), clockFace(all, X(60), FLOOR + 10.2, Z(3.12), 0, 1.15)); box(plain, 0x16181a, X(60), FLOOR + 6.6, Z(2.8), 10, 4.4, 0.4); for (const s of [-1, 1]) rod(plain, DARK, X(60 + s * 4), FLOOR + 8.8, Z(2.8), X(60 + s * 4), FLOOR + 14, Z(2.8), 0.05); box(plain, IRON, X(60), FLOOR + 13.6, Z(2.8), 9, 0.3, 0.3);
-      put("ticket-booth", 43, 12, PI / 2, 1, 0, "TICKETS"); put("ticket-booth", 43, 19, PI / 2, 1, 0, "ENQUIRIES"); put("newsstand", 78.6, 14, -PI / 2); put("paper-box", 79.6, 11.4, -PI / 2); put("paper-box", 41.6, 24.2, PI / 2); put("station-clock", 60, 27.4);
+      put("ticket-booth", 43, 12, PI / 2, 1, 0, "TICKETS"); put("ticket-booth", 43, 19, PI / 2, 1, 0, "ENQUIRIES"); put("newsstand", 78.6, 14, -PI / 2); put("paper-box", 79.6, 11.4, -PI / 2); put("paper-box", 41.6, 24.2, PI / 2); put("station-clock", 60, 27.4); put("commuter-man", 57.3, 25.6, 0.4); put("commuter-woman", 63.2, 12.4, PI - 0.1); put("commuter-man", 73.4, -12, -PI / 2, 0.98); put("commuter-woman", 47.2, -19, PI / 2 - 0.3); put("commuter-man", 46.4, 46.4, 0.3, 1.02); put("commuter-woman", 74.6, 47, 0.2);
       for (const [u, v] of [[52, 14], [68, 14], [52, 24], [68, 24]]) { put("platform-bench", u, v - 0.4, PI); put("platform-bench", u, v + 0.4, 0); }
       // A row of trolleys nobody has claimed, and one somebody has.
       for (let i = 0; i < 5; i++) put("luggage-cart", 78.6, 21 + i * 0.95, -PI / 2, 1, 0, i); put("luggage-cart", 57.2, -6, PI + 0.3, 1, 0, 1); put("luggage-cart", 47.5, -18, 2.8, 1, 0, 2);

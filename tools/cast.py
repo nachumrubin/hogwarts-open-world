@@ -124,6 +124,10 @@ if "hands" in who:  # hands that rest on the cloth: told apart by their light co
     part = pieces(hand); big = np.bincount(part[hand], minlength=count); hand &= big[part] > 40
     border = np.where(y < box["top"], np.where(hand, 0, 9), border); mixed = hand[W].any(1) & ~hand[W].all(1) & (y[W].max(1) < box["top"]); F, W = F[~mixed], W[~mixed]; print("hands", hand.sum(), "cut", mixed.sum())
     edge = np.unique(np.sort(np.r_[W[:, :2], W[:, 1:], W[:, ::2]], 1), axis=0); edge = edge[edge[:, 0] != edge[:, 1]]; touch = coo_matrix((np.ones(2 * len(edge)), (np.r_[edge[:, 0], edge[:, 1]], np.r_[edge[:, 1], edge[:, 0]])), (count, count)).tocsr(); touch = diags(1 / np.maximum(1, np.asarray(touch.sum(1)).ravel())) @ touch
+if "cut" in who:  # sleeves that have grown together with the coat below this height
+    out_ = (side > border) & (y < pit[1] - 0.05); mixed = out_[W].any(1) & ~out_[W].all(1) & (y[W].max(1) < who["cut"]); F, W = F[~mixed], W[~mixed]; print("cut", mixed.sum())
+    e_ = np.r_[W[:, :2], W[:, 1:]]; lot = connected_components(coo_matrix((np.ones(len(e_)), (e_[:, 0], e_[:, 1])), (count, count)), False)[1][W[:, 0]]; keep = (np.bincount(lot)[lot] > 160) | (y[W].min(1) > who["cut"]); print("scraps", (~keep).sum()); F, W = F[keep], W[keep]
+    edge = np.unique(np.sort(np.r_[W[:, :2], W[:, 1:], W[:, ::2]], 1), axis=0); edge = edge[edge[:, 0] != edge[:, 1]]; touch = coo_matrix((np.ones(2 * len(edge)), (np.r_[edge[:, 0], edge[:, 1]], np.r_[edge[:, 1], edge[:, 0]])), (count, count)).tocsr(); touch = diags(1 / np.maximum(1, np.asarray(touch.sum(1)).ravel())) @ touch
 skirt = np.zeros(count, bool); skirt[weld[PART == 1]] = True
 low = (y < waist) & (side < border) & ~skirt; clear = low & (y < who["robe"]["clear"]); part = pieces(clear); legs = set(part[clear & (y < LEVEL[3] - 0.12)])
 bare = np.zeros(count, bool); bare[weld[PART == 3]] = True
@@ -159,14 +163,16 @@ if who.get("held"): arm = arm * 0  # arms that keep their pose: hands on the hip
 f, h, g, t = past(1, -0.07, 0.07), past(2, -0.025, 0.025), past(3, -0.02, 0.02), past(4, -0.015, 0.015)
 tx, tz = who["thumb"]; thumb = ramp(tz - 0.008, tz + 0.01, z) * ramp(tx + 0.006, tx - 0.006, side) * h * (y < A[2][1] - 0.03)
 for name, w in (("Arm", 1 - f), ("Forearm", f * (1 - h)), ("Hand", f * h * (1 - g) * (1 - thumb)), ("Fingers", h * g * (1 - t) * (1 - thumb)), ("Tips", h * g * t * (1 - thumb)), ("Thumb", h * thumb)): add(name, arm * w, True)
+far_ = side > who.get("raised", 9)  # hands held up beside the face go with the shoulders, not with the head
 trunk = (1 - arm) * ~leg * ~robe * ~skirt; JY = {n: who["joints"][n][1] for n in TREE}
-hips, s1, s2, chest, neck = stack(y, [(JY["Spine1"] - 0.02, 0.09), (JY["Spine2"] - 0.01, 0.07), (JY["Chest"] - 0.01, 0.07), (JY["Neck"] + 0.015, 0.03)])
+hips, s1, s2, chest, neck = stack(np.where(far_, np.minimum(y, JY["Neck"] - 0.05), y), [(JY["Spine1"] - 0.02, 0.09), (JY["Spine2"] - 0.01, 0.07), (JY["Chest"] - 0.01, 0.07), (JY["Neck"] + 0.015, 0.03)])
 # The jaw goes with the head, so the neck gives way along a slope.
 head = ramp(who["jaw"], who["jaw"] + 0.05, y + 0.55 * z) * (y > JY["Neck"] - 0.02)
 if "curls" in who:  # a bob hangs beside the neck, and turns with the head
     head = np.maximum(head, ramp(who["curls"], who["curls"] + 0.012, y) * ramp(0.075, 0.09, np.hypot(x, np.minimum(0, z + 0.0) * 1.15)) * (z < 0.06))
 head = np.where(np.isin(np.arange(count), weld[PART == 4]), 1.0, head)  # a bun
 if "cowl" in who: head = head * ramp(who["cowl"] + 0.05, who["cowl"], side)  # a hood turns with the head, but the cape below it lies on the shoulders
+head = np.where(far_, 0, head)
 collar = ramp(0.05, 0.17, side) * 0.5 * (y > JY["Chest"]) * (y < JY["Neck"] + 0.02)
 for name, w in (("Hips", hips), ("Spine1", s1), ("Spine2", s2), ("Neck", neck)): add(name, trunk * w * (1 - head))
 add("Chest", trunk * chest * (1 - collar) * (1 - head)); add("Clavicle", trunk * chest * collar * (1 - head), True); add("Head", trunk * head)

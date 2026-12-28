@@ -32,10 +32,12 @@ export function travellers(root) {
   let n = 0;
   const join = (o) => people.push({ id: n++, state: 0, yaw: 0, want: 0, pace: 1.2, ...o });
   seeded(7731, () => {
-    for (const lane of LANES) for (let k = 0; k < 2; k++) { const kind = ["shopkeeper", "villager", "granny", "villager"][n % 4], pace = kind === "granny" ? 0.8 : range(1.1, 1.45); join({ muggle: kind, pace, go: walker(lane, pace, rand()) }); }
+    for (const lane of LANES) for (let k = 0; k < 2; k++) { const kind = n === 9 ? "guard" : ["shopkeeper", "villager", "granny", "villager"][n % 4], pace = kind === "granny" ? 0.8 : range(1.1, 1.45); join({ muggle: kind, pace, go: walker(lane, pace, rand()) }); }
     // Waiting, asking the way, and reading the board.
     for (const [u, v, yaw] of [[45.6, 12, -PI / 2], [46.6, 12.4, -PI / 2], [45.6, 19, -PI / 2], [76.4, 13.4, PI / 2], [59, 10.6, PI], [61.2, 11.4, PI], [57.6, 12.6, PI - 0.2], [56, -26, -PI / 2], [64, -38, PI / 2], [46, 48, PI], [56.4, 7, 2.6]]) join({ muggle: ["villager", "shopkeeper", "granny"][n % 3], u, v, yaw, want: yaw });
-    for (const [u, v, count] of FAMILIES) for (let k = 0; k < count; k++) { const a = (k / count) * 2 * PI + range(0, 0.8), r = 0.6 + count * 0.1; join({ wizard: k ? 4 * n : 4 * n + 1 + (n % 3), u: u + sin(a) * r, v: v + cos(a) * r, yaw: a + PI, want: a + PI }); }
+    // The guards: one by the barrier, one at the gates, and one who sees the Express off.
+    for (const [u, v, yaw] of [[57.2, 5.4, 0.5], [70.6, 31, 0.3], [-3.4, -8.5, -PI / 2]]) join({ muggle: "guard", u, v, yaw, want: yaw });
+    for (const [u, v, count] of FAMILIES) for (let k = 0; k < count; k++) { const a = (k / count) * 2 * PI + range(0, 0.8), r = 0.6 + count * 0.1; join({ mother: k === 0 && count > 2, wizard: k ? 4 * n : 4 * n + 1 + (n % 3), u: u + sin(a) * r, v: v + cos(a) * r, yaw: a + PI, want: a + PI }); }
     for (const lane of PLATFORM) for (let k = 0; k < 3; k++) { const pace = range(1, 1.5); join({ wizard: 4 * n, pace, go: walker(lane, pace, rand()) }); }
   });
   let word = 4, rung = 0, announce = performance.now() / 1000 + 5;
@@ -47,7 +49,7 @@ export function travellers(root) {
         const moving = !!q.go?.(t, q), x = TRACK + q.u, z = END + q.v, d = hypot(x - p.x, z - p.z), here = (p.x < TRACK + 24) === (q.u < 24);
         if (!q.state && d < 95 && here) {
           q.state = 1;
-          (q.muggle ? loadPerson(q.muggle).then((make) => () => make(q.id, { house: "Gryffindor", hair: 0, coat: COATS[(q.id * 5) % 8], skin: [0, 1, 4, 2, 0, 3][q.id % 6], eyes: ["brown", "blue", "hazel", "grey"][q.id % 4], scale: 0.95 + ((q.id * 7) % 9) * 0.012 })) : loadVillagers().then((make) => () => make(q.wizard, undefined)))
+          (q.muggle ? loadPerson(q.muggle).then((make) => () => make(q.id, { house: "Gryffindor", hair: 0, coat: COATS[(q.id * 5) % 8], skin: [0, 1, 4, 2, 0, 3][q.id % 6], eyes: ["brown", "blue", "hazel", "grey"][q.id % 4], scale: 0.95 + ((q.id * 7) % 9) * 0.012 })) : q.mother ? loadPerson("witchmother").then((make) => () => make(q.id, { house: "Gryffindor", hair: 0, skin: 0, eyes: "brown", scale: 0.97 + (q.id % 5) * 0.012 })) : loadVillagers().then((make) => () => make(q.wizard, undefined)))
             .then((make) => { q.make = make; }).catch(() => { q.state = 0; });
         }
         if (q.make && !q.body && !admitted++) { q.body = q.make(); root.add(q.body.actor); q.body.pose(0, false, false, 0, 1, "Idle"); }
@@ -60,7 +62,7 @@ export function travellers(root) {
         q.body.pose(dt, moving, false, t + q.id, q.pace, moving ? undefined : (t + q.id * 3) % 43 < 3.2 ? "Greet" : chat ? "Talk" : "Idle");
       }
       if (close.length && t > word) {
-        const q = close[Math.floor(Math.random() * close.length)], who = q.muggle ?? (q.wizard % 4 ? ["shopkeeper", "granny", "villager"][q.wizard % 4 - 1] : voiceOf(q.wizard)), said = speak(who, q.muggle ? "muggle" : "farewell", { x: TRACK + q.u, y: FLOOR + 1.5, z: END + q.v });
+        const q = close[Math.floor(Math.random() * close.length)], who = q.muggle === "guard" ? "shopkeeper" : q.muggle ?? (q.mother ? "villager" : q.wizard % 4 ? ["shopkeeper", "granny", "villager"][q.wizard % 4 - 1] : voiceOf(q.wizard)), said = speak(who, q.muggle && q.u > 24 ? "muggle" : "farewell", { x: TRACK + q.u, y: FLOOR + 1.5, z: END + q.v });
         word = t + (said?.long ?? 2) + 2 + Math.random() * 4; q.says = t + (said?.long ?? 0);
       }
       // The voice from the loudspeakers.

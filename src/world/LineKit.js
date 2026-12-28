@@ -156,6 +156,16 @@ function dress(o, kind, which) {
     const m = new T.MeshStandardMaterial({ map: o.geometry.attributes.color ? null : o.material.map, vertexColors: !!o.geometry.attributes.color, roughness: 0.8, side: kind === "owlcage" ? T.DoubleSide : T.FrontSide });
     if (m.map) m.map.anisotropy = 4;
     m.color.set(...[LIGHTER[kind] ?? 1].flat().concat(LIGHTER[kind] ?? 1, LIGHTER[kind] ?? 1).slice(0, 3));
+    if (kind.startsWith("commuter")) {
+      // Somebody standing about is never quite still.
+      m.onBeforeCompile = (s) => {
+        s.uniforms.waiting = clock;
+        s.vertexShader = "uniform float waiting;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+ {float who=instanceMatrix[3].x*2.3+instanceMatrix[3].z,k=position.y*position.y;transformed.x+=.008*k*sin(waiting*.6+who);transformed.z+=.005*k*sin(waiting*.9+who*1.7);
+ float a=smoothstep(1.42,1.56,position.y)*(.3*smoothstep(-.2,.5,sin(waiting*.31+who))-.15);transformed.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*transformed.xz;}`);
+      };
+      m.customProgramCacheKey = () => "waiting";
+    }
     const g = GRAZE[kind];
     if (g) {
       m.onBeforeCompile = (s) => {
