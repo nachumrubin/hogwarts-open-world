@@ -54,7 +54,7 @@ export function encounters(p, audio) {
     flights(p);
     let near = game.update(p);
     let choice = wild.update(dt, p, speed);
-    for (const { calls } of [wild.fauna, wild.woods.flora, wild.goose, wild.lake, wild.beast, wild.buck])
+    for (const { calls } of [wild.fauna, wild.woods.flora, wild.goose, wild.stock, wild.lake, wild.beast, wild.buck])
       for (const c of calls.splice(0)) c.foot ? audio.creature(p, c, c.kind) : audio.voice(p, c, c.kind);
     if (post(p)) choice = "post";
     action = near ? (p.watch ? "return" : "match") : choice;

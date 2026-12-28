@@ -1,6 +1,7 @@
 import { sheltered } from "./world/LineLand";
 import { height, clamp, cos, sin, hypot, smooth, max } from "./land";
 import { brookDistance } from "./world/VillageLand";
+import { streamX } from "./world/layout";
 import { openness } from "./world/SanctuaryLand";
 import { gloom } from "./world/HollowLand";
 import { tavern } from "./tavern";
@@ -172,6 +173,9 @@ export function ambience() {
     if (hub) street(hub * awake, sheltered(p.x, p.z) ? 2600 : 4200); else street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
     const gust = 0.75 + 0.25 * sin(t * 0.43) + 0.2 * sin(t * 1.13 + 2);
     rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0042) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);
+    // The Highland burn is loud down in its gorge.
+    burn ??= bed(1250, 0.5, "bandpass");
+    burn(sub || room || p.z > 200 || p.z < -680 ? 0 : 0.17 * smooth(34, 3, Math.abs(p.x - streamX(p.z))) * smooth(26, 2, under), 1050 + 380 * smooth(9, 0, under));
     if (sub || room || p.z > 4500) return;
     if (t > bird) {
       const far = smooth(90, 5, under) * 0.7 + 0.3, pan = Math.random() * 1.8 - 0.9, quiet = p.weather === "Rain" ? 0.3 : 1;
@@ -191,7 +195,7 @@ export function ambience() {
     if (t > tune) { music(h, winter); tune = t + 34 + Math.random() * 30; }
     if (fullMoon() && (h > 20.5 || h < 5) && t > howl) { howl = t + 24 + Math.random() * 40; voice(p, { x: -930, y: 60, z: -330, far: true }, "howl"); }
   }
-  let struckHour = null;
+  let struckHour = null, burn = null;
   // A few quiet bars on a harp over a held chord. Written here as steps of a scale, never the same twice.
   function music(h, winter) {
     const night = h < 6 || h > 19.5, root = night ? 146.8 : winter > 0.4 ? 164.8 : 174.6, scale = night || winter > 0.4 ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 6, 7, 9, 11], pitch = (n) => root * 2 ** ((scale[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7)) / 12);
@@ -486,12 +490,39 @@ export function ambience() {
     pub?.update(near, panFor(p, at.x, at.z) * smooth(1, 9, d) * 0.8, at.voices, at.music);
   }
   // Animals of the forest, heard from much farther than the footfalls above.
+  // Plucked strings, one after another: a bright start that dies away.
+  function strum(p, at, strings, loud = 1, gap = 0.02) {
+    if (!enabled || ctx.state !== "running") return;
+    const d = hypot(at.x - p.x, at.y - p.y, at.z - p.z), v = 0.075 * loud * smooth(62, 2.5, d), pan = panFor(p, at.x, at.z) * smooth(0.5, 7, d) * 0.8;
+    if (v < 0.0008 || p.y < 0) return;
+    strings.forEach((f, j) => { const s = j * gap; note(f, 0.85, v, 0.9995, s, pan, 0.003); note(f * 2.003, 0.42, v * 0.42, 0.9995, s, pan, 0.002); note(f * 3.01, 0.16, v * 0.2, 1, s, pan, 0.002); puff(f * 4, 0.03, v * 0.8, pan, s, 1.2, 0.002); });
+  }
   function voice(p, pos, kind) {
     if (!enabled) return;
     const d = hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z), pan = panFor(p, pos.x, pos.z) * smooth(0, 6, d);
     const v = smooth(kind === "squeak" ? 30 : 68, 4, d);
     if (v < 0.01 && !(pos.far && (d < 250 || kind === "howl"))) return;
-    if (kind === "caw") {
+    if (kind === "giggle") { const f = 520 + Math.random() * 260, n = 5 + Math.floor(Math.random() * 4); for (let j = 0; j < n; j++) { note(f * (1.12 - j * 0.035), 0.085, 0.07 * v, 0.8, j * 0.125, pan, 0.012); puff(f * 2.4, 0.07, 0.12 * v, pan, j * 0.125, 2, 0.01); } }
+    else if (kind === "croak") { for (let j = 0; j < 7; j++) rasp(150 - j * 4, 0.035, 0.45 * v, pan, j * 0.045); }
+    else if (kind === "sweep") puff(2600, 0.3, 0.11 * v, pan, 0, 0.6, 0.09);
+    else if (kind === "chill") { for (const [j, f] of [311, 466, 622, 659].entries()) note(f, 2.6, 0.04 * v, 0.94, j * 0.16, clamp(pan + (j - 1.5) * 0.2, -1, 1), 0.9); puff(700, 2.2, 0.16 * v, pan, 0.1, 0.8, 0.9); }
+    else if (kind === "plop") { puff(420, 0.13, 0.5 * v, pan, 0, 1.4, 0.004); puff(1900, 0.24, 0.16 * v, pan, 0.03, 0.7, 0.01); }
+    else if (kind === "swallows") { for (let j = 0; j < 16; j++) note(3300 + Math.random() * 1500, 0.07, 0.03 * v, 0.8 + Math.random() * 0.5, j * 0.13 + Math.random() * 0.08, clamp(pan + Math.random() - 0.5, -1, 1), 0.008); }
+    else if (kind === "stampede") {
+      // Many hooves, near at first and then away over the hill.
+      for (let j = 0; j < 46; j++) { const at = j * 0.062 + Math.random() * 0.05, k = v * (1 - j / 52); puff(90 + Math.random() * 70, 0.12, 0.62 * k, clamp(pan + (Math.random() - 0.5) * 0.6, -1, 1), at, 1.6, 0.005); if (j % 3 === 0) puff(700, 0.07, 0.13 * k, pan, at, 1, 0.004); }
+    } else if (kind === "baa" || kind === "bleat") {
+      const f = (kind === "baa" ? 270 : 350) + Math.random() * 80, n = kind === "baa" ? 11 : 8;
+      for (let j = 0; j < n; j++) rasp(f * (1 + 0.06 * sin(j * 2.6)) * (1 - 0.012 * j), 0.075, 0.3 * v * sin(((j + 1) / (n + 1)) * 3.14), pan, j * 0.062);
+    } else if (kind === "moo") {
+      const f = 118 + Math.random() * 28; for (let j = 0; j < 14; j++) rasp(f * (1 + 0.16 * sin((j / 13) * 2.4)), 0.16, 0.42 * v * sin(((j + 1) / 15) * 3.14), pan, j * 0.095);
+    } else if (kind === "bark") {
+      for (const at of Math.random() < 0.5 ? [0] : [0, 0.42]) { rasp(240 + Math.random() * 60, 0.16, 0.5 * v, pan, at); puff(520, 0.14, 0.5 * v, pan, at, 1.2, 0.01); }
+    } else if (kind === "flames") {
+      puff(300, 1.5, 0.4 * v, pan, 0, 0.5, 0.3); for (let j = 0; j < 14; j++) puff(1300 + Math.random() * 2200, 0.035, 0.3 * v, clamp(pan + (Math.random() - 0.5) * 0.4, -1, 1), Math.random() * 1.6, 3, 0.003);
+    } else if (kind === "poof") {
+      puff(640, 0.3, 0.5 * v, pan, 0, 0.6, 0.02); [880, 1175, 1480, 1976].forEach((f, j) => note(f, 0.5, 0.03 * v, 1.06, 0.03 + j * 0.05, pan, 0.006));
+    } else if (kind === "caw") {
       const f = 430 + Math.random() * 120, n = 1 + Math.floor(Math.random() * 3);
       for (let j = 0; j < n; j++) rasp(f, 0.26 + Math.random() * 0.1, 0.8 * v, pan, j * 0.42);
     } else if (kind === "hoot") {
@@ -596,7 +627,7 @@ export function ambience() {
     meter.getFloatTimeDomainData(v);
     return Math.sqrt(v.reduce((s, x) => s + x * x, 0) / v.length);
   }
-  return {
+  return { strum,
     toggle,
     update,
     event,

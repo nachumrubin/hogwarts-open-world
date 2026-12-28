@@ -7,6 +7,7 @@ import { roomAt } from "../castle/Frame";
 import { nearTree } from "../world/WorldPopulator";
 import { waterLevelAt } from "../world/layout";
 import { floorAt } from "./PlayerController";
+import { alarms } from "../alarms";
 import { glim, glimHue, struck } from "./glim";
 
 const { sin, cos, PI, min, max, random, hypot, exp } = Math;
@@ -17,6 +18,7 @@ export const SPELLS = [
   { name: "Aguamenti", say: "Aguamenti!", hue: 0x8fd0ff, icon: "≈" },
   { name: "Wingardium Leviosa", short: "Leviosa", say: "Wingardium Leviosa!", hue: 0xffe08a, icon: "❧" },
   { name: "Expecto Patronum", short: "Patronus", say: "Expecto Patronum!", hue: 0xbfe0ff, icon: "☾" },
+  { name: "Transfiguration", short: "Transfigure", say: "Verto!", hue: 0xc58bff, icon: "✦" },
 ];
 
 // ---- sparks: one cloud of points for every spell
@@ -82,27 +84,32 @@ export function wands(p, audio, say) {
     return hit(q.x, q.y, q.z, 0.05) || nearTree(q.x, q.z, (t, d) => t.type !== "deadfall" && d < t.r ** 2 && q.y < t.y + t.h) || !!roomAt(q.x, q.y, q.z) !== !!roomAt(p.x, p.y, p.z);
   }
   // The first thing in the way of where the player is looking.
+  let solid = false;
   function target(far) {
+    solid = true;
     camera.getWorldDirection(a); b.copy(camera.position);
     const start = b.distanceTo(state.tip);
-    for (let d = start + 0.6; d < far; d += 0.3) { const q = V().copy(camera.position).addScaledVector(a, d); if (touching(q)) return q; }
+    for (let d = start + 0.6; d < far; d += 0.3) { const q = V().copy(camera.position).addScaledVector(a, d); if (touching(q) || self.work?.touches(q)) return q; }
+    solid = false;
     return V().copy(camera.position).addScaledVector(a, far);
   }
   function burst(at, hue, n = 46, speed = 5) { for (let i = 0; i < n; i++) dust.add(at, wild(speed), { hue, life: 0.35 + random() * 0.6, s: 0.1 + random() * 0.12, fall: 5, drag: 2.2, floor: at.y - 3 }); }
   function release() {
     const s = SPELLS[state.spell], tip = V().copy(state.tip);
     if (s.name === "Expecto Patronum") return patronus(tip);
-    const to = target(s.name === "Stupefy" ? 60 : 24), d = to.distanceTo(tip);
+    if (s.name === "Wingardium Leviosa" && self.work?.fling(camera.getWorldDirection(a))) return;
+    const to = target({ Stupefy: 60, Transfiguration: 40 }[s.name] ?? 24), d = to.distanceTo(tip);
     if (s.name === "Wingardium Leviosa") {
+      const caught = self.work?.hit(s.name, to, dust, camera.position, solid);
       const ground = floorAt(to.x, to.z, to.y + 0.5);
-      float = { at: V(to.x, max(ground, to.y - 1.5), to.z), t: 0 };
+      if (!caught) float = { at: V(to.x, max(ground, to.y - 1.5), to.z), t: 0 };
       for (let i = 0; i < 40; i++) dust.add(tip, V().copy(to).sub(tip).multiplyScalar(0.9 + random() * 0.5).add(wild(1.4)), { hue: s.hue, life: 0.9, s: 0.09, drag: 0.4 });
       Object.assign(struck, { x: to.x, y: to.y, z: to.z, t: clock.value, spell: s.name });
       return;
     }
-    if (s.name === "Aguamenti") return void bolts.push({ s, jet: 1.7, to });
+    if (s.name === "Aguamenti") return void bolts.push({ s, jet: 1.7, to, wet: 0 });
     const v = V().copy(to).sub(tip).normalize().multiplyScalar(s.name === "Stupefy" ? 44 : 26);
-    bolts.push({ s, at: tip, v, left: d / v.length(), to });
+    bolts.push({ s, at: tip, v, left: d / v.length(), to, solid });
   }
   function patronus(tip) {
     const yaw = p.yaw;
@@ -135,7 +142,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
     }
   }
   const self = {
-    state,
+    state, dust,
     light(on = !state.lit) {
       if (p.ride || p.watch) return;
       state.lit = on;
@@ -198,6 +205,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
         const o = bolts[i];
         if (o.jet) {
           o.jet -= dt;
+          if (!o.wet && o.jet < 1) { o.wet = 1; self.work?.hit("Aguamenti", o.to, dust); }
           for (let k = 0; k < 7; k++) dust.add(state.tip, V().copy(o.to).sub(state.tip).normalize().multiplyScalar(11 + random() * 2).add(wild(0.7)).addScaledVector(up, 1.4), { hue: k % 3 ? 0x5a9fd0 : 0xd8f0ff, life: 1.3, s: 0.09, fall: 9.8, drag: 0.1, floor: floorAt(o.to.x, o.to.z, p.y) + 0.04 });
           if (o.jet <= 0) { bolts.splice(i, 1); for (const f of fires) if (hypot(f.at.x - o.to.x, f.at.z - o.to.z) < 4) f.left = min(f.left, 0.3); }
           continue;
@@ -211,6 +219,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
         o.to.addScaledVector(o.v, -0.15 / o.v.length());
         burst(o.to, o.s.hue); shineAt(o.to, o.s.hue, 9);
         audio.voice(p, o.to, o.s.name === "Stupefy" ? "zap" : "kindle");
+        self.work?.hit(o.s.name, o.to, dust, camera.position, o.solid);
         Object.assign(struck, { x: o.to.x, y: o.to.y, z: o.to.z, t, spell: o.s.name });
         if (o.s.name === "Incendio" && o.to.distanceTo(state.tip) < 22) fires.push({ at: o.to, left: p.weather === "Rain" ? 1.6 : 5 });
       }
@@ -249,6 +258,8 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
         shineAt(a.copy(at).setY(at.y + 1.2), 0xa8d0ff, 5.5 * power);
         if (k > LONG) { beacon = null; if (friend?.rig) friend.rig.visible = false; }
       }
+      alarms.light = roomAt(p.x, p.y, p.z) ? 0 : state.shine;
+      self.work?.update(dt, dust, shineAt, camera.position, camera.getWorldDirection(forward));
       dust.update(dt, innerHeight * 1.0 * (globalThis.devicePixelRatio > 1 ? 1.2 : 1));
     },
   };

@@ -143,7 +143,7 @@ function halt(z) {
     for (const k of [-12, 12]) { const e = easel(X(s * 6.6), BED + 1.05, z + k, s > 0 ? -PI / 2 : PI / 2); e.box(plain, 0x35543f, 0, 0.45, 0, 2.4, 0.08, 0.5); e.box(plain, 0x35543f, 0, 0.85, -0.28, 2.4, 0.5, 0.07); for (const a of [-1, 1]) e.box(plain, 0x2a2d2c, a, 0.22, 0, 0.09, 0.45, 0.5); e.cyl(plain, 0x26452f, 3, 1.7, 0, 0.06, 3.4, 0.7, 7); e.ball(lit, 0xffdf9c, 3, 3.5, 0, 0.42); }
     fence(s * 8.3, z - 32, z + 32);
   }
-  models.place("country-station", X(16.6), soil(16.6, z) + 0.2, z, -PI / 2); models.place("station-clock", X(-6.4), BED + 1.05, z - 6, PI / 2, 0.9);
+  models.place("country-station", X(16.6), soil(16.6, z) - 0.55, z, -PI / 2); models.place("station-clock", X(-6.4), BED + 1.05, z - 6, PI / 2, 0.9);
   // The footbridge.
   const f = z + 26; for (const s of [-1, 1]) for (const q of [-1, 1]) box(plain, 0x35543f, X(s * 6.6), BED + 3.9, f + q * 0.9, 0.24, 6, 0.24); box(plain, 0x4c5d52, X(0), BED + 6.8, f, 14.4, 0.2, 2); for (const q of [-1, 1]) box(plain, 0x35543f, X(0), BED + 7.5, f + q, 14.4, 1.2, 0.08);
 }

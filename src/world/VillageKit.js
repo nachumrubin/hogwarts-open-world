@@ -90,7 +90,7 @@ export function villageKit(renderer) {
     const box = new T.Box3().setFromBufferAttribute(parts[0].geometry.getAttribute("position")), size = box.getSize(new T.Vector3()).multiplyScalar(unit);
     for (const it of items) {
       const e = it.m.elements;
-      Object.assign(it, { x: e[12], y: e[13] + size.y * 0.5, z: e[14], r: size.length() * 0.55 * it.big });
+      Object.assign(it, { key: name, foot: e[13], x: e[12], y: e[13] + size.y * 0.5, z: e[14], r: size.length() * 0.55 * it.big });
       it.m.multiply(grow);
     }
     parts.forEach((part, level) => {
@@ -150,6 +150,12 @@ export function villageKit(renderer) {
     pictures.dispose();
     root.userData.ready = true;
   }
+  // A barrel within reach, which can be hidden while something else stands there.
+  function near(x, y, z, r) {
+    const kind = kinds.find((k) => k.levels && k.items[0]?.key === "wooden_barrel"); let best = null;
+    for (const it of kind?.items ?? []) { const d = Math.hypot(it.x - x, it.z - z); if (d < r && Math.abs(it.y - y) < 1.4 && !it.away) { r = d; best = it; } }
+    return best && { x: best.x, y: best.foot, z: best.z, hide(on) { best.keep ??= best.m.clone(); best.away = on; best.m.copy(best.keep); if (on) best.m.scale(new T.Vector3(1e-4, 1e-4, 1e-4)); for (const l of kind.levels) l.last = "again"; from.set(1e9, 0, 0); } };
+  }
   function update(distance) {
     root.visible = distance < 1500;
     if (!root.visible) return;
@@ -198,5 +204,5 @@ export function villageKit(renderer) {
       }
     }
   }
-  return { put, load, update, root };
+  return { put, load, update, root, near };
 }

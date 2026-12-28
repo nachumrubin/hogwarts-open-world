@@ -1,3 +1,11 @@
+import { clouds } from "./world/Clouds";
+import { airborne } from "./world/Airborne";
+import { balance } from "./player/Balance";
+import { spellwork } from "./player/SpellWork";
+import { pranks } from "./Pranks";
+import { marvels } from "./Marvels";
+import { chills } from "./Ghosts";
+import { alarm, hush } from "./alarms";
 import { shadeAt, wood, bog, moor } from "./world/WoodLand";
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
@@ -43,7 +51,7 @@ import {
   rand,
   seeded,
 } from "./land";
-import { sky, terrain, lake, skyPower, fill } from "./air";
+import { sky, terrain, lake, skyPower, fill, veil } from "./air";
 import { castle } from "./castle";
 import { nature } from "./nature";
 import { hud, toast, $ } from "./hud";
@@ -128,11 +136,12 @@ boostButton.onpointerdown = () => { setBoost(!touchBoost); };
 boostButton.onclick = (e) => {
   if (e.detail === 0) setBoost(!touchBoost);
 };
-const recoil = new T.Vector2();
+const recoil = new T.Vector2(), poise = balance();
 let shake = 0;
 function travel(index) {
   tree.reset();
   recoil.set(0, 0);
+  poise.clear();
   shake = 0;
   setBoost(false);
   p.landing = p.climb = null;
@@ -352,7 +361,7 @@ function move(dt) {
   const aim = auto ? auto.spin : clamp(keyTurn + (p.fly || p.beak && !p.climb ? b : 0), -1, 1) * (p.beak ? 1.35 : 1.64);
   // A broom leans into a turn and out of it again. It does not snap round.
   swing = p.fly && !auto ? swing + (aim - swing) * (1 - Math.exp(-dt * 6.5)) : aim;
-  const turnRate = swing;
+  const turnRate = swing * poise.grip;
   p.yaw += dt * turnRate;
   if (thumb && (!p.ride || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
@@ -384,6 +393,7 @@ function move(dt) {
   dx += recoil.x * (1 - decay);
   dz += recoil.y * (1 - decay);
   recoil.multiplyScalar(decay);
+  const rushing = p.fly && !auto && !p.beak && abs(speed) > 30 ? abs(speed) * dt : 0;
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
     let x = clamp(p.x + dx / steps, -1249, 1249),
@@ -409,8 +419,13 @@ function move(dt) {
     // A way that proves blocked is planned again from here.
     if (p.landing.time > 40 || p.landing.stuck > 5) p.landing = plan(p, 0) || p.landing;
   }
+  // Into a trunk or a wall at full tilt.
+  if (rushing && hypot(p.x - wasX, p.z - wasZ) < rushing * 0.3 && poise.fall(p.flightBank)) {
+    recoil.set(-sin(p.yaw), cos(p.yaw)).multiplyScalar(3.4); speed *= 0.1; tumble();
+  }
   if (p.fly && !p.landing && grounded(p.x, p.y, p.z)) land("Tangled canopy  ·  Landing");
   const floor=floorAt(p.x,p.z,p.y)+1.72;
+  const climbing = vertical;
   if (p.ride) {
     speed = side = 0;
   } else if (p.fly) {
@@ -419,6 +434,7 @@ function move(dt) {
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
     const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;
+    if (poise.left > 0) { vertical += (-11 * Math.min(1, poise.left) - vertical) * (1 - Math.exp(-dt * 5)); speed += (13 - speed) * (1 - Math.exp(-dt * 2.6)); }
     if (auto) vertical += (auto.climb - vertical) * (1 - Math.exp(-dt * 5));
     const y = clamp(p.y + vertical * dt, auto ? floor - 0.02 : max(clearance, floor + (p.beak ? 0.7 : 0.42)), 510);
     if (!hit(p.x, y, p.z)) p.y = y;
@@ -440,6 +456,13 @@ function move(dt) {
       p.y + max(-19 * dt, (target - p.y) * (1 - Math.exp(-15 * dt))),
     );
   }
+  if (p.fly && !p.beak && !auto && !p.watch) {
+    const news = poise.update(dt, clock.value, { speed, turn: turnRate + (dt > 0 ? pointerTurn / dt : 0) * 0.6, heave: dt > 0 ? (vertical - climbing) / dt : 0 });
+    if (news === "wobble") { toast("The broom is shaking · Ease off"); audio.voice(p, camera.position, "creak"); }
+    else if (news === "fall") tumble();
+    else if (news === "caught") toast("Got it! That was close");
+  } else poise.clear();
+  p.flightRoll = poise.roll; p.falling = poise.left > 0 ? poise.wobble : 0;
   if (dt > 0) {
     const pitch = p.fly
       ? clamp(Math.atan2(vertical, 17 + Math.abs(speed) * 0.45), -0.51, 0.47)
@@ -483,7 +506,7 @@ function move(dt) {
     p.z,
   );
   if (!roomAt(p.x,p.y,p.z)) camera.position.y=Math.max(camera.position.y,height(p.x,p.z)+.5);
-  camera.rotation.set(p.pitch, -p.yaw, p.fly ? -p.flightBank * 0.15 : 0, "YXZ");
+  camera.rotation.set(p.pitch, -p.yaw, p.fly ? -p.flightBank * 0.15 - (poise.left > 0 ? 0.32 * sin(poise.roll) : poise.roll * 0.12) : 0, "YXZ");
   if (shake) camera.rotateZ(0.19 * shake * sin(shake * 58));
   const f =
     (p.dining ? 71 : camera.aspect < 1 ? 72 : 54) +
@@ -493,6 +516,10 @@ function move(dt) {
     camera.updateProjectionMatrix();
   }
 }
+function tumble() {
+  shake = 0.5; toast("You lose your balance!");
+  audio.voice(p, camera.position, "swish"); audio.voice(p, camera.position, "thud"); alarm(p.x, p.z, 45);
+}
 const haunt = shriekingShack();
 const audio = ambience(), tree = createWillow(audio);
 travel(0);
@@ -501,8 +528,10 @@ const dive = depths(),
   mount = broom(),
   population = life(),
   play = playtime();
-const moments = encounters(p, audio);
+const moments = encounters(p, audio), cumulus = clouds(), aloft = airborne();
 const magic = wands(p, audio, toast);
+const japes = pranks(magic.dust, aloft.dust), wonders = marvels(audio);
+magic.work = spellwork(p, audio, toast, { stock: moments.wild.stock, wild: moments.wild.woods.wild, village: hogsmeade.things, aloft });
 {
   const lamp = $("#lumos"), cast = $("#cast"), pick = $("#spell");
   const label = () => { const s = SPELLS[magic.state.spell]; cast.firstChild.data = s.icon; $("#spellName").textContent = s.short ?? s.name; cast.ariaLabel = `Cast ${s.name} (Q)`; };
@@ -515,7 +544,7 @@ const magic = wands(p, audio, toast);
     if (e.code === "KeyL") light();
     if (e.code === "KeyQ") magic.cast();
     if (e.code === "KeyZ") next();
-    if (/^Digit[1-5]$/.test(e.code)) next(+e.code.at(-1) - 1);
+    if (/^Digit[1-6]$/.test(e.code)) next(+e.code.at(-1) - 1);
   });
   label();
 }
@@ -559,6 +588,11 @@ function draw(t = performance.now()) {
   play.update(dt, p);
   audio.update(dt, p, hypot(speed, side), moments.wild.stalker);
   moments.update(dt, hypot(speed, side));
+  japes.update(dt, p); wonders.update(dt, p, aloft.dust);
+  for (const c of chills.splice(0)) { audio.voice(p, c, c.kind); if (c.say) toast(c.say); }
+  for (const c of japes.calls.splice(0)) audio.voice(p, c, c.kind);
+  aloft.update(dt, p, hypot(speed, side)); hush(dt);
+  for (const c of aloft.calls.splice(0)) audio.voice(p, c, c.kind);
   updateHud();
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
@@ -583,6 +617,7 @@ function draw(t = performance.now()) {
     scene.fog.density += dread * (0.012 + 0.01 * (1 - day.value));
     scene.fog.color.lerp(murk.setRGB(0.012 + 0.052 * day.value, 0.018 + 0.066 * day.value, 0.021 + 0.06 * day.value), dread * 0.95);
   }
+  cumulus.update(dt, p); veil.value = cumulus.inside;
   // Highland air: thin, cold and pale about the village streets.
   keeper.update(dt, p);
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
@@ -618,6 +653,7 @@ if (import.meta.env.DEV)
     fly,
     travel,
     mount,
+    aloft, cumulus, poise, japes, wonders,
     sway: () => ({ speed, side }),
     draw,
     rail,

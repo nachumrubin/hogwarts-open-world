@@ -34,6 +34,7 @@ function drawer(name, root, reach) {
       return o;
     },
     clear() { for (const k of kinds.values()) k.list.length = 0; },
+    touch() { stamp = -99; },
     async load(material) {
       state = 1;
       const { scene: model } = await fetchModel(name), looks = new Map();
@@ -190,6 +191,8 @@ export function wilds() {
   }
   return {
     root, rocks, herbs, stones,
+    // Takes a stone off the ground, or puts it back.
+    lift(o, away) { o.keep ??= Float32Array.from(o.m); o.m.set(o.keep); if (away) o.m.fill(0, 0, 12); if (o.wall) { o.deep ??= o.wall.y; o.wall.y = away ? 1e6 : o.deep; } rocks.touch(); },
     update() {
       const eye = camera.position;
       root.visible = eye.z < 1500 && eye.y > -4;

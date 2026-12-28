@@ -4,7 +4,7 @@ import * as T from "three";
 import { yearly } from "../season";
 import { burning } from "../air";
 import { shack } from "./layout";
-import { scene, add, box, block, cyl, plane, plain, lit, stone, flush, paint, texture, day, lampPower, clock, camera, landmark } from "../kit";
+import { scene, add, box, block, resort, cyl, plane, plain, lit, stone, flush, paint, texture, day, lampPower, clock, camera, landmark } from "../kit";
 import { height, seeded, rand, range, pick, clamp, smooth, hypot, abs, min, max, sin, cos, PI } from "../land";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { leaves } from "../nature";
@@ -340,7 +340,7 @@ export function village(renderer) {
   // The models arrive after the first picture is on the screen.
   setTimeout(() => kit.load().catch((error) => console.warn("Hogsmeade models unavailable", error)), 0);
   return {
-    root: kit.root,
+    root: kit.root, things: { near: kit.near, resort },
     beasts,
     cart: { x: cx, z: cz, yaw: sweet.yaw },
     windows,

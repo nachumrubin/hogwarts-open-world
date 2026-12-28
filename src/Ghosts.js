@@ -4,7 +4,7 @@
 import * as T from "three";
 import { scene, clock } from "./kit";
 import { loadPerson } from "./people";
-import { level } from "./castle/Frame";
+import { level, roomAt } from "./castle/Frame";
 
 const ASIDE = new T.Vector3(0.15, 0, 1).normalize(), tip = new T.Quaternion();
 const { sin, cos, PI, hypot, min, max, exp, atan2 } = Math;
@@ -55,7 +55,30 @@ function spectral(map, blood, rest) {
 }
 
 // `round`: places to drift between, [x, z, height above the floor there, seconds to stay].
-export function ghost({ file, name, scale = 1, stout = 1, severed = false, blood = false, tone = 1, round, pace = 0.8, hours }) {
+// One of them has a habit: it steps out of the wall just ahead of whoever walks the corridors,
+// crosses, and is gone into the other side. Now and then it comes straight on.
+function startler(calls) {
+  let wait = 14, on = 0; const cold = { through: false };
+  return {
+    hours: () => on > 0,
+    // Told each frame where the ghost is. Moves it when it is time for another turn.
+    lead(dt, p, at, round, set) {
+      const room = roomAt(p.x, p.y, p.z), y = p.y - 1.72;
+      if (on > 0) { on -= dt; const d = hypot(p.x - at.x, p.z - at.z); if (cold.through && d < 0.9) { cold.through = false; calls.push({ kind: "chill", x: p.x, y: p.y, z: p.z, say: "Something cold goes straight through you" }); } return; }
+      if (!room || p.ride || p.fly || y < 60) return void (wait = max(wait, 6));
+      if ((wait -= dt) > 0) return;
+      wait = 38 + Math.random() * 40; on = 9;
+      const f = [sin(p.yaw), -cos(p.yaw)], r = [-f[1], f[0]], e = Math.random() < 0.5 ? 1 : -1, head = Math.random() < 0.3;
+      cold.through = head;
+      const a = head ? [f[0] * 11 + r[0] * e, f[1] * 11 + r[1] * e] : [f[0] * 5.2 + r[0] * e * 7.5, f[1] * 5.2 + r[1] * e * 7.5], b = head ? [-f[0] * 9, -f[1] * 9] : [f[0] * 6 - r[0] * e * 8.5, f[1] * 6 - r[1] * e * 8.5];
+      at.set(p.x + a[0], y, p.z + a[1]); round.splice(0, round.length, [p.x + b[0], p.z + b[1], y, 99]); set(atan2(b[0] - a[0], b[1] - a[1]));
+      calls.push({ kind: "chill", x: at.x, y: at.y + 1.5, z: at.z });
+    },
+  };
+}
+
+export const chills = [];
+export function ghost({ habit, file, name, scale = 1, stout = 1, severed = false, blood = false, tone = 1, round, pace = 0.8, hours }) {
   const group = new T.Group();
   group.name = name;
   group.visible = false;
@@ -92,6 +115,7 @@ export function ghost({ file, name, scale = 1, stout = 1, severed = false, blood
     actor.scale.x *= stout;
   }
   return (dt, p) => {
+    habit?.lead(min(dt, 0.1), p, at, round, (a) => { yaw = a; leg = 0; stay = 99; fade = 0.85; });
     const t = clock.value, awake = !hours || hours(p.hour), dist = hypot(p.x - at.x, p.z - at.z, p.y - at.y - 1.6);
     if (state === "away" && dist < 90 && t >= retry) {
       state = "called";
@@ -100,7 +124,7 @@ export function ghost({ file, name, scale = 1, stout = 1, severed = false, blood
     // Always on the move, seen or not.
     const goal = round[leg % round.length], step = min(0.1, dt);
     d.set(goal[0] - at.x, goal[2] - at.y, goal[1] - at.z);
-    const left = d.length(), noticed = dist < 4.5 && fade > 0.5;
+    const left = d.length(), noticed = !habit && dist < 4.5 && fade > 0.5;
     let want = yaw, going = 0;
     if (left > 0.15 && !noticed) {
       going = 1;
@@ -140,5 +164,7 @@ export function ghosts() {
     ghost({ file: "ghost2", name: "The Widow", scale: 0.96, tone: 0.92, pace: 1.1, hours: night, round: [[-283, -138, 75.2, 3], [-262, -126, 75.4, 2], [-322, -128, 75.2, 6], [-334, -140, 75.4, 4]] }),
     ghost({ file: "ghost2", name: "The Weeping Duchess", scale: 0.94, tone: 1.08, pace: 0.65, round: [[-322, -195, F7, 8], [-334, -196, F7, 5], [-310.5, -196, F7, 4], [-310.5, -186, F7, 6]] }),
   ];
+  const habit = startler(chills);
+  all.push(ghost({ habit, hours: habit.hours, file: "ghost2", name: "The Hasty Aunt", scale: 0.97, tone: 1.12, pace: 2.3, round: [[-262, -160, F, 9]] }));
   return (dt, p) => { for (const g of all) g(dt, p); };
 }

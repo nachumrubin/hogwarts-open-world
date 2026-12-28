@@ -235,7 +235,7 @@ export function broom() {
         const level = p.y - (under ? 0.6 - 0.35 * flat : 1.05 - 0.45 * flat + 0.04 * sin(t * 1.9));
         here.lerp(contact.set(p.x - sin(heading) * 0.35 * flat, level, p.z - cos(heading) * 0.35 * flat), swim);
       }
-      onBroom.setFromEuler(spin.set(-p.flightPitch, Math.PI - p.yaw, p.flightBank, "YXZ"));
+      onBroom.setFromEuler(spin.set(-p.flightPitch - 0.4 * (p.falling ?? 0), Math.PI - p.yaw, p.flightBank + (p.flightRoll ?? 0), "YXZ"));
       saddle.set(p.x, p.y - 0.54 + 0.06 * sin(t * 2) * (p.landing ? 0.3 : 1), p.z);
       root.position.lerpVectors(here, saddle, sit);
       root.quaternion.slerpQuaternions(onFoot, onBroom, sit);

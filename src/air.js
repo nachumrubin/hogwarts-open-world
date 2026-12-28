@@ -36,6 +36,8 @@ export const skyPower = { value: 0 },
   // Towards the sun, for everything that shines, glints or casts a shadow.
   sunDir = { value: new T.Vector3(0, 1, 0) };
 // How far the lamps are lit: hardly at all by day, half way at dusk.
+// How deep in a cloud the eye is.
+export const veil = { value: 0 };
 export const burning = () => 0.1 + 0.9 * max(1 - day.value, skyPower.value * 0.6, rain.value * 0.45);
 // What a material did before the sky took it over, for those who make another out of it.
 export const unbound = new WeakMap();
@@ -86,12 +88,12 @@ export function sky(renderer) {
         moonFace,
         front,
         sunDir,
-        haze: { value: scene.fog.color },
+        haze: { value: scene.fog.color }, veil,
       },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front;uniform vec3 moonDir,sunDir,haze;
+      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front,veil;uniform vec3 moonDir,sunDir,haze;
  void main(){
  vec3 d=normalize(dir);float a=atan(d.x,-d.z)-sunAngle;
  vec2 uv=vec2(.61+a/6.283185,.50+max(0.,asin(d.y)-.14)/3.141593);
@@ -126,6 +128,7 @@ export function sky(renderer) {
  col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),front*.86);
  // The far land fades into the foot of the sky.
  col=mix(col,haze,.88*exp(-max(d.y,0.)*13.)*(1.-.45*skyPower));
+ col=mix(col,haze,veil);
  col=mix(col,vec3(.04,.29,.33)*(.3+day),submerged);
  // Under the hollow's roof the eye finds only dull scraps of sky.
  col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.30,.36,.34),shade);

@@ -1,6 +1,8 @@
 // Rabbits in the clearings and along the wood's edge, and monarch butterflies
 // wherever the sun reaches the flowers.
 import * as T from "three";
+import { alarms } from "../alarms";
+import { struck } from "../player/glim";
 import { clock, day, detail } from "../kit";
 import { height, path, rand, range, seeded } from "../land";
 import { clearing } from "../refuges";
@@ -60,7 +62,7 @@ export function smallGame() {
     }
     for (let i = colony.length; i--;) {
       const b = colony[i], dx = b.x - p.x, dz = b.z - p.z, d = hypot(dx, dz), low = p.y - height(p.x, p.z) < 9;
-      const fright = !low ? 0 : speed > 4 ? 13 : speed > 0.6 ? 7.5 : 3.2;
+      const fright = !low ? 0 : max(speed > 4 ? 13 : speed > 0.6 ? 7.5 : 3.2, alarms.light * (15 - 6 * day.value), clock.value - struck.t < 0.6 && hypot(struck.x - b.x, struck.z - b.z) < 14 ? 60 : 0);
       b.until -= dt;
       if (b.mood !== "bolt" && d < fright) {
         if ((b.lag -= dt) < 0) Object.assign(b, { mood: "bolt", until: between(2.4, 4), jink: 0, turn: 0, lag: random() * 0.5 });

@@ -14,6 +14,7 @@ import { wildwood } from "./world/Wildwood";
 import { nightlife } from "./world/Nightlife";
 import { smallGame } from "./world/SmallGame";
 import { geese } from "./world/Geese";
+import { livestock } from "./world/Livestock";
 import { lakeLife } from "./world/LakeLife";
 import { dragon } from "./world/Dragon";
 import { lair as burrow } from "./world/Lair";
@@ -162,7 +163,7 @@ export function forest() {
   const refuge = sanctuary(), unicorns = herd();
   const lair = hollow(), stalking = hunters(), woods = wildwood(lair.trees);
   const fauna = nightlife(woods);
-  const game = smallGame(), goose = geese(), lake = lakeLife(), beast = dragon();
+  const game = smallGame(), goose = geese(), stock = livestock(), lake = lakeLife(), beast = dragon();
   const smallLives = wildlife(refuge.root, unicorns, game);
   // The gap in the canopy lets moonlight down to the meadow and the pool.
   const moonlight = new T.PointLight(0xa9c0ea, 0, 62, 1.2);
@@ -249,6 +250,7 @@ export function forest() {
     fauna.update(dt, p, speed);
     hunted = stalking.update(dt, p, speed);
     goose.update(dt, p, speed);
+    stock.update(dt, p, speed);
     lake.update(dt, p);
     beast.update(dt, p, speed);
     // One lamp serves three places: moonlight here, a dropped lantern in the hollow,
@@ -290,5 +292,5 @@ export function forest() {
     }
     return active;
   }
-  return { trigger, update, forest, field, web, eagle, buck, refuge, unicorns, lair, woods, fauna, stalking, game, goose, lake, beast, get stalker() { return hunted; } };
+  return { trigger, update, forest, field, web, eagle, buck, refuge, unicorns, lair, woods, fauna, stalking, game, goose, stock, lake, beast, get stalker() { return hunted; } };
 }
