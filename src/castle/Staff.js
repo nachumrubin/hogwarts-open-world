@@ -10,7 +10,7 @@ export const STAFF = {
   marrowby: { name: "Headmistress Isolde Marrowby", file: "ghost2", scale: 1, coat: 0x4a2348, eyes: "grey", says: ["“Welcome. The castle has been expecting you.”", "“If a door will not open, try being polite to it.”"] },
   wrenfield: { name: "Professor Tobias Wrenfield", file: "teacher2", scale: 0.93, coat: 0x9a5a1e, eyes: "hazel", says: ["“Lightly! A charm is a nudge, not a shove.”", "“Whose cushion is that on the ceiling?”"] },
   ashgrove: { name: "Professor Linnea Ashgrove", file: "teacher1", scale: 1.03, coat: 0x2c5a5c, eyes: "green", says: ["“Think of what it wants to be, then ask.”", "“That teapot still has a tail.”"] },
-  thackery: { name: "Professor Oona Thackery", file: "granny", scale: 1, coat: 0x8a3b24, eyes: "brown", hat: [0xffffff, [0.152, -0.02, 1.1, 0.16]], says: ["“Stir until it sings, dears, and no longer.”", "“Never taste anything that winks at you.”"] },
+  thackery: { name: "Professor Oona Thackery", file: "herbwife", scale: 1, eyes: "grey", says: ["“Stir until it sings, dears, and no longer.”", "“Never taste anything that winks at you.”"] },
   brandt: { name: "Professor Casimir Brandt", file: "shopkeeper", scale: 1.05, coat: 0x34465e, eyes: "blue", says: ["“Shield first. Clever things second.”", "“The dummy hits back. That is the lesson.”"] },
   penhallow: { name: "Professor Edmund Penhallow", file: "monk", scale: 1, eyes: "grey", says: ["“Eleven hundred years, and nobody has ever taken notes.”", "“That was the third goblin treaty. Or the fourth.”"] },
   mossop: { name: "Professor Hettie Mossop", file: "granny", scale: 0.95, coat: 0x4b6a2c, eyes: "green", hat: [0x8aa384, [0.152, -0.02, 1.1, 0.16]], says: ["“Mind the creeper. It is only being friendly.”", "“Talk to them. They gossip terribly.”"] },

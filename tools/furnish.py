@@ -37,6 +37,11 @@ KINDS = {
     "crystal": dict(size=1, axis=1, levels=[1514, 800, 300], picture=1024),
     "broom": dict(size=1.95, axis=2, levels=[5100, 1500, 400], picture=512, turn="broom"),
     "bust": dict(size=.78, axis=1, levels=[7000, 2000, 500], picture=512),
+    # seat: how high the seat should come, in parts of the whole and in metres. dyed: what is blue in the picture turns this colour.
+    "throne": dict(size=2.15, axis=1, levels=[14000, 4500, 1100], picture=1024, seat=(.32, .49)),
+    "jug": dict(size=.36, axis=1, levels=[4000, 1000, 260], picture=512),
+    "bed": dict(fit=(1.95, 2.5, 2.4), levels=[16000, "6000p", "1400p"], picture=1024, dyed=(118, 16, 22)),
+    "telescope": dict(size=1.8, axis=1, levels=[12000, 4000, 1000], picture=1024, turn="ahead"),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
 # The jester's joints, in his own units, given for his left. The last figure is how far a bone's flesh reaches.
@@ -79,7 +84,7 @@ def weigh():
 def strongest(W):
     J = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, J, 1); w /= w.sum(1, keepdims=True)
     w = np.where(w < .03, 0, w); return J.astype("u1"), (w / w.sum(1, keepdims=True)).astype("<f4")
-if K.get("turn") == "wall":      # held out from the wall behind it, along z
+if K.get("turn") in ("wall", "ahead"):      # held out from the wall behind it, along z
     P, N = (np.stack([a[:, 2], a[:, 1], -a[:, 0]], 1) for a in (P, N))
 if K.get("turn") == "broom":     # lying along z with its twigs behind, its bend upright
     a, c = np.linalg.svd(P[:, :2] - P[:, :2].mean(0), full_matrices=False)[2][0], P[:, :2].mean(0); a = a if a[0] > 0 else -a
@@ -111,7 +116,8 @@ if K["levels"]:
         LEVELS = [np.fromfile(f"{d}/o{i}", "<u4") for i in range(len(K["levels"]))]
 
 if K.get("turn") == "wall": Q[:, 2] -= Q[:, 2].min()
-if fit is not None: Q = (Q * fit).astype("<f4"); N = N / fit; N = (N / np.linalg.norm(N, axis=1, keepdims=True)).astype("<f4")
+if "seat" in K: a, b = K["seat"]; h = Q[:, 1].max(); Q[:, 1] = np.interp(Q[:, 1], [0, a * h, h], [0, b, h])
+if fit is not None: Q = (Q * fit).astype("<f4"); N = N / fit; N = (N / np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))).astype("<f4")
 
 out, views, accessors = bytearray(), [], []
 def view(b, t=None):
@@ -124,6 +130,9 @@ def picture(ref, size, lift=None):
     v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
     im = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((size, size), Image.LANCZOS)
     if lift: a = np.asarray(im).astype(float) * lift[0] + lift[1]; im = Image.fromarray((255 * (1 - np.exp(-a / 255 * 1.15)) / (1 - np.exp(-1.15))).clip(0, 255).astype("u1"))
+    if K.get("dyed"):
+        a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.04) / .12, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
+        im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 95 + .3) * np.array(K["dyed"])).clip(0, 255).astype("u1"))
     global FLAT; FLAT = im.resize((256, 256), Image.BOX) if not K.get("bones") else None
     f = io.BytesIO(); im.save(f, "JPEG", quality=86, optimize=True); return {"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"}
 m = doc["materials"][0]; images = [picture(m["pbrMetallicRoughness"]["baseColorTexture"], K["picture"], K.get("lift"))]

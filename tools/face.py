@@ -96,7 +96,7 @@ def face(who, F, P, N, UV, G, dye):
     fix = np.zeros(c, bool); val = np.zeros(c); a = (Y > my + 17 * MM) | (Y < chin - 38 * MM) | (np.abs(X - mx) > 60 * MM) | (Z < front - 55 * MM); fix |= a
     a = (np.abs(X - mx) < 20 * MM) & (Y < my - 15 * MM) & (Y > chin + 1 * MM) & (Z > front); fix |= a; val[a] = 1
     fix[W_[upper]] = fix[W_[lower]] = True; val[W_[upper]] = -0.1 * bow(P[upper, 0]); val[W_[lower]] = bow(P[lower, 0])
-    free = np.flatnonzero(~fix); I = diags(np.ones(c)).tocsr(); K = (I - A).tocsr(); val[free] = spsolve(K[free][:, free].tocsc(), -K[free][:, fix] @ val[fix])
+    free = np.flatnonzero(~fix); I = diags(np.ones(c)).tocsr(); K = (I * (1 + 1e-7) - A).tocsr(); val[free] = spsolve(K[free][:, free].tocsc(), -K[free][:, fix] @ val[fix])
     hinge = np.array([0, who["hinge"][0], who["hinge"][1]]) * MM; swing = np.radians(8)
     drop = lambda p: np.c_[np.zeros(len(p)), -(p[:, 2] - hinge[2]) * swing, (p[:, 1] - hinge[1]) * swing]
     open_ = drop(P) * val[W_][:, None]

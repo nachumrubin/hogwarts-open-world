@@ -169,7 +169,7 @@ export function classrooms(hang) {
       // Planets go round a lamp above the aisle.
       const sun = new T.Mesh(new T.SphereGeometry(0.28, 18, 12), basic(0xffc860)); sun.position.set(X(7.4), F + 3.3, MID); room.extras.push(sun); room.lamp(X(7.4), F + 3.3, MID, 7, PALE);
       paintEach(swarm(room, new T.SphereGeometry(1, 14, 10), lambert(0xffffff), 6, (o, i, t) => { const r = 0.65 + i * 0.42, a = t * (0.6 / (1 + i * 0.6)) + i * 2; o.position.set(X(7.4) + sin(a) * r, F + 3.3 + 0.12 * sin(a + i), MID + cos(a) * r); o.scale.setScalar([0.06, 0.09, 0.1, 0.075, 0.17, 0.14][i]); }), [0xb0a090, 0xe0b878, 0x4d8fc0, 0xc0583a, 0xd0a070, 0x8fc0c8]);
-      for (const s of [-1, 1]) { m.at(X(16.2), F, MID + s * 5.9, s * 0.6, () => { for (let i = 0; i < 3; i++) { const a = i * 2.1; m.beam("oak", WOOD, [sin(a) * 0.45, 0, cos(a) * 0.45], [0, 1.25, 0], 0.05); } m.at(0, 1.35, 0, 0, () => m.lathe("gilt", BRASS, 0, 0, 0, [[0.06, -0.7], [0.07, 0], [0.1, 0.02], [0.1, 0.9], [0.12, 0.92], [0.12, 1]], 14), 1, 0.8); }); solidAt(X(16.2), F, MID + s * 5.9, 0.9, 1.6, 0.9); }
+      for (const s of [-1, 1]) { m.at(X(16.2), F, MID + s * 5.9, s * 0.6, () => m.stand("telescope")); solidAt(X(16.2), F, MID + s * 5.9, 0.9, 1.6, 0.9); }
     }),
     // Low tables, shawls over the lamps and far too many cushions.
     classroom({ name: "Foretelling", place: "The Foretelling Parlour", n: 6, side: "e", teacher: "vesper", desks: false, windows: false, wall: "panel", gloom: [0.17, 0.08, 0.1] }, (c) => {

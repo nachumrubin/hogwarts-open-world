@@ -14,12 +14,12 @@ export function fetchModel(kind) {
   return files.get(kind);
 }
 // How far each level of detail is good for, in metres.
-const REACH = { knight: [7, 18], platter: [3.4, 10], breakfast: [3.4, 10], pancakes: [3.4, 10], goblet: [2.2, 9], bookcase: [2.4, 5.5], bench: [3, 24], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
+const REACH = { knight: [7, 18], platter: [3.4, 10], breakfast: [3.4, 10], pancakes: [3.4, 10], goblet: [2.2, 9], jug: [2.6, 9], throne: [5, 26], bookcase: [2.4, 5.5], bench: [3, 24], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
 // Furniture is lit by the room it stands in. mean: how light it is as a rule, against which a dye is judged.
 const LOOK = {
   chair: { gain: 2.3, mean: 0.05 }, armchair: { gain: 2, mean: 0.055, sheen: 0.16 }, sofa: { gain: 1.7, mean: 0.12, sheen: 0.16 }, bookcase: { gain: 1.15 }, desk: { gain: 1.7, sheen: 0.1 }, bench: { gain: 1.7 },
   torch: { gain: 1.9, sheen: 0.2 }, chandelier: { gain: 1.9 }, goblet: { gain: 1.5, sheen: 0.9 }, cauldron: { gain: 2.2, sheen: 0.25 }, phials: { gain: 1.6, sheen: 0.4, glow: 0.22 }, potions: { gain: 1.6, sheen: 0.4, glow: 0.22 },
-  trunk: { gain: 1.8 }, fireplace: { gain: 1.6, sheen: 0 }, oven: { gain: 2, sheen: 0, mean: 0.06 }, dummy: { gain: 1.4, sheen: 0 }, crystal: { gain: 1.4, sheen: 0.6, mean: 0.2, glow: 0.8 }, bust: { gain: 1.1, sheen: 0.15 },
+  trunk: { gain: 1.8 }, fireplace: { gain: 1.6, sheen: 0 }, oven: { gain: 2, sheen: 0, mean: 0.06 }, dummy: { gain: 1.4, sheen: 0 }, throne: { gain: 1.7 }, jug: { gain: 1.7, sheen: 0.9, mean: 0.45 }, bed: { gain: 2.4, sheen: 0 }, telescope: { gain: 1.5, sheen: 0.5 }, crystal: { gain: 1.4, sheen: 0.6, mean: 0.2, glow: 0.8 }, bust: { gain: 1.1, sheen: 0.15 },
 };
 export const fetchFurniture = () => { for (const kind of ["knight", "goblet", ...Object.keys(LOOK)]) fetchModel(kind).catch(() => {}); };
 const cooked = new Map(), warm = new WeakMap();

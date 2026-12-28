@@ -45,7 +45,7 @@ function feast(m, length, seedling) {
       m.at(u + 0.31, 0.785, s * 0.33, r() * 6.28, () => m.stand("goblet"));
     }
     if (i % 4 === 1) m.at(u + 0.39, 0.79, 0, r() * 6.28, () => m.stand("pancakes"), 1.12);
-    if (i % 4 === 3) m.lathe("gilt", GOLD, u + 0.39, 0.785, 0, [[0.07, 0], [0.11, 0.08], [0.1, 0.16], [0.05, 0.24], [0.06, 0.32], [0.035, 0.31], [0, 0.2]], 10);
+    if (i % 4 === 3) m.at(u + 0.39, 0.785, 0, i * 1.3, () => m.stand("jug", [GOLD, 0.7]));
   }
 }
 export function greatHall() {
@@ -117,7 +117,7 @@ export function greatHall() {
     feast(m, 16, 905);
   });
   solidAt(-227.2, F + D, mid, 1.2, 0.75, 17);
-  for (let i = -5; i <= 5; i++) m.at(-225.6, F + D, mid + i * 1.5, -Math.PI / 2, () => { chair(m, i ? 1.6 : 2.3, i ? undefined : [GOLD, 0.75]); });
+  for (let i = -5; i <= 5; i++) m.at(-225.6, F + D, mid + i * 1.5, -Math.PI / 2, () => { if (i) chair(m, 1.6); else m.stand("throne"); });
   // The owl lectern.
   m.at(-231.4, F + D, mid, -Math.PI / 2, () => {
     m.lathe("gilt", GOLD, 0, 0, 0, [[0.36, 0], [0.34, 0.08], [0.1, 0.16], [0.07, 0.5], [0.11, 0.62], [0.06, 0.75], [0.12, 0.9]], 14);

@@ -173,17 +173,10 @@ export function dormitory() {
   { const [X, Z, yaw] = onWall(BOYS, r); m.at(X, D, Z, yaw, () => m.frame("trim", STONE, 1.5, 2.7, 0.24, 0.12, true, false)); }
   // Five four-posters hung with deep red velvet, a trunk at each foot.
   beds.forEach((a, i) => {
-    const [X, Z, yaw] = onWall(a, r - 1.55), RED = 0x5a0c14;
+    const [X, Z, yaw] = onWall(a, r - 1.55);
     m.at(X, D, Z, yaw, () => {
-      m.box("oak", DARK, 0, 0.36, 0, 1.5, 0.3, 2.3).box("cloth", 0xcfc4ae, 0, 0.6, 0, 1.4, 0.22, 2.2).box("cloth", 0x7a1218, 0, 0.7, 0.35, 1.52, 0.1, 1.6).box("cloth", GOLD, 0, 0.715, -0.4, 1.53, 0.1, 0.14).box("cloth", 0xe6dfd0, 0, 0.8, -0.82, 0.86, 0.17, 0.45);
-      for (const s of [-1, 1]) for (const e of [-1, 1]) m.lathe("oak", DARK, s * 0.78, 0, e * 1.15, [[0.075, 0], [0.075, 0.5], [0.045, 0.6], [0.065, 1.1], [0.04, 1.9], [0.07, 2.42]], 7);
-      m.box("oak", DARK, 0, 2.46, 0, 1.75, 0.13, 2.5).box("oak", DARK, 0, 1.3, -1.18, 1.5, 1.6, 0.07);
-      for (const s of [-1, 1]) m.box("cloth", RED, s * 0.86, 2.3, 0, 0.03, 0.34, 2.42);
-      m.box("cloth", RED, 0, 2.3, 1.2, 1.7, 0.34, 0.03).box("cloth", GOLD, 0, 2.13, 1.205, 1.7, 0.035, 0.04);
-      // Curtains gathered at the posts, one bed's drawn closed.
-      const fold = (s, e, w, long) => { for (let k = 0; k < 6; k++) m.lathe("cloth", k % 2 ? RED : 0x470910, s * (0.83 + 0.03 * (k % 2)), 0.3, e * (1.1 - (k + 0.5) * w * long), [[0.055, 0], [0.05, 0.9], [0.06, 1.95]], 6); };
-      for (const s of [-1, 1]) { fold(s, 1, 0.09, i === 3 && s > 0 ? 2.4 : 1); fold(s, -1, 0.09, i === 3 && s > 0 ? 2.1 : 1); }
-      m.at(0, 0, 1.62, 0, () => m.stand("trunk", [[0xb08a68, 0x8a5a3a, 0x705040, 0xa0825c, 0x7c4a34][i], 0.25]));
+      m.stand("bed");
+      m.at(0, 0, 1.68, 0, () => m.stand("trunk", [[0xb08a68, 0x8a5a3a, 0x705040, 0xa0825c, 0x7c4a34][i], 0.25]));
       m.at(1.15, 0, -0.95, 0, () => { m.box("oak", WOOD, 0, 0.3, 0, 0.5, 0.6, 0.45).box("oak", DARK, 0, 0.62, 0, 0.56, 0.05, 0.5).lathe("gilt", GOLD, 0, 0.645, 0, [[0.09, 0], [0.09, 0.015], [0.025, 0.03], [0.025, 0.07]], 9); });
     });
     const c = cos(yaw), s = sin(yaw);
