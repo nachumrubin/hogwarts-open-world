@@ -97,7 +97,7 @@ export function turnYear(p, dt) {
 export const fullMoon = () => sky.moon > 0.95 && sky.night > 0.8;
 
 // ---- what the year does to anything that stands outdoors
-export const DRY = /^(Highland Railway|Express|Player|Person|Villager|Teacher|Hogsmeade$|dove|cat|hound|goose|Peaks|Highlands|Shack inside|Tunnel)/;
+export const DRY = /^(Highland Railway|Express|Kings Cross|Player|Person|Villager|Teacher|Hogsmeade$|dove|cat|hound|goose|Peaks|Highlands|Shack inside|Tunnel)/;
 const head = "uniform vec4 yearly;uniform vec3 seasonal;float bare_=0.;float hash_(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*4375.85);}float soft_(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash_(i),hash_(i+vec2(1.,0.)),f.x),mix(hash_(i+vec2(0.,1.)),hash_(i+1.),f.x),f.y);}\n";
 const wide = "vec3 at_=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;";
 const LEAF = `#include <color_fragment>

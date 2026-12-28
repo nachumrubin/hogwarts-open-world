@@ -181,13 +181,13 @@ export function boulder(x, y, z, w, h, d) {
     range(-1, 1),
   );
 }
-export let firCrown;
+export let firCrown, oakCrown, meadowGrass, heath;
 export function nature() {
   const fir = leaves(true),
     oak = leaves(false),
     blade = grass(false),
     heather = grass(true);
-  firCrown = fir;
+  firCrown = fir; oakCrown = oak; meadowGrass = blade; heath = heather;
   populate(fir,oak,blade,heather,boulder);
   sirensRest(oak,heather,blade,boulder);
 }

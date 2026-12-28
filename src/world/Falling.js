@@ -7,6 +7,7 @@ import { roomAt } from "../castle/Frame";
 import { sky, yearly } from "../season";
 import { wood } from "./WoodLand";
 import { deckAt } from "./VillageLand";
+import { sheltered } from "./LineLand";
 
 const { min, max, exp } = Math;
 export function falling() {
@@ -56,7 +57,7 @@ export function falling() {
   let share = 1;
   const set = ({ o, amount }, v) => { amount.value = v; o.visible = v > 0.01; };
   return (dt, p) => {
-    const c = camera.position, dry = p.y < 0 || p.ride || !!roomAt(p.x, p.y, p.z);
+    const c = camera.position, dry = p.y < 0 || p.ride || !!roomAt(p.x, p.y, p.z) || (p.z > 1400 && sheltered(p.x, p.z));
     const ground = height(c.x, c.z), w = wood(c.x, c.z), low = max(0, min(1, (ground + 46 - c.y) / 20));
     // The canopy takes most of what falls on the deep wood.
     share += ((dry ? 0 : 1 - 0.62 * w * low) - share) * (dry ? 1 : 1 - exp(-dt * 2));

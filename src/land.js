@@ -1,3 +1,4 @@
+import { EDGE, END, TRACK, lineHeight, lineGround, station } from "./world/LineLand";
 import { scorched } from "./world/Lair";
 import { clearings } from "./refuges";
 import { wood, glades, bog } from "./world/WoodLand";
@@ -78,7 +79,8 @@ export function path(x, z) {
 // Other places can name themselves: (x, y, z) => name.
 export const locators = [];
 export const bridge = (x, z) => x >= -235 && x <= 5 && abs(z + 125) < 4.3;
-export const height = getHeightAt,
+// South of the map the railway has a country of its own.
+export const height = (x, z) => (z > EDGE + 1 ? lineHeight(x, z) : getHeightAt(x, z)),
   river = streamX;
 export const railDeck = (x, z) =>
   abs(x + 765) < 3.35 && z > railwayBridge.start && z < railwayBridge.end;
@@ -87,6 +89,7 @@ export function onStationPlatform(x, z) {
   return abs(x - centerX) <= width / 2 && abs(z - centerZ) <= length / 2;
 }
 export function ground(x, z) {
+  if (z > EDGE + 1) return lineGround(x, z);
   if (onStationPlatform(x, z)) return max(height(x, z), stationPlatform.top);
   if (railDeck(x, z)) return 23;
   if (bridge(x, z)) return 75;
@@ -123,8 +126,10 @@ export const places = [
   ["Siren’s Rest", island.x, island.z + 3, 0, -0.25],
   ["Whomping Willow", willow.x + 13, willow.z + 28, -0.433, 0.36],
   ["The Shrieking Shack", shack.x + 24, shack.z + 5, -1.45, 0.12],
+  ["King’s Cross", TRACK + 60, END + 66.5, 0, 0.16],
 ];
 export function location(x, y, z) {
+  if (z > EDGE + 1) return station(x, z) ?? "The Line South";
   for (const name of locators) { const found = name(x, y, z); if (found) return found; }
   if (scorched(x, z, 4) && y < height(x, z) + 40) return "Dragon’s Lair";
   if (hypot(x - willow.x, z - willow.z) < 34) return "Whomping Willow";

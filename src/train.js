@@ -4,9 +4,10 @@ import { carriage } from "./carriage";
 import { daylight } from "./castle/Stone";
 import * as T from "three";
 import { add, scene, block, rod, box, ball, cyl, plain, lit, flush } from "./kit";
-import { cos, sin, tau, hypot, ground } from "./land";
+import { cos, sin, tau, hypot, ground, smooth } from "./land";
+import { EDGE, END, HOGSMEADE, TRACK, TUNNELS, narrow, south } from "./world/LineLand";
 import { $, toast } from "./hud";
-const { min, abs } = Math;
+const { min, max } = Math;
 const brass = 0xc39953,
   oak = 0x472921;
 // A wheel, without the part of it that would come up through the floor.
@@ -90,10 +91,21 @@ export function railway(p) {
   const cabin = carriage(train);
   const { body, turn } = locomotive(train);
   const bounds = block(-765, -94, 4, 56, 23, 5.8);
-  // Stop the front buffer at the southern map boundary and reverse to the platform.
-  const distance = 1249 + 66;
-  const duration = 156;
-  const travel = (time) => distance * (1 - cos((tau * time) / duration)) * 0.5;
+  // All the way to King's Cross: a gentle start, a steady pace, and a gentle stop.
+  const far = END + 64.5, pace = 34, ease = 30, journey = far / pace + ease;
+  const eased = (t) => pace * (t / 2 - (ease / tau) * sin((t * tau) / (2 * ease)));
+  const gone = (t) => t <= 0 ? 0 : t < ease ? eased(t) : t < journey - ease ? pace * (t - ease / 2) : t < journey ? far - eased(journey - t) : far;
+  // With nobody aboard it only runs out of sight and back.
+  const duration = 156, outing = (t) => 657.5 * (1 - cos((tau * t) / duration));
+  // Which station it is at, or has come from: 0 is Hogsmeade, 1 is King's Cross.
+  let at = 0;
+  const travel = (time) => { const s = p.ride ? gone(time) : outing(time); return at ? far - s : s; };
+  const STOPS = [HOGSMEADE, { x: TRACK - 6, z: END - 18 }], NAMES = ["Hogsmeade", "King’s Cross"];
+  const OFF = [{ x: -769.6, z: -56, yaw: 0.29, pitch: 0.195 }, { x: TRACK - 4.2, z: END - 19, yaw: Math.PI, pitch: 0.06 }];
+  const near = (r) => hypot(p.x - STOPS[at].x, p.z - STOPS[at].z) < r;
+  // The country to the south is only fetched once somebody looks like going there.
+  let line = null, asked = false;
+  const fetchLine = () => { if (asked) return; asked = true; import("./world/Line").then((m) => { line = m.line(); }).catch((e) => { asked = false; console.warn("No line south", e); }); };
   const smoke = exhaust(body, travel);
   let t = 0,
     view = 0,
@@ -114,21 +126,19 @@ export function railway(p) {
   function toggle() {
     if (!canBoard && !p.ride) return;
     if (p.ride) {
-      Object.assign(p, {
-        ride: false,
-        x: -769.6,
-        y: ground(-769.6, -56) + 1.72,
-        z: -56,
-        yaw: 0.29,
-        pitch: 0.195,
-      });
+      // Whoever has had enough of the window sleeps until the next station.
+      const slept = t > 6 && t < journey;
+      if (t > 6) at = 1 - at;
+      const stop = OFF[at];
+      Object.assign(p, stop, { ride: false, y: ground(stop.x, stop.z) + 1.72 });
+      if (slept) toast(`You nod off, and wake at ${NAMES[at]}`);
       t = 0;
     } else {
       p.ride = true;
       view = 2;
       cycle();
       t = 0;
-      toast(matchMedia("(pointer: coarse)").matches ? "Change view goes inside, where you can walk about" : "R to go inside, where you can walk about  ·  E to return to the platform");
+      toast(matchMedia("(pointer: coarse)").matches ? `To ${NAMES[1 - at]}  ·  Change view goes inside, where you can walk about` : `To ${NAMES[1 - at]}  ·  R to go inside, where you can walk about`);
     }
   }
   board.onclick = toggle;
@@ -137,50 +147,38 @@ export function railway(p) {
     if (e.code === "KeyE") toggle();
     if (e.code === "KeyR") change.click();
   });
-  return (dt) => {
+  const calls = [], call = (kind, d) => calls.push({ kind, x: TRACK, y: 27, z: d - 68, far: kind === "whistle" });
+  let hiss = 0, before = 0, last = 0;
+  const step = (dt) => {
     if (p.ride || away) t += dt;
     else t = 0;
-    if (
-      !away &&
-      !p.ride &&
-      Math.floor(p.hour * 60) % 90 === 0 &&
-      hypot(p.x + 775, p.z + 76) > 90
-    ) {
-      away = true;
-      t = 0;
-    }
-    if (away && !p.ride && hypot(p.x + 775, p.z + 76) < 32) {
-      t = 0;
-      away = false;
-    }
-    if (t >= duration) {
-      t = 0;
-      away = false;
-      if (p.ride) toggle();
-    }
+    if (!p.ride && at !== +south(p.z)) { at = +south(p.z); away = false; t = 0; }
+    if (!away && !p.ride && Math.floor(p.hour * 60) % 90 === 0 && !near(90)) { away = true; t = 0; }
+    if (away && !p.ride && near(32)) { t = 0; away = false; }
+    if (away && t >= duration) { t = 0; away = false; }
+    if (p.ride && t >= journey) toggle();
     const d = travel(t);
     train.position.z = d;
     turn(d);
     bounds.z = d - 94;
-    canBoard = hypot(p.x + 775, p.z + 83) < 34 && !p.fly && !p.beak && p.y < 31;
+    canBoard = !p.fly && !p.beak && p.y < 31 && near(34) && p.x < TRACK + 12;
     // Only the train and the match have more than one view.
     change.hidden = !p.ride && !(p.watch && $("#riderView").value !== "-1");
     $("#broom").hidden = p.ride;
     board.hidden = !canBoard && !p.ride;
     board.textContent = p.ride
-      ? "E  ·  Leave train"
-      : "E  ·  Board the Express";
+      ? t > 6 ? `E  ·  Skip to ${NAMES[1 - at]}` : "E  ·  Leave train"
+      : `E  ·  Express to ${NAMES[1 - at]}`;
     p.dining = p.ride && view === 1;
     if (p.ride) {
-      p.x =
-        -1200 +
-        [439.68 - 2.2 * T.MathUtils.smoothstep(d, 1270, 1290), 435.69, 401][
-          view
-        ];
-      p.z = [Math.min(-56, 1249 - d), -81.85, -74][view] + d;
-      p.y = [28.62, 25.81, 32.86][view] + 0.021 * sin(d * 2.3);
+      // Alongside, but never through the wall of a tunnel or into somebody's house.
+      const z = [-56, -81.85, -74][view] + d, k = max(narrow(z), smooth(3900, 3990, z) * 0.62);
+      const u = [4.68 - 2.2 * narrow(z), 0.69, -34 * (1 - k) + 2.5 * k][view];
+      p.x = TRACK + u; p.z = z;
+      p.y = [28.62, 25.81, 32.86 - 4.4 * k][view] + 0.015 * sin(d * 1.3);
+      if (view === 2) p.y = max(p.y, ground(p.x, p.z) + 2.4 * (1 - narrow(z)));
       if (p.dining) {
-        const eye = cabin.walk(dt, p.stroll ?? [0, 0], p.yaw), sway = min(1, abs(Math.sin((tau * t) / duration)) * 3);
+        const eye = cabin.walk(dt, p.stroll ?? [0, 0], p.yaw), sway = min(1, t / 9, (journey - t) / 9);
         p.x = -1200 + cabin.base.x + eye.x + 0.006 * sin(d * 0.31) * sway;
         p.y = cabin.base.y + eye.y + 0.005 * sin(d * 1.7) * sway;
         p.z = d + cabin.base.z + eye.z;
@@ -188,5 +186,17 @@ export function railway(p) {
     }
     cabin.update(dt, d, hypot(p.x + 765, p.z + 87 - d) < 58, p.dining, toast, () => { daylight(); return daylight.colour(); });
     smoke(t, d, p);
+    // A whistle on leaving and before each tunnel, and a sigh of steam while it waits.
+    if (dt && dt < 1) {
+      if (t > 1.2 && before <= 1.2) call("whistle", d);
+      for (const [a, b] of TUNNELS) for (const e of [a - 90, b + 90]) if ((d - 68 - e) * (last - 68 - e) < 0 && (e < a) === !at) call("whistle", d);
+      if (t < 5 && (hiss -= dt) < 0) { hiss = 4 + Math.random() * 6; call("steam", d); }
+    }
+    before = t; last = d;
+    if (p.ride || p.z > EDGE || near(120)) fetchLine();
+    if (line) { if (!line.ready && (p.ride || south(p.z))) line.build(!p.ride); line.update(dt, p); }
   };
+  step.state = { get at() { return at; }, get t() { return t; }, get line() { return line; }, journey };
+  step.calls = () => [calls, line?.king.calls ?? []];
+  return step;
 }

@@ -175,7 +175,7 @@ function hamlet() {
     box(brick, 0xb6b0a2, 435, 34, z, 14, 4, 16);
     if (z > 0) {
       // Retain a clear bore for the locomotive, chimney and front camera.
-      box(plain, 0x100e0c, 435, 27.5, z + 7, 7.1, 10, 0.25);
+      // The tunnel goes on: see world/Line.js.
       box(stone, 0xc6b79c, 435, 35.9, z - 8, 15, 0.65, 1);
       for (const side of [-1, 1]) {
         const edge = 435 + side * 6;

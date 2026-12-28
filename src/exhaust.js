@@ -1,3 +1,4 @@
+import { buried } from "./world/LineLand";
 import * as T from "three";
 import { clock, day, paint } from "./kit";
 import { cos, sin, noise, smooth, clamp } from "./land";
@@ -106,7 +107,7 @@ export function exhaust(body, travel) {
       puff.spin = seed + age * 0.55 * cos(seed);
       puff.distance = eye.distanceToSquared(puff.center);
       // Fade smoke as the emitting chimney passes under the tunnel roof.
-      const outside = 1 - smooth(1228, 1237, eyeWorld.z + behind);
+      const outside = 1 - buried(eyeWorld.z + behind);
       puff.alpha =
         outside *
         (jet

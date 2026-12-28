@@ -26,6 +26,8 @@ import {
   max,
   min,
 } from "./land";
+// Lamplight under a station roof.
+export const fill = { value: 0 };
 export const skyPower = { value: 0 },
   sunAngle = { value: 0 },
   rain = { value: 0 },
@@ -33,6 +35,7 @@ export const skyPower = { value: 0 },
   shade = { value: 0 };
 // What a material did before the sky took it over, for those who make another out of it.
 export const unbound = new WeakMap();
+const lamplit = new T.Color(0xffdcae);
 export function sky(renderer) {
   const front = { value: 0 };
   scene.fog = new T.FogExp2(0xffebd4, 0.0013);
@@ -138,6 +141,8 @@ export function sky(renderer) {
       cast.fit();
     }
     dome.position.copy(camera.position);
+    // Down the line the sky is drawn nearer, so it hides the far edge of the Highlands behind.
+    dome.scale.setScalar(camera.position.z > 1420 ? 0.55 : 1);
     const fog = scene.fog;
     fog.color
       .set(0x152439)
@@ -158,7 +163,8 @@ export function sky(renderer) {
     moonDir.value.set(cos(t), 0.44, 0.32 + 0.3 * (1 - light)).normalize();
     const dark = shadeAt(camera.position.x, camera.position.y, camera.position.z);
     shade.value = dark;
-    ambient.intensity = (0.43 + light * 1.22) * (1 - dark * 0.52);
+    ambient.intensity = (0.43 + light * 1.22) * (1 - dark * 0.52) + fill.value * (0.35 + 1.15 * (1 - light));
+    if (fill.value) ambient.color.lerp(lamplit, 0.75 * (1 - light));
     sun.color
       .set(0xb7d7ff)
       .lerp(new T.Color(0xfff0d0), light)

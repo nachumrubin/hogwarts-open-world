@@ -1,3 +1,4 @@
+import { END, TRACK, south } from "./world/LineLand";
 import { season } from "./season";
 import "./style.css";
 import {streamX} from './world/layout'
@@ -146,6 +147,13 @@ function mapDraw(g, x, z, r, p) {
   let w = g.canvas.width;
   g.fillStyle = "#31433e";
   g.fillRect(0, 0, w, w);
+  if (south(z)) {
+    // Off the chart, the line and the station are drawn as they come.
+    const k = w / (2 * r), to = (u, v) => [(TRACK + u - x + r) * k, (END + v - z + r) * k];
+    const slab = (c, a, b, t, d) => { g.fillStyle = c; g.fillRect(...to(a, t), (b - a) * k, (d - t) * k); };
+    slab("#6b6559", 24, 100, 34, 50); slab("#b9ab87", 38, 82, -112, 34); slab("#b9ab87", -14, 8, -112, 16); slab("#8a7f68", 59.2, 60.8, -106, -12);
+    g.strokeStyle = "#332e27"; g.lineWidth = 7; g.setLineDash([9, 6]); for (const [u, a, b] of [[0, -4000, 0], [52, -360, 0], [68, -360, 0]]) { g.beginPath(); g.moveTo(...to(u, a)); g.lineTo(...to(u, b)); g.stroke(); } g.setLineDash([]);
+  }
   g.drawImage(full, 1250+x-r,1250+z-r, r * 2, r * 2, 0, 0, w, w);
   if (g === mini)
     for (let [name, X, Z] of places.slice(1)) {
@@ -164,7 +172,7 @@ function mapDraw(g, x, z, r, p) {
   marker(
     g,
     ((p.x - x + r) * w) / (r * 2),
-    ((p.z - z + r) * w) / (r * 2),
+    Math.min(0.985 * w, ((p.z - z + r) * w) / (r * 2)),
     p.yaw,
     1.74,
   );
@@ -174,7 +182,7 @@ function drawAtlas(p){
  const canvas=$("#big"),g=canvas.getContext("2d"),width=canvas.clientWidth
  mapDraw(g,0,0,1250,p)
  const pins=Array.from(document.querySelectorAll(".pin"),(el,i)=>{
-  const [,x,z]=places[i],u=width*(.5+x/2500),v=width*(.5+z/2500)
+  const [,x,z]=places[i],u=width*(.5+x/2500),v=width*Math.min(.985,.5+z/2500)
   return {el,x:u,z:v,u,v}
  })
  for(let n=0;n<24;n++)for(const a of pins)for(const b of pins){

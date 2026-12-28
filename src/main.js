@@ -9,6 +9,7 @@ import { animateCreatures, residents, settled } from "./creatures";
 import { encounters } from "./encounters";
 import { depths } from "./depths";
 import { railway } from "./train";
+import { END, buried, sheltered, south } from "./world/LineLand";
 import { broom } from "./flight";
 import { wands, SPELLS } from "./player/Wand";
 import { mirror, mirrors } from "./library";
@@ -42,7 +43,7 @@ import {
   rand,
   seeded,
 } from "./land";
-import { sky, terrain, lake, skyPower } from "./air";
+import { sky, terrain, lake, skyPower, fill } from "./air";
 import { castle } from "./castle";
 import { nature } from "./nature";
 import { hud, toast, $ } from "./hud";
@@ -153,6 +154,7 @@ function travel(index) {
 const touch = matchMedia("(pointer: coarse)").matches;
 function fly() {
   if (p.ride || p.watch || p.climb) return;
+  if (south(p.z)) return toast("Not in front of the Muggles");
   if (p.beak && !p.fly) return alight();
   if (!p.fly && grounded(p.x,p.y,p.z)) return toast("The canopy is too tangled to fly");
   if (!p.fly && p.y < 0) {
@@ -382,7 +384,7 @@ function move(dt) {
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
     let x = clamp(p.x + dx / steps, -1249, 1249),
-      z = clamp(p.z + dz / steps, -1249, 1249);
+      z = clamp(p.z + dz / steps, ...(south(p.z) ? [1300, END + 72] : [-1249, 1249]));
     if (canStep(p, x, z)) { p.x = x; p.z = z; continue; }
     // Slip round trunks and corners rather than stopping dead.
     const sx = x - p.x, sz = z - p.z;
@@ -546,8 +548,12 @@ function draw(t = performance.now()) {
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
   visibility(q);
+  fill.value = p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
   air(p.hour, p.weather);
   school.lighting();
+  // In a tunnel there is no daylight to colour the air.
+  const hole = buried(camera.position.z) * +(camera.position.y < 34 && abs(camera.position.x + 765) < 6);
+  if (hole) { scene.fog.density += hole * 0.02; scene.fog.color.lerp(murk.setRGB(0.012, 0.01, 0.009), hole); }
   // The canopy opens over the sanctuary, so the forest gloom lifts there.
   const density=(wood(p.x,p.z)*(.3+.45*bog(p.x,p.z))+.12*moor(p.x,p.z))*(1-.86*openness(p.x,p.z))
   mist+=(density-mist)*(1-Math.exp(-dt*2))
@@ -568,7 +574,7 @@ function draw(t = performance.now()) {
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
   haunt.update(dt, p);
-  for (const calls of [haunt.calls, below]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+  for (const calls of [haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   if (tree.state.say) { toast(tree.state.say); tree.state.say = null; }
   audio.inn(p, hogsmeade.evening.tavern);
   if (near > 0.01 && p.y > 0) {
@@ -577,7 +583,7 @@ function draw(t = performance.now()) {
     scene.fog.density += cold * 0.0016;
     scene.fog.color.lerp(murk.setRGB(0.015 + day.value * (0.4 - 0.1 * dusk), 0.021 + day.value * (0.48 - 0.27 * dusk), 0.04 + day.value * (0.58 - 0.34 * dusk)), near * 0.8);
   }
-  if (school.deep) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
+  if (school.deep || south(p.z)) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
 
   if (!ready) {
     ready = true;

@@ -35,8 +35,8 @@ export function paint(w, h, draw) {
 export const plain = new T.MeshLambertMaterial(),
   lit = new T.MeshBasicMaterial(),
   both = new T.MeshLambertMaterial({ side: T.DoubleSide });
-export function surface(key, unit) {
-  let mat = new T.MeshLambertMaterial({ map: texture(key) });
+export function surface(key, unit, map = texture(key)) {
+  let mat = new T.MeshLambertMaterial({ map });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace(
       "#include <uv_vertex>",

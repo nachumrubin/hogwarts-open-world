@@ -1,3 +1,4 @@
+import { sheltered } from "./world/LineLand";
 import { height, clamp, cos, sin, hypot, smooth, max } from "./land";
 import { brookDistance } from "./world/VillageLand";
 import { openness } from "./world/SanctuaryLand";
@@ -167,10 +168,11 @@ export function ambience() {
     hall((name === "Great Hall" ? 0.62 : name === "Entrance Hall" ? 0.2 : name === "Grand Staircase" ? 0.1 : 0) * awake, name === "Great Hall" ? 7000 : 900);
     lesson(sub ? 0 : (room ? (taught ? 0.2 : name ? 0.05 : 0) : 0.22 * smooth(120, 14, dc)) * awake, taught ? 5000 : 1600);
     // Heard from across the valley first as a hum, then as voices.
-    street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
+    const hub = sub ? 0 : p.ride ? 0 : sheltered(p.x, p.z) ? 0.42 : 0.3 * smooth(90, 25, hypot(p.x + 705, p.z - 5030));
+    if (hub) street(hub * awake, sheltered(p.x, p.z) ? 2600 : 4200); else street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
     const gust = 0.75 + 0.25 * sin(t * 0.43) + 0.2 * sin(t * 1.13 + 2);
     rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0042) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);
-    if (sub || room) return;
+    if (sub || room || p.z > 4500) return;
     if (t > bird) {
       const far = smooth(90, 5, under) * 0.7 + 0.3, pan = Math.random() * 1.8 - 0.9, quiet = p.weather === "Rain" ? 0.3 : 1;
       if (light && p.weather !== "Snow") {
@@ -525,6 +527,14 @@ export function ambience() {
       puff(f * 3.4, 3.4, w * 0.5, pan, 0.2, 5, 0.6);
     } else if (kind === "snarl") {
       for (let j = 0; j < 5; j++) rasp(78 + j * 9, 1.1, 0.5 * v, pan, j * 0.09); for (let j = 0; j < 16; j++) puff(130 + Math.random() * 70, 0.08, 0.7 * v, pan, j * 0.07, 3, 0.01);
+    } else if (kind === "whistle") {
+      // Three pipes, a little out of tune, in a rush of steam: one short call and one long.
+      const w = Math.max(v, 0.5 * smooth(500, 60, d));
+      for (const [at, l] of [[0, 0.34], [0.55, 1.5]]) { for (const [f, g] of [[587, 1], [742, 0.8], [884, 0.65], [1770, 0.2]]) { note(f * 0.985, l, 0.075 * g * w, 1.015, at, pan, 0.06); note(f, l, 0.05 * g * w, 1.012, at, pan, 0.08); } puff(2400, l, 0.3 * w, pan, at, 0.6, 0.05); }
+    } else if (kind === "steam") {
+      puff(3100, 1.6, 0.34 * v, pan, 0, 0.5, 0.25); puff(900, 0.9, 0.3 * v, pan, 0, 0.6, 0.02);
+    } else if (kind === "chime") {
+      for (const [f, at] of [[659, 0], [523, 0.42], [392, 0.84]]) { note(f, 0.9, 0.05, 1, at, pan, 0.01); note(f * 2, 0.6, 0.014, 1, at, pan, 0.01); }
     } else if (kind === "zap") {
       puff(260, 0.3, 0.8 * v, pan, 0, 0.8, 0.004); puff(2900, 0.2, 0.4 * v, pan, 0, 0.7, 0.004); note(180, 0.25, 0.16 * v, 0.4, 0, pan, 0.004);
     } else if (kind === "cackle") {

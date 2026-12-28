@@ -117,7 +117,7 @@ async function check() {
       } else if (v === "night") {
         d.p.hour = 23;
         d.travel(1);
-      } else if (v !== "shops") d.travel(+v);
+      } else if (v !== "shops" && v !== "kingscross") d.travel(+v);
       d.draw();
       if (v === "5") {
         await d.moments.game.prepare();
@@ -310,18 +310,51 @@ async function check() {
           }
           return offsets;
         }
+        const { rail, p } = debug, z = () => exhaust.getWorldPosition(new debug.camera.position.constructor()).z;
         const outbound = trail(35);
-        const tunnel = trail(33);
-        const farEnd = debug.p.z;
-        const returning = trail(33);
-        debug.rail(46);
-        return { farEnd, aboard: debug.p.ride, outbound, tunnel, returning };
+        // Nothing hangs in the first tunnel once the engine is well inside it.
+        const tunnel = trail(11).map((q) => q + z()).filter((q) => q > 1238 && q < 1414), middle = z();
+        for (let i = 0; i < 13; i++) rail(10);
+        const there = { aboard: p.ride, x: p.x, z: p.z, at: rail.state.at };
+        const ride = () => document.querySelector("#ride").click();
+        rail(0.1); ride(); rail(60);
+        const returning = trail(2);
+        ride();
+        return { outbound, tunnel, middle, there, returning, home: [p.ride, rail.state.at, p.x, p.z] };
       });
-      // The seat by the window, 87.4 m behind the front of the train.
-      assert.ok(trip.farEnd > 1227 && trip.farEnd < 1229 && !trip.aboard);
-      assert.ok(trip.outbound.some(z => z < -40));
+      assert.ok(trip.outbound.some((z) => z < -40));
+      assert.ok(trip.middle > 1280 && trip.middle < 1400, "Not in the tunnel: " + trip.middle);
       assert.equal(trip.tunnel.length, 0);
-      assert.ok(trip.returning.some(z => z > 40));
+      assert.deepEqual({ aboard: trip.there.aboard, at: trip.there.at }, { aboard: false, at: 1 });
+      assert.ok(trip.there.z > 4950 && trip.there.z < 5000);
+      assert.ok(trip.returning.some((z) => z > 40));
+      assert.deepEqual(trip.home, [false, 0, -769.6, -56]);
+    }
+    if (v === "kingscross") {
+      // From the street, through the hall and the wall to the Express, and back again.
+      const seen = await p.evaluate(async () => {
+        const { p, draw, renderer, travel, rail } = debug, render = renderer.render, key = (on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyW" })), out = {};
+        renderer.render = () => {};
+        let now = performance.now() + 1e4;
+        const go = (n, until) => { for (let i = 0; i < n && !until?.(); i++) draw((now += 50)); }, u = () => p.x + 765, w = () => p.z - 5000;
+        const walk = async (points) => { for (const [a, b] of points) { key(1); for (let i = 0; i < 700 && Math.hypot(a - u(), b - w()) > 0.7; i++) { p.yaw = Math.atan2(a - u(), -(b - w())); draw((now += 50)); if (u() < 24 !== a < 24) break; } key(0); } };
+        travel(20); go(2);
+        for (let i = 0; i < 200 && !rail.state.line; i++) await new Promise((r) => setTimeout(r, 100));
+        go(3); out.ready = rail.state.line.ready;
+        await walk([[60, 58], [60, 45], [58.7, 30], [57.5, 8], [58.6, -6], [60, -10], [60, -13]]); go(3);
+        out.through = u() < 0 && w() > 10;
+        go(12); out.board = document.querySelector("#ride").hidden === false;
+        await walk([[-6, 10]]); p.yaw = Math.PI / 2; key(1); go(120); key(0); out.edge = u() < 8 && p.y > 26;
+        p.x = -765 - 6; p.z = 5012; go(6); await walk([[-6, 16]]); go(3);
+        out.back = u() > 50;
+        // Nobody can walk off the end of the platforms, or fly.
+        p.x = -765 + 56; p.z = 4900; p.yaw = 0; key(1); go(150); key(0); out.end = w() > -107;
+        debug.fly(); out.grounded = !p.fly;
+        renderer.render = render;
+        return out;
+      });
+      console.log(seen);
+      assert.deepEqual(seen, { ready: true, through: true, board: true, edge: true, back: true, end: true, grounded: true });
     }
     if (v === "1") {
       await p.keyboard.press("e");
