@@ -147,7 +147,7 @@ function terraceRow(road, side, from, to, types, gap, back = 0.35) {
     i++;
   }
 }
-lots.push(lot("corner_inn", -838.6, -84.5, -0.86, 1.14, { road: "The Three Owls", flip: false }));
+lots.push(lot("corner_inn", -838.6, -84.5, -0.86, 1.14, { road: "The Three Broomsticks", flip: false }));
 lots.push(lot("hillside_tower_house", -996, -159.4, 1.02, 1.42, { road: "The Tower House", flip: false }));
 export const inn = lots[0], towerHouse = lots[1];
 // Right of someone walking north is side 1.
@@ -172,6 +172,28 @@ for (const host of [...lots]) {
   lots.splice(lots.indexOf(host), 1);
   if (free(w, null, 0.1)) lots.push(w);
   lots.push(host);
+}
+// The shops with names over their doors. Each has a room behind it, in castle/Shops.js.
+export const SHOPS = {
+  broomsticks: { title: "The Three Broomsticks", ink: "#f0c674", board: "#4a1c14", at: [-838.6, -84.5] },
+  honeydukes: { title: "Honeydukes", ink: "#ffe3a0", board: "#1f5a4c", at: [-855.7, -105.3], trade: "sweets" },
+  zonkos: { title: "Zonko’s Joke Shop", ink: "#ffd23c", board: "#5a2470", at: [-872.1, -105.2], trade: "jokes" },
+  scrivenshafts: { title: "Scrivenshaft’s Quills", ink: "#e9dcb8", board: "#1d2f55", at: [-862.7, -77.8], trade: "quills" },
+  dervish: { title: "Dervish & Banges", ink: "#e8b45a", board: "#26302c", at: [-861.8, -38], trade: "stars" },
+  gladrags: { title: "Gladrags Wizardwear", ink: "#f3d9e6", board: "#5a1f3c", at: [-852.5, -97.2], trade: "robes" },
+  post: { title: "Hogsmeade Post Office", ink: "#f4e6c4", board: "#7a1d1a", at: [-865.8, -15.1], trade: "post" },
+  puddifoots: { title: "Madam Puddifoot’s", ink: "#8a2f56", board: "#f0c4cf", at: [-890.9, -77.2], trade: "tea" },
+  hogshead: { title: "The Hog’s Head", ink: "#a89a80", board: "#241d18", at: [-904.7, -102.5] },
+};
+for (const [id, s] of Object.entries(SHOPS)) {
+  s.lot = lots.filter((l) => !l.wing).reduce((a, b) => (hypot(a.x - s.at[0], a.z - s.at[1]) < hypot(b.x - s.at[0], b.z - s.at[1]) ? a : b));
+  s.lot.shop = id;
+  if (s.trade) s.lot.trade = s.trade;
+}
+// Where the doormat lies, and which way out is.
+export function doormat(l) {
+  const k = l.flip ? -1 : 1, [u, v] = l === inn ? [0, 5.35] : l.type === "narrow_shop" ? [1.9 * k * l.size, 2.29 * l.size + 0.55] : [0.25 * k * l.size, 1.75 * l.size + 0.75];
+  return [l.x + u * cos(l.yaw) + v * sin(l.yaw), l.z - u * sin(l.yaw) + v * cos(l.yaw)];
 }
 // The inn's paved terrace, where its tables stand.
 export const apron = { x: inn.x + sin(inn.yaw) * 10.4, z: inn.z + cos(inn.yaw) * 10.4, r: 7.4 };

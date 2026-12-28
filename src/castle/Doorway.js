@@ -37,7 +37,7 @@ export function warp(a, b, there, back, may) { warps.push({ ends: [a, b], says: 
 export function stepThrough(p) {
   for (const w of warps) {
     const near = w.ends.findIndex(([x, y, z]) => abs(p.y - EYE - y) < 1.5 && hypot(p.x - x, p.z - z) < 1.15);
-    if (near < 0) { if (!w.ends.some(([x, y, z]) => abs(p.y - EYE - y) < 2 && hypot(p.x - x, p.z - z) < 1.9)) w.armed = true; continue; }
+    if (near < 0) { if (!w.ends.some(([x, y, z]) => abs(p.y - EYE - y) < 2 && hypot(p.x - x, p.z - z) < 1.27)) w.armed = true; continue; }
     if (!w.armed || p.fly || (w.may && !w.may(near))) continue;
     w.armed = false;
     const [x, y, z, yaw] = w.ends[1 - near];

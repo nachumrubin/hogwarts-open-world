@@ -12,6 +12,7 @@ import { villageAir } from "./VillageAir";
 import { villagers } from "./Villagers";
 import { LIGHT, villageEvening } from "./VillageEvening";
 import { assignTrades, shopWindows } from "./ShopWindows";
+import { shopNames } from "./ShopNames";
 import { leftAbout } from "./Left";
 import { villageLife } from "./VillageLife";
 import { highlands } from "./Highlands";
@@ -116,7 +117,7 @@ function buildings(kit, chimneys) {
       chimneys.push({ x: l.x + (mx * cos(turned) + z * sin(turned)) * s, y: l.y + y * s * l.rise, z: l.z + (-mx * sin(turned) + z * cos(turned)) * s });
     });
     // Emblems hang square to the wall, over the pavement.
-    if (l.type === "narrow_shop" || (l.type === "tall_townhouse" && l.road === "High Street" && n % 3 === 0)) {
+    if (!l.shop && (l.type === "narrow_shop" || (l.type === "tall_townhouse" && l.road === "High Street" && n % 3 === 0))) {
       const size = 1.5, wall = (l.type === "narrow_shop" ? 1.72 : 1.68) * s, [x, z] = inPlot(l, (flip ? -1 : 1) * (l.type === "narrow_shop" ? 0.5 : -1.1) * s, wall + 0.31 * size);
       kit.put("hanging_shop_sign", x, l.y + 3.05 * s * l.rise, z, l.yaw - PI / 2, size, { cell: l.sign ?? (n * 3 + (n >> 2)) % 8 });
     }
@@ -334,6 +335,7 @@ export function village(renderer) {
   });
   const air = villageAir(chimneys, glows, mists), people = villagers(seats, doors), beasts = villageLife(tops), windows = shopWindows(lots.filter((l) => l.trade)), peaks = highlands(), evening = villageEvening(air.halo);
   const sweet = lots.find((l) => l.trade === "sweets"), [cx, cz] = inPlot(sweet, -2.1 * (sweet.flip ? -1 : 1), sweet.d / 2 + 1.5), left = leftAbout({ x: cx, z: cz, yaw: sweet.yaw });
+  shopNames();
   // The models arrive after the first picture is on the screen.
   setTimeout(() => kit.load().catch((error) => console.warn("Hogsmeade models unavailable", error)), 0);
   return {

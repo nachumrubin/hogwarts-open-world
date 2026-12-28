@@ -117,7 +117,7 @@ async function check() {
       } else if (v === "night") {
         d.p.hour = 23;
         d.travel(1);
-      } else d.travel(+v);
+      } else if (v !== "shops") d.travel(+v);
       d.draw();
       if (v === "5") {
         await d.moments.game.prepare();
@@ -246,6 +246,28 @@ async function check() {
         return seen;
       });
       assert.deepEqual(trip, { up: true, high: true, down: true, off: true, home: true });
+    }
+    if (v === "shops") {
+      // In at every named door in Hogsmeade, and straight out again.
+      const visits = await p.evaluate(async () => {
+        const { p, draw, renderer, school } = debug, render = renderer.render, key = (on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyW" })), done = {};
+        renderer.render = () => {};
+        let now = performance.now() + 1e4;
+        const go = (n, until) => { for (let i = 0; i < n && !until?.(); i++) draw((now += 50)); };
+        for (const r of school.all.filter((r) => r.shop)) {
+          const [x, z, yaw] = r.porch;
+          Object.assign(p, { x: x + Math.sin(yaw) * 2.4, z: z + Math.cos(yaw) * 2.4, yaw: -yaw, pitch: 0, fly: false, ride: false }); go(3);
+          key(1); go(70, () => school.room); key(0);
+          const inside = school.room === r;
+          go(10); p.yaw += Math.PI; go(2);
+          key(1); go(70, () => !school.room); key(0);
+          done[r.shop] = inside && !school.room && Math.hypot(p.x - x, p.z - z) < 3;
+        }
+        renderer.render = render;
+        return done;
+      });
+      assert.equal(Object.keys(visits).length, 9);
+      for (const [shop, ok] of Object.entries(visits)) assert.ok(ok, "Could not get in and out of " + shop);
     }
     if (v === "ride") assert.equal(await p.evaluate(() => debug.p.ride), true);
     await p.screenshot({

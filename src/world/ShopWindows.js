@@ -383,22 +383,60 @@ const TRADES = {
     w.put(rod, { at: [-0.5, 1.5, -0.02], size: [0.0016, 0.42, 0.0016], c: 0xb0a080 });
   },
 };
+Object.assign(TRADES, {
+  jokes(w) {
+    const loud = [0xe23b4e, 0xf2b631, 0x3fae5a, 0x3f7fd6, 0x9a5bd0, 0xf27f2c];
+    // A box with somebody in it on a spring.
+    const o = [-0.42, 0.3, 0.04], sway = [SWING, 2.6, 0.22, 0, ...o];
+    w.put(cube, { at: [-0.42, 0.15, 0.04], size: 0.3, c: (x, y) => (sin(x * 26) * sin(y * 26) > 0 ? 0xc22a3a : 0xf0c040) });
+    w.put(cube, { at: [-0.42, 0.42, -0.14], rot: [-0.5, 0, 0], size: [0.3, 0.02, 0.28], c: 0x3f7fd6 });
+    many(7, (i) => w.put(ring(0.25), { at: [-0.42, 0.33 + i * 0.05, 0.04], rot: [PI / 2, 0, 0], size: 0.07, c: 0xc79a3e, a: sway }));
+    w.put(ball, { at: [-0.42, 0.76, 0.04], size: 0.1, c: 0xf2d6b8, a: sway });
+    w.put(ball, { at: [-0.42, 0.75, 0.14], size: 0.026, c: 0xe23b4e, a: sway });
+    for (const e of [-1, 1]) { w.put(small, { at: [-0.42 + e * 0.036, 0.79, 0.126], size: 0.014, c: 0x1c1c26, a: sway }); w.put(cone, { at: [-0.42 + e * 0.09, 0.89, 0.04], rot: [0, 0, -e * 0.7], size: [0.05, 0.13, 0.05], c: e > 0 ? 0x3fae5a : 0x9a5bd0, a: sway }); }
+    // Rockets that would rather not wait.
+    many(5, (i) => { const x = 0.26 + i * 0.13, y = 0.34 + 0.06 * (i % 2), a = i % 2 ? [BOB, 15, 0.008, i] : [RISE, 0.21, 1.1, i * 0.23, x, y, -0.08], c = loud[i]; w.put(rod, { at: [x, y, -0.08], size: [0.035, 0.24, 0.035], c, a, glow: 0.1 }); w.put(cone, { at: [x, y + 0.17, -0.08], size: [0.048, 0.1, 0.048], c: loud[(i + 2) % 6], a }); w.put(rod, { at: [x + 0.03, y - 0.14, -0.08], size: [0.006, 0.34, 0.006], c: 0xc9a36a, a }); });
+    // Round black ones, fuses lit.
+    [[0.12, 0.17], [0.31, 0.2], [0.5, 0.16]].forEach(([x, z], i) => { w.put(ball, { at: [x, 0.08, z], size: 0.08, c: 0x26262e, a: [HOP, 0.5, 0.04, i * 0.33] }); sparks(w, 3, [x + 0.02, 0.18, z], 0.02, 0.12, [0xffd27a, 0xff8a3a]); });
+    // Things that ought not to fly.
+    many(6, (i, t) => { const at = [0, 1.3, 0], b = [ORBIT, 0.6, 0.23, t * 2 * PI, ...at]; w.put(i % 2 ? star(0.06) : ball, { at, size: i % 2 ? 1 : 0.042, c: loud[i], glow: 0.35, a: [TURN, 2.4, 0.03, i], b }); });
+    many(9, (i) => { const s = new T.Shape([[-0.07, 0], [0.07, 0], [0, -0.15]].map((p) => new T.Vector2(...p))); w.put(from(s, 0.006), { at: [-0.68 + i * 0.17, 1.63 - 0.05 * sin((i / 8) * PI), -0.1], c: loud[i % 6], a: [NOD, 1.8, 0.14, i] }); });
+  },
+  robes(w) {
+    // Two robes on stands, turning to be looked at.
+    [[-0.44, 0x4a1d5c, 0xc79a3e], [0.44, 0x174a3c, 0xb8c0c4]].forEach(([x, c, trim], i) => {
+      const o = [x, 0, -0.04], a = [TURN, 0.42, 0, i * 2, ...o];
+      w.put(turned([[0.26, 0.1], [0.24, 0.3], [0.17, 0.62], [0.115, 0.8], [0.135, 0.98], [0.14, 1.04], [0.06, 1.12], [0.04, 1.16]], 24), { at: o, c: (X, Y, Z) => (Y < 0.14 || (Z > 0.04 && abs(X) < 0.02) || Y > 1.1 ? trim : c), a });
+      for (const e of [-1, 1]) w.put(new T.CylinderGeometry(0.035, 0.1, 0.5, 10), { at: [x + e * 0.19, 0.8, -0.04], rot: [0, 0, e * 0.32], c, a });
+      w.put(rod, { at: [x, 0.08, -0.04], size: [0.02, 0.16, 0.02], c: 0x3a2416 }); w.put(rod, { at: [x, 0.012, -0.04], size: [0.13, 0.024, 0.13], c: 0x3a2416 });
+      w.put(ball, { at: [x, 1.2, -0.04], size: [0.07, 0.085, 0.07], c: 0xd9c4a0, a });
+    });
+    // Pointed hats, one of them unsure of itself.
+    const hat = (x, y, z, c, size, m) => { w.put(rod, { at: [x, y, z], size: [0.17 * size, 0.012, 0.17 * size], c, ...m }); w.put(cone, { at: [x, y + 0.15 * size, z], size: [0.095 * size, 0.3 * size, 0.095 * size], c, ...m }); w.put(rod, { at: [x, y + 0.03 * size, z], size: [0.094 * size, 0.035 * size, 0.094 * size], c: 0xc79a3e, ...m }); };
+    hat(0, 0.36, 0.12, 0x24222c, 1, { a: [HOP, 0.3, 0.06, 0, 0, 0.36, 0.12] }); table(w, 0, 0.35, 0.12, 0.13, 0x5b2f1b);
+    hat(-0.44, 1.28, -0.04, 0x4a1d5c, 0.95); hat(0.44, 1.28, -0.04, 0x174a3c, 0.95);
+    // Cloth by the roll, and a tape measure about its business.
+    many(5, (i) => w.put(rod, { at: [(i % 3 - 1) * 0.12 + (i > 2 ? 0.06 : 0), 0.06 + (i > 2 ? 0.1 : 0), 0.27], rot: [PI / 2, 0, 0], size: [0.055, 0.2, 0.055], c: [0x8e1f2c, 0x2d5fa8, 0xc98a2c, 0x6a3d96, 0x2d7a52][i] }));
+    many(16, (i) => w.put(cube, { at: [-0.3 + i * 0.04, 1.42 + 0.06 * sin(i * 0.8), 0.02], rot: [0, 0, 0.35 * cos(i * 0.8)], size: [0.043, 0.028, 0.003], c: i % 2 ? 0xf2d879 : 0xe6c452, a: [BOB, 2.1, 0.05, i * 0.4], b: [ORBIT, 0.5, 0.12, 0, 0, 1.42, 0] }));
+  },
+});
 // What hangs outside: the number of the emblem on the sign sheet.
-const SIGN = { post: 0, books: 1, cauldrons: 2, potions: 3, quills: 4, tea: 5, sweets: 5, stars: 6, brooms: 7 };
+const SIGN = { post: 0, books: 1, cauldrons: 2, potions: 3, quills: 4, tea: 5, sweets: 5, stars: 6, brooms: 7, jokes: 5, robes: 1 };
 const names = Object.keys(TRADES);
-// Going up the street from the station, no two alike side by side.
-const ROUND = ["stars", "quills", "sweets", "brooms", "books", "cauldrons", "potions", "post", "tea", "sweets", "stars", "books", "brooms", "potions", "quills", "cauldrons", "tea", "post"];
+// Going up the street from the station, no two alike side by side. Shops with a name have a trade already.
+const ROUND = ["books", "brooms", "cauldrons", "potions"];
 export function assignTrades(lots) {
   const shops = lots.filter((l) => l.type === "narrow_shop").sort((a, b) => b.z - a.z);
-  shops.forEach((l, i) => { l.trade = ROUND[i % ROUND.length]; l.sign = SIGN[l.trade]; });
+  let n = 0;
+  for (const l of shops) { if (!l.shop) l.trade = ROUND[n++ % ROUND.length]; l.sign = SIGN[l.trade]; }
   return shops;
 }
 
 // ---- The stage -----------------------------------------------------------
-const LINING = { sweets: ["#5a1f35", "#7d3350"], brooms: ["#3a2413", "#5b3a1c"], quills: ["#1f2b4a", "#33456f"], books: ["#33200f", "#54371b"], cauldrons: ["#26251f", "#423d30"], potions: ["#16302a", "#28493f"], post: ["#3d2a18", "#61452a"], tea: ["#4b2323", "#73403a"], stars: ["#1a1538", "#322a5e"] };
+const LINING = { sweets: ["#5a1f35", "#7d3350"], brooms: ["#3a2413", "#5b3a1c"], quills: ["#1f2b4a", "#33456f"], books: ["#33200f", "#54371b"], cauldrons: ["#26251f", "#423d30"], potions: ["#16302a", "#28493f"], post: ["#3d2a18", "#61452a"], tea: ["#4b2323", "#73403a"], stars: ["#1a1538", "#322a5e"], jokes: ["#35164a", "#5c2a78"], robes: ["#3b1830", "#63304f"] };
 // The back of each window: shelves of stock, painted once for each trade.
 function backs() {
-  return paint(1536, 1536, (g) => names.forEach((name, n) => {
+  return paint(1536, 2048, (g) => names.forEach((name, n) => {
     const W = 512, [dark, light] = LINING[name];
     g.save();
     g.translate((n % 3) * W, floor(n / 3) * W);
@@ -442,7 +480,7 @@ function stage(w, name) {
   const cloth = new T.Color(LINING[name][1]).multiplyScalar(1.5).getHex();
   w.put(new T.ShapeGeometry(s).rotateX(PI / 2), { at: [0, 0.002, 0], c: cloth });
   w.put(new T.ShapeGeometry(s).rotateX(PI / 2), { at: [0, TALL, 0], c: 0x3a2412 });
-  w.put(new T.PlaneGeometry(1.94, TALL), { at: [0, TALL / 2, -0.36], uv: (g) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, ((n % 3) + 0.01 + u.getX(i) * 0.98) / 3, 1 - (floor(n / 3) + 0.99 - u.getY(i) * 0.98) / 3); } });
+  w.put(new T.PlaneGeometry(1.94, TALL), { at: [0, TALL / 2, -0.36], uv: (g) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, ((n % 3) + 0.01 + u.getX(i) * 0.98) / 3, 1 - (floor(n / 3) + 0.99 - u.getY(i) * 0.98) / 4); } });
 }
 
 export function shopWindows(shops) {

@@ -21,6 +21,15 @@ export const STAFF = {
   vesper: { name: "Professor Sabine Vesper", file: "seer", scale: 1, eyes: "blue", says: ["“I knew you would come. I wrote it down.”", "“The tea leaves say: more tea.”"] },
   galloway: { name: "Coach Fern Galloway", file: "player2", scale: 1.03, eyes: "green", says: ["“Heels down, chin up, and ask the broom nicely!”", "“Three hoops, then you may show off.”"] },
   grubb: { name: "Mr Silas Grubb, the caretaker", file: "shopkeeper", scale: 0.95, coat: 0x4c443a, eyes: "grey", says: ["“Wipe your feet. Then wipe them again.”", "“If you see Clatter, tell him I want my spoons back.”"] },
+  rosmerta: { name: "Madam Rosmerta", file: "villager", scale: 1.02, coat: 0x6a1f2c, eyes: "hazel", says: ["“Welcome to the Three Broomsticks, love.”"] },
+  flume: { name: "Ambrosius Flume", file: "shopkeeper", scale: 0.98, coat: 0x2c6a5a, eyes: "blue", says: ["“Welcome to Honeydukes! Do try the fudge.”"] },
+  zonko: { name: "The joke seller", file: "charmwright", scale: 0.98, eyes: "green", says: ["“Welcome to Zonko’s! Nothing here is safe.”"] },
+  quillfeather: { name: "Miss Araminta Quillfeather", file: "runemistress", scale: 1, eyes: "brown", says: ["“Good day. Quills on the left, ink on the right.”"] },
+  bange: { name: "Mr Banges", file: "stargazer", scale: 1, eyes: "grey", says: ["“If it’s broken, I didn’t sell it to you.”"] },
+  tuck: { name: "Mrs Philippa Tuck", file: "seer", scale: 1, eyes: "blue", says: ["“Arms out, let me look at you.”"] },
+  wickens: { name: "Miss Juniper Wickens", file: "gardener", scale: 1, eyes: "brown", says: ["“Is it near, far, or abroad?”"] },
+  puddifoot: { name: "Madam Puddifoot", file: "granny", scale: 1, coat: 0xb0527a, eyes: "blue", says: ["“Come in, my dears! A table for two?”"] },
+  aberforth: { name: "Aberforth", file: "monk", scale: 1.03, eyes: "blue", says: ["“What?”"] },
   inkpen: { name: "Miss Dorothea Inkpen, the librarian", file: "villager", scale: 0.98, coat: 0x3a4a3c, eyes: "blue", says: ["“Whisper. Some of the books are asleep.”", "“Due back on Thursday. Which Thursday is on the card.”"] },
 };
 

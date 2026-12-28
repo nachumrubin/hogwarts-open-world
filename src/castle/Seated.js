@@ -59,8 +59,9 @@ export function seat(room, admit) {
           if (task) { act = work(task, s.id, t, !s.stand); pose(d, false, false, t, 1, act.clip); return apply(person, act, d); }
           // They talk by turns across the table, eat, and drink.
           const talks = t < (s.says ?? 0) || sin(t * 0.31 + s.id * 1.7) > 0.35, bite = (t * 0.23 + s.id * 0.37) % 1;
+          if (s.stand) return pose(d, false, false, t + s.id, 1, t < (s.says ?? 0) ? "Talk" : "Idle");
           pose(d, false, false, t, 1, talks ? "Sit talk" : "Sit");
-          if (room.name === "Great Hall" && !talks && bite < 0.42) { const k = sin((bite / 0.42) * PI); person.reach(-1, -0.12 + 0.08 * k, 0.86 + 0.3 * k ** 2, 0.42 - 0.2 * k ** 2, Math.min(1, k * 3), 0.2); }
+          if ((room.name === "Great Hall" || (room.drinks && !s.stand)) && !talks && bite < 0.42) { const k = sin((bite / 0.42) * PI); person.reach(-1, -0.12 + 0.08 * k, 0.86 + 0.3 * k ** 2, 0.42 - 0.2 * k ** 2, Math.min(1, k * 3), 0.2); }
         });
         requestAnimationFrame(next);
       };
