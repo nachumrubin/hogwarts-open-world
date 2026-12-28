@@ -2,6 +2,7 @@
 // tools/wild.mjs: outcrops on the hillsides, boulders the ice left behind, scree under the
 // mountains and stones along the shores; gorse on the heights, ferns in the damp, nettles
 // by the walls, and docks and dandelions beside the paths.
+import { light } from "../light";
 import { finished } from "../quiet";
 import * as T from "three";
 import { block, camera, clock, detail, scene } from "../kit";
@@ -58,7 +59,7 @@ function drawer(name, root, reach) {
       again ||= dirty || moved >= reach.slip || t - stamp >= 1.5 || t < stamp;
       // A few kinds on each frame, so that flying fast never costs more than walking.
       if (!queue.length) { if (!again) return; queue = [...kinds]; again = false; was.copy(eye); stamp = t; }
-      let left = moved > 60 ? 1e9 : 900;
+      let left = moved > 60 ? 1e9 : light ? 350 : 900;
       const more = detail.value === "Performance" ? 0.62 : 1;
       while (queue.length && left > 0) {
         const [kind, k] = queue.pop(); left -= k.list.length + 40;

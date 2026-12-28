@@ -1,3 +1,4 @@
+import { plainly } from "./light";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { fieldTeams } from "./roster";
@@ -6,7 +7,7 @@ import { cos, sin, PI, clamp, hypot, abs, smooth, mix } from "./land";
 import { houses, loadRider } from "./skyLife";
 import { loadPeople } from "./students";
 import { loadPlayers } from "./player/Rider";
-import { fillStands } from "./supporters";
+import { fillStands, unpack } from "./supporters";
 import { group, halo, V } from "./sculpt";
 import { wingBeat } from "./quidditch";
 import { $ } from "./hud";
@@ -201,12 +202,13 @@ function loadAssets() {
     }),
     loadRider(),
     loadPlayers(),
-    loadPeople(),
+    loadPeople().then(async (create) => { await unpack(create); return create; }),
   ]);
 }
 
 function setup(pitch, [stadium, quaffle, iron, snitch, template, players, people]) {
   stadium.rotation.y = -PI / 2;
+  stadium.traverse((o) => { if (o.isMesh) setTimeout(() => plainly(o, 55000, 0.01), 9000); });
   pitch.add(stadium, quaffle, snitch);
   const squads = fieldTeams(pitch, template, players);
   const bludgers = ends.map(() => {

@@ -1,3 +1,4 @@
+import { light, spend } from "../light";
 import * as T from "three";
 import { island, railwayBridge } from "./layout";
 import { sculpt } from "./SanctuaryLand";
@@ -167,13 +168,13 @@ export function chunks(scene, material) {
       const town = (i === -3 && (j === -1 || j === 0)) || (i === -4 && j === -1);
       for (const [n, d] of [
         ...(town ? [[256, 0]] : []),
-        [128, town ? 235 : 0],
-        [64, 400],
-        [32, 900],
+        [128, town ? (light ? 130 : 235) : 0],
+        [64, light ? 250 : 400],
+        [32, light ? 560 : 900],
       ]) {
         // The sanctuary's pool and banks need the full height map resolution.
         const fine = n === 128 && i === 1 && j === -1;
-        const mesh = new T.Mesh(patch(x, z, fine ? 256 : n), material);
+        const mesh = new T.Mesh(spend(patch(x, z, fine ? 256 : n)), material);
         mesh.receiveShadow = true;
         // The village ground is all but level. Its finest level need not cast.
         mesh.castShadow = !(town && n === 256);

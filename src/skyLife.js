@@ -1,3 +1,4 @@
+import { light } from "./light";
 import * as T from "three";
 import { clock, scene } from "./kit";
 import { PI, cos, sin, hypot, abs, clamp } from "./land";
@@ -95,7 +96,7 @@ export function schoolFlights(audio) {
     loading = false,
     retry = 0;
   let next = 0,
-    last = 0;
+    last = 0, turn = 0;
   return (p) => {
     let t = clock.value;
     flock.visible = hypot(p.x + 281, p.z + 59) < 390;
@@ -140,6 +141,7 @@ export function schoolFlights(audio) {
     });
     const dt = Math.min(0.1, Math.max(0, t - last));
     last = t;
+    turn++;
     pupils.forEach(({ root, animate, follow }, i) => {
       const a = t * (0.114 + i * 0.006) + i * 0.155 - 0.58;
       root.position.set(
@@ -153,8 +155,10 @@ export function schoolFlights(audio) {
         -0.33 + 0.117 * sin(t + i),
         "YXZ",
       );
+      // On a phone they take turns to move their limbs, unless one is close by.
+      if (light && (turn + i) % 3 && hypot(root.position.x - 241 - p.x, root.position.z - 180 - p.z) > 45) return;
       animate(t);
-      follow(dt, t);
+      follow(light ? Math.min(0.1, dt * 3) : dt, t);
     });
   };
 }

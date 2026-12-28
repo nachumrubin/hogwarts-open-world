@@ -107,11 +107,14 @@ export function growGreenhouses() {
   seeded(3117, () => houses.forEach((h, n) => {
     const top = G + 0.83;
     for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+      // Greenhouse Three has a class in it, at every other place (see Mandrakes.js).
+      if (n === 2 && (i % 2 === 1 || (s > 0 && i === 0) || (s < 0 && i === 8))) continue;
       const x = h.x - 5.2 + i * 1.3 + range(-0.08, 0.08), z = h.z + s * range(2.42, 2.62), k = (i + (s > 0) * 2) % 3, v = range(0.8, 1.1);
       const pot = (r, tall) => { pots.push([x, top, z, r, tall]); return top + tall * 0.86; };
       // One for mandrakes and herbs, one for flowers that shine, one like a jungle.
       if (n === 0) { if (k < 2) put("mandrake", x, top, z, range(0.62, 0.8)); else { const y = pot(0.24, 0.26); for (let q = 0; q < 7; q++) put("herb1", x + range(-0.14, 0.14), y, z + range(-0.14, 0.14), range(0.8, 1.25)); } }
       else if (n === 1) { if (k === 0) put("succulent", x, top, z, range(0.6, 0.8)); else if (k === 1) put("clover", x, top, z, range(0.7, 0.95), undefined, [v * 1.15, v * 0.8, v * 1.3]); else { const y = pot(0.26, 0.28); for (let q = 0; q < 6; q++) put("herb2", x + range(-0.15, 0.15), y, z + range(-0.15, 0.15), range(1.2, 1.9)); } }
+      else if (i === 2 || i === 6) put("mandrake", x, top, z, range(0.62, 0.74));
       else if (k === 1) { const y = pot(0.32, 0.36); for (let q = 0; q < 3; q++) put("gorse1", x + 0.08 * cos(q * 2.1), y - 0.06, z + 0.08 * sin(q * 2.1), range(1.1, 1.7), undefined, [0.7, v, 0.6]); } else put(k ? "fern2" : "fern1", x, pot(0.28, 0.3), z, range(1.2, 1.75));
     }
     // Under the benches, and in baskets from the rods.

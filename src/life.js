@@ -1,3 +1,4 @@
+import { light } from "./light";
 import { falling } from "./world/Falling";
 import { sky, yearly } from "./season";
 import { loadPeople } from "./students";
@@ -367,6 +368,8 @@ function person(i) {
         arrivals.push(() => {
           const number = i - 2 - Math.floor((i - 1) / 9);
           student = create(prof ? (i - 1) / 9 : number, style, prof);
+          // Half of them have an armful of books, and a few cannot put theirs down.
+          student.habit = prof ? "books" : ["books", null, "read", "books", null][number % 5] ?? null;
           group.add(student.actor);
           student.actor.traverse((o) => o.layers.enable(1));
         });
@@ -376,7 +379,7 @@ function person(i) {
         console.warn("Student model unavailable", error);
       });
     }
-    group.visible = !!student && distance < 115 &&
+    group.visible = !!student && distance < (light ? 75 : 115) &&
       ((p.hour > 5.7 && p.hour < 21.5) || i % 6 === 0);
     if (!group.visible) return;
     group.position.set(

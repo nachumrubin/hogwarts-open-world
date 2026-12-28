@@ -1,3 +1,4 @@
+import { light, lowly } from "../light";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import {
@@ -11,6 +12,7 @@ import {
   flush,
   plain,
   MIRROR,
+  BANKS,
 } from "../kit";
 import { height, rand, PI, seeded, range, pick } from "../land";
 import { lakeBasin, peatBasin, streamChannel, streamX, streamY } from "./layout";
@@ -127,7 +129,9 @@ function banks() {
         }
     }
   }
+  const before = scene.children.length;
   flush(false);
+  for (const o of scene.children.slice(before)) if (o.geometry.type === "ConeGeometry") lowly(o, 26);
 }
 
 const vertex = `
@@ -265,10 +269,10 @@ export function createWater(skyPower, sunAngle, rain, sunDir) {
   };
   seeded(414, banks);
   const render = optics(shared);
-  const surface = basin(lakeBasin, 220, 190);
+  const surface = basin(lakeBasin, ...(light ? [120, 104] : [220, 190]));
   const lake = new Reflector(surface, {
-    textureWidth: 768,
-    textureHeight: 432,
+    textureWidth: light ? 512 : 768,
+    textureHeight: light ? 512 : 432,
     clipBias: 0.001,
     multisample: 0,
   });
@@ -322,6 +326,7 @@ export function createWater(skyPower, sunAngle, rain, sunDir) {
       clock.value >= updated
     )
       return;
+    if (light) { if (camera.position.y < 12) lake.camera.layers.enable(BANKS); else lake.camera.layers.disable(BANKS); }
     updated = clock.value;
     pos.copy(camera.position);
     rot.copy(camera.quaternion);

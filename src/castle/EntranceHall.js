@@ -14,7 +14,7 @@ export function entranceHall() {
   // Doors: the grounds to the south, the Great Hall to the east, and the stair to the north.
   const high = [-307.5, -292.5].map((at) => ({ at, y: F + 6.2, w: 2.6, h: 6.6, deep: 0.8 }));
   m.chamber("wall", STONE, x0, x1, z0, z1, F, F + H + RISE, {
-    s: [{ at: -300, y: F, w: 5, h: 7.2, deep: 1.6 }, ...high],
+    s: [{ at: -300, y: F, w: 5, h: 7.2, deep: 0.8 }, ...high],
     n: [{ at: -300, y: U, w: 6.4, h: 7.6, deep: 2 }],
     e: [{ at: -165, y: F, w: 4.6, h: 6.8, deep: 1.5 }],
     w: [{ at: -173.5, y: F, w: 2.4, h: 4, deep: 1.5 }, { at: -165, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }, { at: -173.5, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }, { at: -156.5, y: F + 5.4, w: 2.6, h: 7, deep: 0.8 }],

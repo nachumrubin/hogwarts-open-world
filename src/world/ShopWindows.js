@@ -2,6 +2,7 @@
 // between its window bars: splitPanes() takes those out so that VillageKit can
 // draw glass there, and shopWindows() builds a small lit stage behind each one.
 // All the movement is worked out on the graphics card, one draw for each trade.
+import { pictured } from "../light";
 import * as T from "three";
 import { fetchModel } from "../castle/Served";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -125,8 +126,9 @@ const WARES = {
 };
 async function stockUp(name) {
   const kinds = WARES[name], n = Math.ceil(sqrt(kinds.length)), size = 1024, cell = size / n, sheet = document.createElement("canvas"), stock = {}; sheet.width = sheet.height = size; const g = sheet.getContext("2d");
-  (await Promise.all(kinds.map(fetchModel))).forEach(({ scene: model }, i) => {
-    let found, art; model.traverse((o) => { if (o.name === "L1") found = o.geometry; if (o.name === "L0") art = o.material.map.image; });
+  const models = await Promise.all(kinds.map(fetchModel)), pictures = await Promise.all(models.map(({ scene: model }) => { let map; model.traverse((o) => { if (o.name === "L0") map = o.material.map; }); return pictured(map); }));
+  models.forEach(({ scene: model }, i) => {
+    let found; const art = pictures[i]; model.traverse((o) => { if (o.name === "L1") found = o.geometry; });
     const x = i % n, y = floor(i / n); g.drawImage(art, x * cell, y * cell, cell, cell);
     const own = new T.BufferGeometry(), uv = found.attributes.uv.clone(); own.setIndex(found.index); own.setAttribute("position", found.attributes.position); own.setAttribute("normal", found.attributes.normal);
     for (let k = 0; k < uv.count; k++) { const at = (v) => 0.004 + 0.992 * (v - floor(v)); uv.setXY(k, 2 + (x + at(uv.getX(k))) / n, (y + at(uv.getY(k))) / n); }

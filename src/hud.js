@@ -16,6 +16,7 @@ import {
   PI,
   noise,
   abs,
+  hypot,
 } from "./land";
 export const $ = (q) => document.querySelector(q);
 const svg = (d) =>
@@ -373,23 +374,25 @@ export function hud(p, travel, fly, sound, quality) {
     if (e.code === "KeyU") $("#hud").hidden = !$("#hud").hidden;
   });
   let prev = "";
+  // Writing the same words again would still have the page laid out afresh, every frame.
+  const said = new Map(), tell = (id, key, value) => { if (said.get(id + key) === value) return; said.set(id + key, value); if (key === "show") $(id).style.display = value; else $(id)[key] = value; };
+  let turn = 0, faced = 9, stood = [9e9, 0, 0];
   return () => {
-    $("#place").textContent = p.ride
-      ? "Hogwarts Express"
-      : region(p.x, p.y, p.z);
-    $("#time").textContent = format(p.hour);
-    $("#weather").textContent = p.y < 0 ? Math.round(-p.y)+" m deep" : season.name + " · " + p.weather;
+    tell("#place", "textContent", p.ride ? "Hogwarts Express" : region(p.x, p.y, p.z));
+    tell("#time", "textContent", format(p.hour));
+    tell("#weather", "textContent", p.y < 0 ? Math.round(-p.y)+" m deep" : season.name + " · " + p.weather);
     let icon =
       p.weather === "Clear" && (p.hour > 18 || p.hour < 6)
         ? "Night"
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
-    $("#boost").hidden = p.ride || p.watch;
-    $("#boostName").textContent = p.fly ? "Boost" : p.beak ? "Gallop" : p.swimming ? "Swim" : "Run";
-    $("#rise").style.display = p.fly || p.swimming || p.beak ? "" : "none";
-    $("#sink").style.display = p.fly || p.swimming ? "" : "none";
-    $("#broom b").textContent = p.landing ? "Keep flying" : p.fly ? "Land" : p.beak ? "Climb off" : "Mount Broom";
-    mapDraw(mini, p.x, p.z, 165, p);
-    compass(p.yaw);
+    tell("#boost", "hidden", p.ride || p.watch);
+    tell("#boostName", "textContent", p.fly ? "Boost" : p.beak ? "Gallop" : p.swimming ? "Swim" : "Run");
+    tell("#rise", "show", p.fly || p.swimming || p.beak ? "" : "none");
+    tell("#sink", "show", p.fly || p.swimming ? "" : "none");
+    tell("#broom b", "textContent", p.landing ? "Keep flying" : p.fly ? "Land" : p.beak ? "Climb off" : "Mount Broom");
+    // The chart and the compass take turns, and rest while nothing about them has changed.
+    if (++turn % 2) { if (hypot(p.x - stood[0], p.z - stood[1]) > 0.6 || abs(p.yaw - stood[2]) > 0.02 || turn % 32 === 1) { stood = [p.x, p.z, p.yaw]; mapDraw(mini, p.x, p.z, 165, p); } }
+    else if (abs(p.yaw - faced) > 0.002) { faced = p.yaw; compass(p.yaw); }
   };
 }

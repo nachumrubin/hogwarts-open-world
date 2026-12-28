@@ -1,4 +1,5 @@
 // Heavy preparation, done in small pieces between frames so that nobody feels it.
+import { light } from "./light";
 import * as T from "three";
 import { camera, clock, MIRROR, scene } from "./kit";
 
@@ -42,7 +43,7 @@ export function tend(renderer) {
   if (waiting.length) { const turn = waiting.shift(); clearTimeout(turn.timer); turn.go(); return; }
   if (!quiet.on || done.size < 1) return;
   const now = performance.now();
-  if (now - last < 45) return;
+  if (now - last < (light ? 110 : 45)) return;
   last = now;
   if (list.length) {
     const o = list.shift();

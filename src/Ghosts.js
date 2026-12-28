@@ -119,7 +119,7 @@ export function ghost({ habit, file, name, scale = 1, stout = 1, severed = false
     const t = clock.value, awake = !hours || hours(p.hour), dist = hypot(p.x - at.x, p.z - at.z, p.y - at.y - 1.6);
     if (state === "away" && dist < 90 && t >= retry) {
       state = "called";
-      loadPerson(file).then((make) => { person = make(name.length, { house: "Ravenclaw", hair: 0, skin: 0, eyes: "grey", scale }); person.actor.name = name + "'s form"; group.add(person.actor); dress(); group.traverse((o) => o.layers.enable(1)); }).catch(() => { state = "away"; retry = t + 8; });
+      loadPerson(file).then((make) => { person = make(name.length, { house: "Ravenclaw", hair: 0, skin: 0, eyes: "grey", scale }); person.actor.name = name + "'s form"; person.ghost = true; person.title = name; group.add(person.actor); dress(); group.traverse((o) => o.layers.enable(1)); }).catch(() => { state = "away"; retry = t + 8; });
     }
     // Always on the move, seen or not.
     const goal = round[leg % round.length], step = min(0.1, dt);

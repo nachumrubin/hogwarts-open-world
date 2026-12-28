@@ -4,9 +4,13 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { camera } from "./kit";
+import { camera, clock } from "./kit";
+import { light } from "./light";
+import { drawn } from "./placing";
 import { robe, gaits } from "./player/Student";
 import { eyeMaterial, face } from "./face";
+import { hands } from "./handheld";
+import { enlist, under } from "./bewitched";
 
 const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1c], Ravenclaw: [0x1b3a78, 0x9a7a4c], Slytherin: [0x17573a, 0xa9b1b5] };
 const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c) => new T.Color(c));
@@ -14,7 +18,7 @@ const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c
 const SHINE = [1, 0.7, 1.7, 3.6, 0.6, 2.2];
 const SKIN = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0x9e8571, 0xeccdb6].map((c) => new T.Color(c));
 // Distances at which the simpler shapes take over.
-const NEAR = 13, FAR = 38, CLOTH = 45;
+const NEAR = light ? 8 : 13, FAR = light ? 26 : 38, CLOTH = light ? 24 : 45;
 
 export function tints(look) {
   return { hair: HAIR[look.hair].clone().multiplyScalar(SHINE[look.hair]), skin: SKIN[look.skin], main: new T.Color(HOUSE[look.house][0]) };
@@ -44,7 +48,7 @@ const cast = new Map();
 export function loadPerson(id) {
   if (!cast.has(id)) {
     const url = globalThis.highlandSport?.[id + ".person"] || import.meta.env.BASE_URL + "people/" + id + ".glb";
-    cast.set(id, new GLTFLoader(new T.LoadingManager()).loadAsync(url).then(prepare).catch((error) => { cast.delete(id); throw error; }));
+    cast.set(id, new GLTFLoader(new T.LoadingManager()).loadAsync(url).then((file) => prepare(file, id)).catch((error) => { cast.delete(id); throw error; }));
   }
   return cast.get(id);
 }
@@ -112,7 +116,7 @@ function lay(bone, end, to, k) {
 }
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
 
-function prepare({ scene: model, animations }) {
+function prepare({ scene: model, animations }, id) {
   const materials = new Map(), build = { ...BUILD, ...model.userData.look };
   let material;
   model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
@@ -132,6 +136,17 @@ function prepare({ scene: model, animations }) {
       o.boundingSphere = new T.Sphere(new T.Vector3(0, 0.9, 0), 1.3);
       levels[+o.name.slice(4)] = o;
     });
+    // The shapes for near and far hang on the same joints, so these are worked out once, and not at
+    // all in a picture for which he has not moved.
+    const skins = []; actor.traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
+    const one = skins[0].skeleton, same = (s) => s.bones.length === one.bones.length && s.bones.every((b, i) => b === one.bones[i] && s.boneInverses[i].equals(one.boneInverses[i]));
+    for (const o of skins) {
+      if (o.skeleton !== one && same(o.skeleton)) { o.skeleton = one; continue; }
+      const s = o.skeleton, work = s.update; let at = -1;
+      s.update = function () { if (at === drawn.n || (at >= 0 && actor.still === drawn.n)) return; at = drawn.n; work.call(this); };
+    }
+    // Whoever casts them moves the actor. A spell moves the body within it.
+    const body = new T.Group(); body.name = "Body"; for (const o of [...actor.children]) body.add(o); actor.add(body);
     actor.scale.setScalar(look.scale);
     actor.name = "Person " + number;
     // The wand is only out while he is using it.
@@ -142,7 +157,7 @@ function prepare({ scene: model, animations }) {
     wand.translateY(0.1);
     wand.visible = false;
     bones.FingersR.add(wand);
-    const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
+    const hang = robe(bones, body, light), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let held = 0;
     // The player's own running stride, once his model has come.
     function running() {
@@ -158,38 +173,47 @@ function prepare({ scene: model, animations }) {
     // The shape for this distance, and the face. Returns the distance.
     function show(dt, t, talking) {
       const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
-      levels.forEach((m, i) => { m.visible = i === level; });
+      levels.forEach((m, i) => { m.visible = i === level; if (light) m.castShadow = d < 36; });
       live(dt, t, level === 0, talking);
       return d;
     }
-    return {
-      actor, modern: true, look, build, bones, show,
+    const holding = hands(number, body, bones);
+    const self = {
+      actor, body, voice: id, seen: -9, hex: null, habit: null, slump: 0, startle: 0, modern: true, look, build, bones, show,
       // Puts a hand (-1 right, 1 left) at a place given in his own space, over whatever clip is playing.
       reach(side, x, y, z, k, tilt = 0) {
         if (away > NEAR * 1.8) return;
         const s = side < 0 ? "R" : "L", arm = bones["Arm" + s], fore = bones["Forearm" + s], hand = bones["Hand" + s], fingers = bones["Fingers" + s];
         arm.updateWorldMatrix(true, false);
-        const from = r1.setFromMatrixPosition(arm.matrixWorld), goal = r2.set(x, y, z).applyMatrix4(actor.matrixWorld).sub(from), size = actor.scale.x, a = fore.position.length() * size, b = (hand.position.length() + 0.05) * size;
+        const from = r1.setFromMatrixPosition(arm.matrixWorld), goal = r2.set(x, y, z).applyMatrix4(body.matrixWorld).sub(from), size = actor.scale.x, a = fore.position.length() * size, b = (hand.position.length() + 0.05) * size;
         const far = Math.min((a + b) * 0.995, Math.max(Math.abs(a - b) * 1.05, goal.length())); goal.normalize();
         // Elbows hang down and a little out.
-        const pole = r3.set(side * 0.55, -1, -0.35).transformDirection(actor.matrixWorld); pole.addScaledVector(goal, -pole.dot(goal)).normalize();
+        const pole = r3.set(side * 0.55, -1, -0.35).transformDirection(body.matrixWorld); pole.addScaledVector(goal, -pole.dot(goal)).normalize();
         const along = (a * a + far * far - b * b) / (2 * far), up = r4.copy(goal).multiplyScalar(along).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along))), low = r5.copy(goal).multiplyScalar(far).sub(up).normalize(); up.normalize();
         lay(arm, fore, up, k); lay(fore, hand, low, k);
-        if (tilt) { hand.updateWorldMatrix(false, false); lay(hand, fingers, r3.copy(low).applyAxisAngle(r1.set(1, 0, 0).transformDirection(actor.matrixWorld), tilt), k); }
+        if (tilt) { hand.updateWorldMatrix(false, false); lay(hand, fingers, r3.copy(low).applyAxisAngle(r1.set(1, 0, 0).transformDirection(body.matrixWorld), tilt), k); }
       },
       nod(a) { if (away < NEAR * 1.8) { bones.Head.quaternion.multiply(turned.setFromAxisAngle(across, a * 0.6)); bones.Neck.quaternion.multiply(turned.setFromAxisAngle(across, a * 0.4)); } },
+      // The feet, and the right hand, in the world. What is in the hands, if anything.
+      spot: (v) => v.setFromMatrixPosition(body.matrixWorld),
+      palm: (v) => v.setFromMatrixPosition(bones.FingersR.matrixWorld),
+      held: () => Object.values(holding.own).find((o) => o.visible),
+      quill() { if (away < 22 && !self.hex) holding.quill(clock.value); },
       wield(k) { held = k; wand.visible = k > 0.3; },
       pose(dt, moving, gathering, t, pace, override) {
+        self.seen = clock.value;
+        if (self.hex) { self.slump = self.startle = 0; const now = under(self, dt, clock.value); if (now) ({ clip: override, moving, pace } = now); }
         // Someone far off, or behind the camera, moves in fewer, longer steps.
         owed += dt;
         ahead.setFromMatrixPosition(actor.matrixWorld).sub(camera.position);
         away = ahead.length();
         const e = camera.matrixWorld.elements, unseen = away > 7 && -(ahead.x * e[8] + ahead.y * e[9] + ahead.z * e[10]) < -2;
-        const every = unseen ? 6 : away > 75 ? 4 : away > 34 ? 2 : 1;
-        if (playing && ++turn % every && owed < 0.2) return;
+        const every = unseen ? 6 : away > 75 ? 4 : away > (light ? 16 : 34) ? 2 : 1;
+        if (playing && ++turn % every && owed < 0.2 && !self.hex) { actor.still = drawn.n; return; }
         dt = owed; owed = 0;
         const moment = (t + number * 7.7) % 36;
         const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? (name === "Run" ? running() : acts.Idle);
+        self.sits = name.startsWith("Sit");
         if (act !== playing) {
           act.reset().play();
           if (playing) act.crossFadeFrom(playing, 0.3);
@@ -200,12 +224,19 @@ function prepare({ scene: model, animations }) {
         act.timeScale = name === "Run" ? (pace * act.getClip().duration) / (5.02 * look.scale * 0.95) : moving ? pace / (speed * look.scale) : 1;
         wand.visible = name === "Wave wand" || held > 0.3;
         mixer.update(dt);
+        holding.hide();
+        if (self.hex) {
+          if (self.slump) { for (const b of ["Spine2", "Chest"]) bones[b].quaternion.multiply(turned.setFromAxisAngle(across, 0.36 * self.slump)); self.nod(0.8 * self.slump); }
+          if (self.startle > 0.02) for (const s of [-1, 1]) self.reach(s, s * 0.34, self.sits ? 1.2 : 1.55, 0.3, self.startle, -0.4);
+        } else if (self.habit && away < 22) holding.show(self.habit, name, t, self.reach, self.nod);
         const d = show(dt, t, name === "Talk" || name === "Sit talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
         // Seated, the clip itself lays the robe over the knees.
         if (name.startsWith("Sit")) return;
         if (d < CLOTH) { hang(dt, slack > 0.5); slack = 0; } else slack += dt;
       },
     };
+    enlist(self);
+    return self;
   };
 }
 

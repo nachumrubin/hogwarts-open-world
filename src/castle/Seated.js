@@ -52,6 +52,8 @@ export function seat(room, admit) {
         room.group.add(actor);
         admit(actor);
         const task = s.work ?? kind;
+        // In their own time some read, and some have an essay due.
+        const eats = room.name === "Great Hall" || room.drinks; if (!task) person.habit = s.stand ? ["read", "books", null][s.id % 3] : eats ? (s.id % 5 === 0 ? "read" : null) : ["read", null, "read"][s.id % 3];
         let act = null, path = s.late ? { was: -99 } : null;
         poses.push((d, p) => {
           const t = clock.value;
@@ -61,6 +63,7 @@ export function seat(room, admit) {
           const talks = t < (s.says ?? 0) || sin(t * 0.31 + s.id * 1.7) > 0.35, bite = (t * 0.23 + s.id * 0.37) % 1;
           if (s.stand) return pose(d, false, false, t + s.id, 1, t < (s.says ?? 0) ? "Talk" : "Idle");
           pose(d, false, false, t, 1, talks ? "Sit talk" : "Sit");
+          if (person.hex || person.habit) return;
           if ((room.name === "Great Hall" || (room.drinks && !s.stand)) && !talks && bite < 0.42) { const k = sin((bite / 0.42) * PI); person.reach(-1, -0.12 + 0.08 * k, 0.86 + 0.3 * k ** 2, 0.42 - 0.2 * k ** 2, Math.min(1, k * 3), 0.2); }
         });
         requestAnimationFrame(next);

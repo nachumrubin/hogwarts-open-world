@@ -1,3 +1,4 @@
+import { plainly } from "./light";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { scene, camera, clock, hit } from "./kit";
@@ -89,6 +90,7 @@ async function loadFlight() {
     const at = clamp((z + 1.6) * 20 - 0.5, 0, 62.99), i = Math.floor(at), k = at - i, y = (c) => (top ? c[1] : (c[0] + c[1]) / 2);
     return out.set(0, y(cells[i]) * (1 - k) + y(cells[i + 1]) * k, z);
   };
+  plainly(wood, 9000, 0.01);
   const root = new T.Group();
   root.name = "Player";
   root.add(figure.body, wood);
@@ -150,6 +152,15 @@ export function broom() {
     }
     return t;
   }
+  // Whatever moved the view, it never ends up inside a wall, where the wall could not be seen.
+  function clear() {
+    boom.copy(contact).sub(eye);
+    const n = Math.ceil(boom.length() / 0.12);
+    for (let i = 1; i <= n; i++) {
+      probe.copy(eye).addScaledVector(boom, i / n);
+      if (hit(probe.x, probe.y, probe.z, 0.2)) { contact.copy(eye).addScaledVector(boom, Math.max(0.05, (i - 1) / n)); shift = 0; return; }
+    }
+  }
   const arms = [0, 1, 2, 3, 4].map(() => new T.Vector3());
   let using = 0;
   function follow(p, dt) {
@@ -186,7 +197,7 @@ export function broom() {
       shift = Math.max(0, shift - dt * 2.4);
       const k = smooth(0, 1, shift);
       glide.lerp(contact, 1 - k);
-      if (glide.distanceTo(eye) < 8) contact.copy(glide);
+      if (glide.distanceTo(eye) < 8) { contact.copy(glide); clear(); }
     }
     glide.copy(contact);
     camera.position.copy(contact);
@@ -221,6 +232,7 @@ export function broom() {
       let want = Math.PI - p.yaw;
       if (wand?.state.aiming) want += 0;
       else if (pace > 0.12 && !p.fly && !p.beak) want -= Math.atan2(side, speed);
+      else if ((p.bowTo ?? p.hands?.at) && !p.fly && !p.beak) want = Math.atan2((p.bowTo ?? p.hands.at).x - p.x, (p.bowTo ?? p.hands.at).z - p.z);
       if (heading === null || p.fly) heading = want;
       const turn = Math.atan2(sin(want - heading), cos(want - heading));
       heading += turn * (1 - Math.exp(-dt * 11));
@@ -250,7 +262,7 @@ export function broom() {
       // The broom shrinks away under him as he steps off.
       wood.visible = seat > 0.02;
       wood.scale.setScalar(Math.max(0.001, smooth(0.05, 0.6, seat)));
-      if (root.visible) figure.pose(dt, t, { astride: up, going: p.fly ? 0 : pace, pace: p.fly || p.beak ? 0 : pace, swimming: swim, seat: sit, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
+      if (root.visible) figure.pose(dt, t, { astride: up, going: p.fly ? 0 : pace, pace: p.fly || p.beak ? 0 : pace, swimming: swim, seat: sit, bow: p.bowing ?? 0, busy: p.hands, muffled: p.muffled, shaft, bank: p.flightBank, dive: clamp(-p.flightPitch, 0, 1), jump: jumped });
       if (root.visible) wand?.arm(figure, dt, Math.max(sit, up));
       if (active && p.fly && !p.beak) {
         const surface = waterLevelAt(p.x, p.z);

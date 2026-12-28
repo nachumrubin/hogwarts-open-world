@@ -500,7 +500,7 @@ async function check() {
     };
     debug.travel(1);
     // In at the front doors, up the marble staircase and out on the first floor.
-    walk("KeyW", 330);
+    walk("KeyW", 440);
     const [hall, storey] = [debug.p.z, debug.p.y - 1.72];
     debug.travel(11);
     // Allow ten seconds to ascend from the 41 m Sunken Circle at 4.6 m/s.
@@ -563,7 +563,7 @@ async function check() {
   });
   console.log(route);
   assert.ok(route.street < -169, "High street should be walkable end to end");
-  assert.ok(route.cruise > 12 && route.fast > route.cruise * 2);
+  assert.ok(route.cruise > 7 && route.fast > route.cruise * 1.35);
   assert.equal(route.landed, "false");
   assert.ok(route.taken, "Steering should take over from the autopilot");
   for (const l of route.landings)

@@ -1,5 +1,6 @@
 // Hogwarts, inside and out. This file joins the rooms together: which of them are drawn,
 // how visitors are lit in them, and the names of the places.
+import { light as phone } from "../light";
 import * as T from "three";
 import { scene, camera, clock } from "../kit";
 import { locators, seeded } from "../land";
@@ -19,12 +20,13 @@ import { undercroft, geodeRoom, orchardCellar, potions, ENTRY, DEEP } from "./Un
 import { orreryLoft, LOFT } from "./Loft";
 import { doorway, warp, stepThrough } from "./Doorway";
 import { enliven, hurry } from "./Climb";
-import { clatter } from "./Clatter";
+import { peeves } from "./Peeves";
 import { flyingLesson } from "./FlyingLesson";
 import { post } from "./Staff";
 import { burrow, shackRoom, ways } from "./Burrow";
 import { shops, shopDoors } from "./Shops";
 import { growGreenhouses } from "./Greenhouses";
+import { mandrakes } from "./Mandrakes";
 
 export { carry, stepThrough, hurry };
 const INDOORS = 1;
@@ -34,7 +36,7 @@ export function hogwarts() {
   const shell = seeded(90125, outside);
   outer.on = false;
   scene.add(shell.group);
-  const greenery = growGreenhouses();
+  const greenery = growGreenhouses(), repotting = mandrakes();
   const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
   const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
   for (const [r, n, side] of doors) { well.sees.push(r.name); doorway(well, r, GS.x + (side === "w" ? -GS.half : GS.half), level(n), GS.z, side === "w" ? Math.PI / 2 : -Math.PI / 2); }
@@ -57,7 +59,7 @@ export function hogwarts() {
   highTable(byName.get("Great Hall"));
   ways(byName.get("Shack"));
   shopDoors();
-  const nuisance = clatter(), lesson = flyingLesson();
+  const nuisance = peeves(), lesson = flyingLesson();
   const footing = patch();
   footing.layers.set(INDOORS);
   scene.add(footing);
@@ -76,6 +78,8 @@ export function hogwarts() {
     r.group.userData.indoors = true;
     scene.add(r.group);
   }
+  // What shows through the open front doors. A phone is spared everybody at table until the visitor is at the step.
+  const indoorsFrom = (d) => [d < (phone ? 65 : 1e9) && "Entrance Hall", d < (phone ? 15 : 1e9) && "Great Hall"].filter(Boolean).map((n) => byName.get(n));
   const warmth = new T.Color(), lamps = [];
   let quiet = 0;
   let room, deep = false, light = 0, fetched = false;
@@ -86,7 +90,7 @@ export function hogwarts() {
     update(dt, p, say) {
       const away = Math.hypot(p.x + 300, p.z + 185);
       if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); } }
-      swing(clock.value); greenery();
+      swing(clock.value); greenery(); repotting(dt, p, say);
       viewer.value.set(p.x, p.y, p.z);
       room = roomAt(p.x, p.y, p.z) ?? null;
       if (room) open(room);
@@ -97,7 +101,7 @@ export function hogwarts() {
         if (next) open(next);
       } else if (away < 160 && waiting.length && p.z > -152 && !p.fly && (quiet += dt) > 0.35) { quiet = 0; open(waiting[0]); }
       if (room && waiting.length && (quiet += dt) > 1.2) { quiet = 0; open(waiting[0]); }
-      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? [byName.get("Entrance Hall"), byName.get("Great Hall")] : []);
+      const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? indoorsFrom(Math.hypot(p.x + 300, p.z + 146)) : []);
       for (const r of seen) if (!r.group && (r === room || room || waiting[0] === r)) open(r);
       for (const r of all) {
         if (!r.group) continue;

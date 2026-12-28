@@ -9,11 +9,13 @@ import { waterLevelAt } from "../world/layout";
 import { floorAt } from "./PlayerController";
 import { alarms } from "../alarms";
 import { glim, glimHue, struck } from "./glim";
+import { aimedAt } from "../bewitched";
 
 const { sin, cos, PI, min, max, random, hypot, exp } = Math;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const SPELLS = [
   { name: "Stupefy", say: "Stupefy!", hue: 0xff3524, icon: "✷" },
+  { name: "Expelliarmus", say: "Expelliarmus!", hue: 0xff2f5e, icon: "⚔" },
   { name: "Incendio", say: "Incendio!", hue: 0xff8a2c, icon: "♨" },
   { name: "Aguamenti", say: "Aguamenti!", hue: 0x8fd0ff, icon: "≈" },
   { name: "Wingardium Leviosa", short: "Leviosa", say: "Wingardium Leviosa!", hue: 0xffe08a, icon: "❧" },
@@ -83,12 +85,17 @@ export function wands(p, audio, say) {
     if (q.y < floorAt(q.x, q.z, q.y) || q.y < waterLevelAt(q.x, q.z) && q.y > waterLevelAt(q.x, q.z) - 1.5) return true;
     return hit(q.x, q.y, q.z, 0.05) || nearTree(q.x, q.z, (t, d) => t.type !== "deadfall" && d < t.r ** 2 && q.y < t.y + t.h) || !!roomAt(q.x, q.y, q.z) !== !!roomAt(p.x, p.y, p.z);
   }
+  // Feet are kept from things well above their tops, so a table seems taller than it is. A spell goes over it.
+  const walled = (q) => (hit(q.x, q.y, q.z, 0.05) && hit(q.x, q.y + 1.55, q.z, 0.05)) || q.y < floorAt(q.x, q.z, q.y + 1.2) || !!nearTree(q.x, q.z, (t, d) => t.type !== "deadfall" && d < t.r ** 2 && q.y < t.y + t.h);
   // The first thing in the way of where the player is looking.
-  let solid = false;
+  let solid = false, marked = null;
   function target(far) {
     solid = true;
     camera.getWorldDirection(a); b.copy(camera.position);
     const start = b.distanceTo(state.tip);
+    marked = aimedAt(camera.position, a, far + start);
+    // Somebody in the way of it, unless there is a wall before them.
+    if (marked) { let clear = true; for (let d = start + 0.6; d < marked.along - 0.5; d += 0.3) { const q = V().copy(camera.position).addScaledVector(a, d); if (walled(q)) { clear = false; break; } } if (clear) return marked.at; marked = null; }
     for (let d = start + 0.6; d < far; d += 0.3) { const q = V().copy(camera.position).addScaledVector(a, d); if (touching(q) || self.work?.touches(q)) return q; }
     solid = false;
     return V().copy(camera.position).addScaledVector(a, far);
@@ -98,18 +105,18 @@ export function wands(p, audio, say) {
     const s = SPELLS[state.spell], tip = V().copy(state.tip);
     if (s.name === "Expecto Patronum") return patronus(tip);
     if (s.name === "Wingardium Leviosa" && self.work?.fling(camera.getWorldDirection(a))) return;
-    const to = target({ Stupefy: 60, Transfiguration: 40 }[s.name] ?? 24), d = to.distanceTo(tip);
+    const to = target({ Stupefy: 60, Expelliarmus: 60, Transfiguration: 40 }[s.name] ?? 24), d = to.distanceTo(tip);
     if (s.name === "Wingardium Leviosa") {
-      const caught = self.work?.hit(s.name, to, dust, camera.position, solid);
+      const caught = self.work?.hit(s.name, to, dust, camera.position, solid, marked?.one);
       const ground = floorAt(to.x, to.z, to.y + 0.5);
       if (!caught) float = { at: V(to.x, max(ground, to.y - 1.5), to.z), t: 0 };
       for (let i = 0; i < 40; i++) dust.add(tip, V().copy(to).sub(tip).multiplyScalar(0.9 + random() * 0.5).add(wild(1.4)), { hue: s.hue, life: 0.9, s: 0.09, drag: 0.4 });
       Object.assign(struck, { x: to.x, y: to.y, z: to.z, t: clock.value, spell: s.name });
       return;
     }
-    if (s.name === "Aguamenti") return void bolts.push({ s, jet: 1.7, to, wet: 0 });
-    const v = V().copy(to).sub(tip).normalize().multiplyScalar(s.name === "Stupefy" ? 44 : 26);
-    bolts.push({ s, at: tip, v, left: d / v.length(), to, solid });
+    if (s.name === "Aguamenti") return void bolts.push({ s, jet: 1.7, to, wet: 0, who: marked?.one });
+    const v = V().copy(to).sub(tip).normalize().multiplyScalar(s.name === "Stupefy" || s.name === "Expelliarmus" ? 44 : 26);
+    bolts.push({ s, at: tip, v, left: d / v.length(), to, solid, who: marked?.one });
   }
   function patronus(tip) {
     const yaw = p.yaw;
@@ -205,7 +212,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
         const o = bolts[i];
         if (o.jet) {
           o.jet -= dt;
-          if (!o.wet && o.jet < 1) { o.wet = 1; self.work?.hit("Aguamenti", o.to, dust); }
+          if (!o.wet && o.jet < 1) { o.wet = 1; self.work?.hit("Aguamenti", o.to, dust, camera.position, true, o.who); }
           for (let k = 0; k < 7; k++) dust.add(state.tip, V().copy(o.to).sub(state.tip).normalize().multiplyScalar(11 + random() * 2).add(wild(0.7)).addScaledVector(up, 1.4), { hue: k % 3 ? 0x5a9fd0 : 0xd8f0ff, life: 1.3, s: 0.09, fall: 9.8, drag: 0.1, floor: floorAt(o.to.x, o.to.z, p.y) + 0.04 });
           if (o.jet <= 0) { bolts.splice(i, 1); for (const f of fires) if (hypot(f.at.x - o.to.x, f.at.z - o.to.z) < 4) f.left = min(f.left, 0.3); }
           continue;
@@ -218,10 +225,10 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
         bolts.splice(i, 1);
         o.to.addScaledVector(o.v, -0.15 / o.v.length());
         burst(o.to, o.s.hue); shineAt(o.to, o.s.hue, 9);
-        audio.voice(p, o.to, o.s.name === "Stupefy" ? "zap" : "kindle");
-        self.work?.hit(o.s.name, o.to, dust, camera.position, o.solid);
+        audio.voice(p, o.to, /^(Stupefy|Expelliarmus)$/.test(o.s.name) ? "zap" : "kindle");
+        self.work?.hit(o.s.name, o.to, dust, camera.position, o.solid, o.who);
         Object.assign(struck, { x: o.to.x, y: o.to.y, z: o.to.z, t, spell: o.s.name });
-        if (o.s.name === "Incendio" && o.to.distanceTo(state.tip) < 22) fires.push({ at: o.to, left: p.weather === "Rain" ? 1.6 : 5 });
+        if (o.s.name === "Incendio" && !o.who && o.to.distanceTo(state.tip) < 22) fires.push({ at: o.to, left: p.weather === "Rain" ? 1.6 : 5 });
       }
       for (let i = fires.length - 1; i >= 0; i--) {
         const f = fires[i], k = min(1, f.left);

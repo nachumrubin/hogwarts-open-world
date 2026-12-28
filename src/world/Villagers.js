@@ -80,6 +80,7 @@ export function villagers(seats, doors) {
       if (person.create && !person.student && !admitted) {
         admitted++;
         person.student = person.create(id, style, false);
+        person.student.habit = now.seated ? (id % 3 ? null : "read") : id % 4 === 3 || id % 7 === 2 ? "books" : null;
         group.add(person.student.actor);
         person.student.pose(0, false, false, 0, 1, "Idle");
         // They are taught to sit 0.455 m high. The inn's benches are a hair lower.

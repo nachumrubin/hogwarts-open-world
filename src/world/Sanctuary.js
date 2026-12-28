@@ -1,6 +1,7 @@
 // The hidden unicorn sanctuary: trees, rock, water and meadow. The land itself
 // is shaped in SanctuaryLand.js. Models are CC0 Poly Haven scans, packed by
 // tools/build-sanctuary.mjs. Everything else is grown here.
+import { light } from "../light";
 import { breathe, early, finished } from "../quiet";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -782,7 +783,7 @@ export function sanctuary() {
       const d = hypot(p.x - hollow.x, p.z - hollow.z);
       if (!state && (d < 520 || early("sanctuary"))) state = load().catch((e) => console.warn("Sanctuary", e)).then(() => finished("sanctuary"));
       root.visible = d < 640;
-      near.visible = d < 170;
+      near.visible = d < (light ? 95 : 170);
       if (!arrange || !root.visible) return;
       if (near.visible) air(p.hour, p.weather);
       if (last.at.distanceToSquared(camera.position) < 1 && last.turn.angleTo(camera.quaternion) < 0.05) return;

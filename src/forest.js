@@ -180,6 +180,8 @@ export function forest() {
   }
   const shadow = shade(field, 4.2, 5.8);
   eagle.range = 330;
+  // From afar his feathers fall apart in the plainest model, so that one waits.
+  eagle.radius = 44;
   const buck = buckbeak(eagle, field);
   const outskirts = wayside(vale, web, forest);
   const pathLights = [];

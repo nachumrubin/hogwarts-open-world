@@ -4,6 +4,7 @@ import * as T from "three";
 import { clock } from "../kit";
 import { speak } from "../voices";
 import { voiceOf } from "../students";
+import { plume } from "../handheld";
 
 const { sin, cos, PI, max, min, floor } = Math, TAU = PI * 2;
 const ramp = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -24,9 +25,9 @@ export function charmed(id, t) {
 // One frame of work. Returns the clip that goes with it, and moves the hands after it.
 export function work(kind, id, t, seated) {
   const { u, long } = turn(id, t), hands = [];
-  let wand = 0, head = 0, clip = seated ? "Sit" : "Idle";
+  let wand = 0, head = 0, quill = 0, clip = seated ? "Sit" : "Idle";
   const hand = (side, x, y, z, k, tilt = 0) => { if (k > 0.01) hands.push([side, x, y, z, k, tilt]); };
-  const scribble = (k) => { hand(-1, -0.13 + 0.05 * sin(t * 1.1 + id) + 0.012 * sin(t * 13 + id), 0.9 + 0.008 * sin(t * 17), 0.47, k, 0.5); head = 0.3 * k; };
+  const scribble = (k) => { quill = k; hand(-1, -0.13 + 0.05 * sin(t * 1.1 + id) + 0.012 * sin(t * 13 + id), 0.88 + 0.008 * sin(t * 17), 0.6 + 0.02 * sin(t * 0.31 + id), k, 0.5); head = 0.3 * k; };
   if (kind === "charm" || kind === "duel") {
     // Swish, and flick.
     const k = ramp(0, 0.45, u) * (1 - ramp(2.2, 2.9, u)), q = ramp(0.5, 1.2, u), f = ramp(1.2, 1.4, u) * (1 - ramp(1.5, 2.1, u)), y = seated ? 1.02 : 1.24;
@@ -55,27 +56,18 @@ export function work(kind, id, t, seated) {
     const a = 0.09 * sin(t * 1.3 + id), k = 1 - ramp(6.5, 7, u) * (1 - ramp(long - 0.5, long, u));
     hand(-1, -0.2, 1.0 + a, 0.5, k, 0.3); hand(1, 0.2, 1.0 - a, 0.5, k, 0.3); head = 0.22 * k;
   }
-  return { clip, hands, wand, head };
+  return { clip, hands, wand, head, quill };
 }
 const abs01 = (v) => max(0, v);
 export function apply(person, w, dt) {
+  if (person.hex) return;
   for (const h of w.hands) person.reach(...h);
   if (w.head) person.nod(w.head);
   person.wield(w.wand);
+  if (w.quill > 0.5) person.quill();
 }
 
 // The things that a class works on: a feather for each pupil who is learning to lift one.
-// A quill feather: a pale shaft with a curled, notched vane to either side.
-function plume() {
-  const pos = [], col = [], n = 12, at = (u, v) => { const w = 0.05 * sin(PI * min(1, 0.12 + u * 0.95)) ** 0.7 * (1 - 0.35 * (Math.round(u * n) % 4 === 3) * Math.abs(v)); return [(u - 0.5) * 0.4, 0.07 * (u - 0.4) ** 2 + 0.014 * Math.abs(v), v * w + 0.05 * u * u - 0.02 * Math.abs(v)]; };
-  for (let i = 0; i < n; i++) for (const v of [-1, 1]) {
-    const a = at(i / n, 0), b = at((i + 1) / n, 0), c = at((i + 1) / n, v), d = at(i / n, v);
-    if (i < 2) { pos.push(...a, ...b, b[0], b[1] + 0.004, b[2] + v * 0.004); for (let k = 0; k < 9; k++) col.push(0.8); continue; }
-    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-    for (const s of [0.72, 0.72, 1, 0.72, 1, 1]) col.push(s, s, s);
-  }
-  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
-}
 const o = new T.Object3D(), bright = new T.Color();
 export function feathers(room, seats, up = 0.8) {
   const shape = plume(), mesh = new T.InstancedMesh(shape, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), seats.length);

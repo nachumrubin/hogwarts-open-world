@@ -178,7 +178,8 @@ export function outside() {
   // ---- The Entrance Hall and front doors ----
   {
     const x0 = EH.x0 - 1.6, x1 = EH.x1 + 1.6, z1 = EH.z1 + 1.6, top = F + 15.6;
-    face([x0, z1], [x1, z1], B, top, { blind: true, buttress: 0, courses: false, holes: [{ at: -300 - x0, y: F, w: 5, h: 7.2, deep: 1.6 }, ...[-307.5, -292.5].map((x) => ({ at: x - x0, y: F + 6.2, w: 2.6, h: 6.6, deep: 0.35 }))] });
+    face([x0, z1], [x1, z1], B, top, { blind: true, buttress: 0, courses: false, // The hall lines the inner half of the doorway.
+      holes: [{ at: -300 - x0, y: F, w: 5, h: 7.2, deep: 0.8 }, ...[-307.5, -292.5].map((x) => ({ at: x - x0, y: F + 6.2, w: 2.6, h: 6.6, deep: 0.35 }))] });
     for (const x of [-307.5, -292.5]) win(x, F + 6.2, z1 - 0.32, 0, 2.6, 6.6, 0.9);
     // The portal: arch within arch, with columns, under a gable.
     for (let i = 0; i < 4; i++) m.at(-300, F, z1 + 0.2 + i * 0.32, 0, () => m.frame("trim", i % 2 ? 0xd8ccba : TRIM, 5 + i * 0.7, 7.2 + i * 0.52, 0.36, 0.3, true, false));

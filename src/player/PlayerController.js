@@ -43,6 +43,8 @@ export function canStep(p, x, z) {
   if (p.beak && !p.fly && (hit(x, p.y, z, 0.75) || deckUnder(x, z, p.y) > -Infinity || roomAt(x, p.y, z) || height(x, z) < 0.15)) return false;
   // Nobody flies in at the front door.
   if (p.fly && roomAt(x, p.y, z)) return false;
+  // Nor does anybody walk off a floor of the castle into thin air.
+  if (!p.fly && p.y > 70 && deckUnder(x, z, p.y) === -Infinity) { const floor = deckUnder(p.x, p.z, p.y), earth = height(x, z); if (floor > earth + 1.6 && p.y - 1.72 > earth + 1.6) return false; }
   if (!p.fly && (deckUnder(x, z, p.y) > -Infinity || roomAt(p.x, p.y, p.z))) return sound(p, x, z);
   if (p.fly || (p.y < 1 && height(x, z) < p.y - 0.65)) return true;
   // Use the terrain gradient, allowing the hall threshold and bridge deck.

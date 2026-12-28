@@ -762,3 +762,17 @@ dialog:has(#letter:not([hidden])) #close {
     top: 104px;
   }
 }
+#report { display: block; white-space: pre-line; opacity: 0.6; margin: 0 0 12px; }
+/* On a touch screen there is no key to press: the words are the button, and need the room. */
+@media (pointer: coarse) {
+  #encounter {
+    max-width: 94vw;
+    bottom: max(23%, 176px);
+  }
+  #encounter kbd {
+    display: none;
+  }
+  #act {
+    margin-left: 0;
+  }
+}
