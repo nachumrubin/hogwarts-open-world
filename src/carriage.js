@@ -10,6 +10,7 @@ import { loadPeople, voiceOf } from "./students";
 import { loadPerson } from "./people";
 import { speak } from "./voices";
 import { unbound } from "./air";
+import { creature } from "./creatures";
 
 const { PI, sin, cos, abs, min, max, hypot, exp, sqrt } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
 const HALF = 1.56, DIV = -0.5, CELLS = [-5, -3, -1, 1, 3, 5], HOME = -1;
@@ -125,17 +126,13 @@ function build(room) {
     m.poly("panel", WOODY, (s > 0 ? outline : outline.slice().reverse()).map(([x, y]) => V(x, y, z + s * 0.025)), V(0, 0, s));
     m.at(DIV + 1.03, 0, z + s * 0.025, s > 0 ? 0 : PI, () => {
       const w = 1.0;
-      m.slab("timber", DARK, -w, w, 0.0, 0.3, 0.02, 0.5); m.slab("timber", WOODY, -w, w, 0.24, 0.3, 0.5, 0.515, "b"); for (const x of [-0.5, 0.5]) m.box("cloth", 0x150d0a, x, 0.13, 0.503, 0.5, 0.1, 0.008);
-      // Seat: a deep cushion with a rolled edge. Back: buttoned, leaning a little.
-      run("velvet", 0xffffff, [[0.54, 0.3], [0.575, 0.34], [0.585, 0.39], [0.565, 0.44], [0.52, 0.468], [0.4, 0.478], [0.25, 0.472], [0.12, 0.455]], -w, w);
-      run("velvet", 0xffffff, [[0.2, 0.44], [0.2, 0.52], [0.185, 0.62], [0.165, 0.76], [0.15, 0.9], [0.145, 1.02], [0.12, 1.07], [0.06, 1.09], [0, 1.09]], -w, w);
-      m.beam("cloth", 0xa07c3c, [-w, 0.305, 0.548], [w, 0.305, 0.548], 0.016);
+      // The bench itself is a model. Above it: wings, a roll for the head, and lace.
+      m.at(0, 0, 0.3, 0, () => m.stand("trainseat"));
       // Three places, with wings between them, a roll for the head and a bit of lace over it.
       for (const x of [-1, -0.335, 0.335, 1]) { const g = abs(x) === 1 ? x * 0.955 : x; m.at(g, 0, 0, 0, () => { run("velvet", 0xf0e0e0, [[0.02, 1.08], [0.22, 1.1], [0.255, 1.14], [0.265, 1.24], [0.245, 1.35], [0.19, 1.41], [0.1, 1.43], [0.02, 1.43]], -0.035, 0.035); }); }
       run("velvet", 0xffffff, [[0.02, 1.12], [0.12, 1.12], [0.17, 1.17], [0.18, 1.28], [0.15, 1.38], [0.08, 1.42], [0.02, 1.42]], -w, w);
       for (const x of [-0.667, 0, 0.667]) { run("cloth", 0x9a917c, [[0.186, 1.16], [0.196, 1.28], [0.164, 1.392], [0.085, 1.432], [0.03, 1.432]], x - 0.17, x + 0.17, { ends: false }); for (let k = 0; k < 9; k++) m.ball("cloth", 0x9a917c, x - 0.16 + k * 0.04, 1.158, 0.186, 0.034, 0.03, 0.012, 6); }
-      for (const x of [-0.96, 0.96]) { m.box("timber", DARK, x, 0.56, 0.3, 0.06, 0.24, 0.42); run("velvet", 0xffffff, [[0.54, 0.66], [0.55, 0.7], [0.5, 0.73], [0.3, 0.735], [0.14, 0.73]], x - 0.055, x + 0.055); }
-      m.slab("timber", DARK, -w, w, 1.45, 1.5, 0, 0.05).slab("timber", DARK, -w, w, 0.44, 0.47, 0, 0.03);
+      m.slab("timber", DARK, -w, w, 1.45, 1.5, 0, 0.05);
       // Pictures of the line, a looking glass, and the rack above.
       const n = (z + 6) / 2 + (s > 0 ? 3 : 0);
       for (const [x, k] of [[-0.55, n % 6], [0.5, (n + 2) % 6]]) m.at(x, 1.53, 0, 0, () => { const u = (k % 3) / 3, v = k < 3 ? 0.5 : 0; m.frame("timber", DARK, 0.42, 0.2, 0.028, 0.022, false).quad("views", 0xffffff, V(-0.21, 0, 0.008), V(0.21, 0, 0.008), V(0.21, 0.2, 0.008), V(-0.21, 0.2, 0.008), [[u + 0.004, v + 0.1], [u + 0.329, v + 0.1], [u + 0.329, v + 0.4], [u + 0.004, v + 0.4]]); });
@@ -155,7 +152,7 @@ function build(room) {
   for (const c of CELLS) for (const s of [-1, 1]) {
     const z = c + s * 0.79, y = 1.8; k++;
     if (k % 6 !== 0) m.at(1.08, y, z, s < 0 ? 0 : PI, () => m.stand("trunk", [[0xb08a68, 0x5a6a7a, 0x705040, 0x7a3a3a][k % 4], 0.35]), V(0.62, 0.52, 0.5));
-    if (k % 3 === 1) m.at(0.42, y, z + s * 0.02, k, () => m.stand("cage"), 0.24); else bag(0.42, y, z, s < 0 ? 0 : PI, COATS[k % 5]);
+    if (k % 3 === 1 || k === 5) m.at(0.42, y, z + s * 0.02, k === 5 ? 0.3 : k, () => m.stand("owlcage")); else bag(0.42, y, z, s < 0 ? 0 : PI, COATS[k % 5]);
     if (k % 2) bag(-0.08, y, z, s < 0 ? 0.1 : PI, COATS[(k + 2) % 5], 0.34);
   }
   // Curtains, gathered at the waist, and a folding table under each window.
@@ -180,19 +177,9 @@ function build(room) {
   book(1.36, top, 1.05, 0.3, 0x24405a); book(1.35, top + 0.036, 1.04, 0.7, 0x5a2030); carton(1.2, top, 0.92, 0, 0x7a1f28); book(1.3, top, 2.95, -0.2, 0x3d5a34); m.at(1.3, top, -4.95, 0.3, () => m.box("cloth", 0xb8b0a0, 0, 0.004, 0, 0.3, 0.008, 0.2).box("cloth", 0x4a4640, -0.05, 0.0085, -0.05, 0.16, 0.001, 0.03).box("cloth", 0x6a645a, 0.07, 0.0085, 0.03, 0.1, 0.001, 0.09));
 
   // The trolley, across the end of the corridor.
-  m.at(-0.98, 0, -4.75, 0, () => {
-    for (const x of [-0.24, 0.24]) for (const z of [-0.4, 0.4]) { m.beam("gilt", GOLD, [x, 0.12, z], [x, 1.02, z], 0.024).ball("gilt", GOLD, x, 1.04, z, 0.045); m.at(x, 0.07, z, 0, () => m.lathe("cloth", 0x15100e, 0, -0.012, 0, [[0, 0], [0.06, 0], [0.06, 0.024], [0, 0.024]], 14).ball("gilt", GOLD, 0, 0, 0, 0.03), 1, 0, PI / 2); }
-    m.beam("gilt", GOLD, [-0.24, 1.04, 0.52], [0.24, 1.04, 0.52], 0.026); for (const x of [-0.24, 0.24]) m.beam("gilt", GOLD, [x, 0.98, 0.4], [x, 1.04, 0.52], 0.02);
-    for (const y of [0.22, 0.56, 0.88]) { m.box("timber", WOODY, 0, y, 0, 0.52, 0.03, 0.86); for (const s of [-1, 1]) m.beam("gilt", GOLD, [-0.24, y + 0.07, s * 0.4], [0.24, y + 0.07, s * 0.4], 0.012).beam("gilt", GOLD, [s * 0.24, y + 0.07, -0.4], [s * 0.24, y + 0.07, 0.4], 0.012); }
-    for (const y of [0.235, 0.575]) for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) if ((i * 3 + j * 5) % 11) for (let h = 0; h < 1 + ((i + j) % 3); h++) carton(-0.18 + i * 0.12, y + h * 0.05, -0.36 + j * 0.12, i + j * 2, [0x241f4a, 0x7a1f28, 0x1d4a44, 0x8a6a24][(i + (y > 0.5 ? 1 : 0) + (j >> 1)) % 4]);
-    // Pasties under a cloth-lined tray, frogs, and jars of beans.
-    m.box("cloth", 0xcfc6b4, 0, 0.9, 0.24, 0.42, 0.012, 0.28); for (let i = 0; i < 9; i++) m.at(-0.13 + (i % 3) * 0.13, 0.908, 0.16 + Math.floor(i / 3) * 0.085, i * 0.7, () => { m.lathe("cloth", 0xb87a34, 0, 0, 0, [[0.05, 0], [0.047, 0.016], [0.03, 0.03], [0, 0.034]], 12); for (let e = 0; e < 8; e++) m.ball("cloth", 0x9a5f24, sin(e * 0.785) * 0.05, 0.006, cos(e * 0.785) * 0.05, 0.018, 0.014, 0.018, 5); });
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) m.at(-0.15 + i * 0.15, 0.895, -0.32 + j * 0.16, 0, () => {
-      for (let n = 0; n < 34; n++) { const a = n * 2.4, r = 0.043 * sqrt(((n * 7) % 10) / 10); m.ball("cloth", [0xb03040, 0x2a8a80, 0xc09030, 0xb0602a, 0x6a4a9a, 0xd0c8b0][(n + i * 2 + j) % 6], r * sin(a), 0.012 + n * 0.0036, r * cos(a), 0.022, 0.015, 0.016, 5); }
-      m.lathe("pane", 0xffffff, 0, 0, 0, [[0.054, 0], [0.056, 0.15], [0.045, 0.17]], 16).lathe("gilt", GOLD, 0, 0.168, 0, [[0.05, 0], [0.05, 0.018], [0, 0.028]], 14).ball("gilt", GOLD, 0, 0.2, 0, 0.022);
-    });
-    frog(-0.17, 0.895, 0.02, 0.4); frog(0.02, 0.895, 0.01, -0.3); frog(0.17, 0.895, 0.03, 0.1);
-  });
+  m.at(-0.99, 0, -4.8, PI / 2, () => m.stand("trolley"));
+  // Luggage that would not go on the racks.
+  m.at(-1.14, 0, 6.12, PI - 0.08, () => m.stand("suitcases"), 0.95);
 }
 // One sliding door, drawn at the middle of its opening.
 function leaf(m) {
@@ -240,6 +227,8 @@ export function carriage(train) {
     });
   }
   const poses = [], here = V(0, 0, 0);
+  // Somebody's owl, on the rack across from the seat by the window.
+  const owl = creature(car, "owl", 0.6, 1.1); owl.range = 14; owl.root.position.set(0.42, 1.9, HOME - 0.79);
   let state = 0, retry = 0, chat = 2, lady = null, called = -99;
   const people = () => loadPeople().then((create) => {
     for (const [c, s, x, id] of SEATS) {
@@ -256,7 +245,7 @@ export function carriage(train) {
   });
   // Where one can stand: the corridor, and the floor of each compartment.
   const me = { x: 1.02, z: HOME + 0.62, up: 0, moved: false };
-  const inside = (x, z) => (x > -1.32 && x < -0.72 && z > -4.02 && z < 6.2) || CELLS.some((c) => x > -0.8 && x < 1.06 && abs(z - c) < (x < -0.25 ? 0.2 : 0.3));
+  const inside = (x, z) => (x > -1.32 && x < -0.72 && z > -3.9 && z < 5.55) || CELLS.some((c) => x > -0.8 && x < 1.06 && abs(z - c) < (x < -0.25 ? 0.2 : 0.3));
   return {
     name: "Express", sit() { Object.assign(me, { x: 1.02, z: HOME + 0.62, up: 0, moved: false }); },
     // Steps taken with the keys or the thumb. Returns where the eyes are, in the world.
@@ -280,6 +269,7 @@ export function carriage(train) {
       room.lo.set(...lo).add(off); room.hi.set(...hi).add(off);
       const t = clock.value, day = daylight();
       if (!state && t >= retry) { state = 1; people().catch((e) => { state = 0; retry = t + 10; console.warn("Train passengers unavailable", e); }); }
+      if (owl.rig && !owl.lit) { owl.lit = true; light(owl.rig); }
       warm.value.setRGB(0.62 + 0.5 * day.r, 0.47 + 0.5 * day.g, 0.31 + 0.5 * day.b);
       const p = aboard ? { x: me.x, y: 1.5, z: me.z } : { x: 0, y: 1.5, z: 9 };
       for (const f of room.updates) f(dt, p, t);

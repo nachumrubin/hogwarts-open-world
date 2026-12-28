@@ -142,7 +142,7 @@ export function shriekingShack() {
   for (const s of [-1.55, 1.55]) block(...out(0.35 + s, 5.35), 0.25, 0.25, base - 1, 4, YAW);
 
   // ---- the werewolf
-  const wolf = flock("werewolf", { room: 1, shadow: true, near: [18, 46], far: 170, dark: 0.75, material: { roughness: 0.95, emissiveIntensity: 1.6 } });
+  const wolf = flock("werewolf", { room: 1, shadow: true, near: [22, 55], far: 170, dark: 2, material: { roughness: 0.95, emissiveIntensity: 1.6 } });
   const act = acting("Stand"), at = V(), me = { x: 0, z: 0, yaw: 0, pace: 0, mode: "gone", until: 0, away: 0, a: 0, howled: 0, shot: -99 };
   const facing = (want, dt, k) => { const d = want - me.yaw; me.yaw += atan2(sin(d), cos(d)) * (1 - exp(-dt * k)); };
   function mode(name, secs) { me.mode = name; me.until = clock.value + secs; }

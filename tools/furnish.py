@@ -59,6 +59,12 @@ KINDS = {
     "hourglass": dict(size=5.3, axis=1, levels=[14000, 4500, 1200], picture=1024, hollow=(.33, -.665, .775)),
     # One half of a round-headed door, hung from its edge, a metre by a metre. arch: how the top falls away.
     "leaf": dict(size=1, axis=1, levels=[9000, 2600, 600], picture=1024, leaf=.516),
+    "piano": dict(size=1.36, axis=1, levels=[14000, 4500, 1000], picture=1024, outward=True),
+    "suitcases": dict(size=.9, axis=1, levels=[8000, 2200, 500], picture=1024),
+    "owlcage": dict(size=.56, axis=1, levels=[9999, "5000p", "1600p"], picture=512),
+    "trolley": dict(size=1.78, axis=1, levels=[10176, 3600, 900], picture=1024),
+    # plush: the cushions go from black to the Express's red, the green paint to dark wood.
+    "trainseat": dict(fit=(2, 1.08, .58), levels=[10000, 2800, 700], picture=1024, plush=True, outward=True),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
 # The jester's joints, in his own units, given for his left. The last figure is how far a bone's flesh reaches.
@@ -81,6 +87,9 @@ def read(i):
     return np.stack([np.frombuffer(blob, t, a["count"], o + k * t.itemsize) for k in range(c)], 1) if step == c * t.itemsize == t.itemsize else np.ndarray((a["count"], c), t, blob, o, (step, t.itemsize)).copy()
 prim = doc["meshes"][0]["primitives"][0]
 P, N, UV = (read(prim["attributes"][k]).astype("<f4") for k in ("POSITION", "NORMAL", "TEXCOORD_0")); F = read(prim["indices"]).astype("<u4").ravel()
+
+if K.get("outward"):     # some of its faces are wound inside out. Their normals know better.
+    T_ = F.reshape(-1, 3); wrong = (np.cross(P[T_[:, 1]] - P[T_[:, 0]], P[T_[:, 2]] - P[T_[:, 0]]) * N[T_].sum(1)).sum(1) < 0; print("turned", wrong.sum()); T_[wrong] = T_[wrong][:, ::-1]
 
 def weigh():
     """Each point goes with the bones it lies closest to, measured in the thickness of each."""
@@ -165,6 +174,18 @@ def picture(ref, size, lift=None):
     v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
     im = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB"); im = (drape(im) if K.get("cloth") else im).resize((size, size), Image.LANCZOS)
     if lift: a = np.asarray(im).astype(float) * lift[0] + lift[1]; im = Image.fromarray((255 * (1 - np.exp(-a / 255 * 1.15)) / (1 - np.exp(-1.15))).clip(0, 255).astype("u1"))
+    if K.get("plush"):
+        from PIL import ImageDraw
+        a = np.asarray(im).astype(float); t = F.reshape(-1, 3); x, y = np.abs(P[t][..., 0]).min(1), P[t][..., 1].min(1); light = a.mean(-1, keepdims=True); mid = P[:, 1].min() + .24 * np.ptp(P[:, 1]); teal = (a[..., 1:2] > a[..., :1] * 1.12) & (light > 34)
+        def part(faces):
+            mask = Image.new("L", im.size); pen = ImageDraw.Draw(mask)
+            for f in t[faces]: q = [tuple((UV[i] % 1) * size) for i in f]; pen.polygon(q, fill=255); pen.line(q + q[:1], fill=255, width=2)
+            return np.asarray(mask)[..., None] > 0
+        paint = np.clip((a[..., 1:2] / np.maximum(1, a[..., :1]) - 1.1) / .1, 0, 1) * np.clip((light - 30) / 16, 0, 1); a = a * (1 - paint) + paint * light / 118 * np.array((104, 52, 34.))
+        front = N[t].mean(1)[:, 2] > .2; low = P[t][..., 1].mean(1) < mid - .05
+        wood, soft = part((x < .8) & low & front), part((x < .93) & ~(low & front)) & (light < 46) & ~teal   # its back shows through in places, so that is red too
+        a = np.where(wood, np.minimum(1.1, .25 + light / 130) * np.array((92, 46, 30.)), a); a = np.where(soft, np.minimum(1.5, .6 + light / 45) * np.array((104, 17, 25.)), a)
+        im = Image.fromarray(a.clip(0, 255).astype("u1"))
     if K.get("dyed"):
         a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.12) / .2, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
         im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 160 + .1) * np.array(K["dyed"])).clip(0, 255).astype("u1"))

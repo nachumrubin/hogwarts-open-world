@@ -87,8 +87,9 @@ export function shackRoom() {
     for (let i = 0; i < 4; i++) m.box("cloth", 0x2a1f1d, -0.4 + i * 0.13, 0.712, 0.2 + 0.05 * i, 0.03, 0.012, 1);
   });
   solidAt(x1 - 1.35, Y, z0 + 1.5, 1.9, 1, 2.4);
-  m.at(x0 + 1, Y, z1 - 1.6, PI / 2, () => { m.box("timber", 0x5a4234, 0, 0.62, 0, 1.6, 1.24, 0.55).box("timber", 0x4a362a, 0, 0.72, 0.4, 1.6, 0.08, 0.34); for (let i = 0; i < 21; i++) if (i % 7 !== 4 && i !== 12) m.box("cloth", 0xd8ccb0, -0.72 + i * 0.072, 0.775, 0.42, 0.062, 0.03, 0.26); for (let i = 0; i < 4; i++) m.beam("cloth", 0x1a100c, [-0.5 + i * 0.12, 1.12, 0.285], [-0.2 + i * 0.12, 0.85, 0.285], 0.025, 0.02); });
-  solidAt(x0 + 1, Y, z1 - 1.6, 0.9, 1.3, 1.7);
+  // It has lost a castor, and four claws have been down the front of it.
+  m.at(x0 + 0.62, Y - 0.02, z1 - 1.6, PI / 2, () => { m.stand("piano"); for (const [x, y, z, l] of [[-0.4, 1.3, 0.075, 0.24], [0.16, 0.52, 0.056, 0.36]]) for (let i = 0; i < 4; i++) m.beam("cloth", 0x120a07, [x + i * 0.075, y - i * 0.012, z], [x + 0.13 + i * 0.075, y - l + i * 0.015, z], 0.016, 0.012); }, 1, 0, 0.035);
+  solidAt(x0 + 0.62, Y, z1 - 1.6, 0.85, 1.4, 1.7);
   m.at(SX - 0.6, Y + 0.32, SZ - 1.6, 0.8, () => chair(m), 1, 1.35, 0.3).at(SX + 1.2, Y + 0.02, SZ + 2.3, 2.2, () => table(m, 1.5, 0.9, 0.5), 1, 0.42, 0.1); solidAt(SX + 1.2, Y, SZ + 2.3, 1.3, 0.8, 0.9, 2.2);
   for (let i = 0; i < 46; i++) m.at(SX + chance(-0.92, 0.92) * W, Y + 0.02, SZ + chance(-0.92, 0.92) * D, chance(0, 6), () => m.box(i % 3 ? "planks" : "cloth", [0x8a7a6a, 0x6a5c50, 0xb8ac98][i % 3], 0, 0, 0, chance(0.1, 0.7), 0.025, chance(0.05, 0.13)), 1, 0, chance(-0.05, 0.05));
   // Four long lines, again and again: walls, door, floor.

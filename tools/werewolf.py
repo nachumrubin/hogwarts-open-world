@@ -19,6 +19,10 @@ def read(i):
     return np.ndarray((a["count"], c), t, blob, v.get("byteOffset", 0) + a.get("byteOffset", 0), (v.get("byteStride") or c * t.itemsize, t.itemsize)).copy()
 prim = doc["meshes"][0]["primitives"][0]; P, N, UV = (read(prim["attributes"][k]).astype(float) for k in ("POSITION", "NORMAL", "TEXCOORD_0")); F = read(prim["indices"]).reshape(-1, 3).astype(int)
 
+# One corner for each place on him and in his picture, with the shading smoothed over it, or he cannot be made simpler.
+_, first, same = np.unique(np.round(np.c_[P, UV], 5), axis=0, return_index=True, return_inverse=True); F = same.ravel()[F]; P, UV = P[first], UV[first]; spot = np.unique(np.round(P, 5), axis=0, return_inverse=True)[1].ravel()
+c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); n = np.zeros((spot.max() + 1, 3)); [np.add.at(n, spot[F[:, k]], c) for k in range(3)]; N = (n / np.maximum(1e-15, np.linalg.norm(n, axis=1))[:, None])[spot]; print("corners", len(first))
+
 # ---- joints: parent, place, and how thick he is there, in his own units, two from sole to ear
 J = {"Hips": (None, (0, -.02, -.21), .2), "Loin": ("Hips", (0, .16, -.24), .19), "Ribs": ("Loin", (0, .36, -.24), .2), "Chest": ("Ribs", (0, .56, -.2), .22), "Neck": ("Chest", (0, .74, -.06), .17), "Nape": ("Neck", (0, .79, .08), .16), "Head": ("Nape", (0, .79, .2), .16), "Jaw": ("Head", (0, .665, .25), .06)}
 for s, e in (("L", 1), ("R", -1)):
@@ -65,7 +69,7 @@ G = G[same]; order = np.argsort(-G, 1)[:, :4]; weight = np.take_along_axis(G, or
 def picture(ref):
     t = doc["textures"][ref["index"]]; v = doc["bufferViews"][doc["images"][t.get("source", t.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))]["bufferView"]]
     return Image.open(io.BytesIO(blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGB")
-im = np.asarray(picture(doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"])).astype(float); size = len(im); im = 255 * (im / 255) ** .86
+im = np.asarray(picture(doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"])).astype(float); size = len(im); im = 255 * (im / 255) ** .74
 em = np.zeros_like(im); c = own[F].mean(1); eye = (np.abs(np.abs(c[:, 0]) - .056) < .03) & (np.abs(c[:, 1] - .766) < .02) & (c[:, 2] > .33)
 from PIL import ImageDraw
 mask = Image.new("L", (size, size)); pen = ImageDraw.Draw(mask); [pen.polygon([tuple(q) for q in UV[t] % 1 * size], fill=255) for t in F[eye]]
@@ -111,11 +115,11 @@ class Wolf:
     def tail(s, *_): pass
 FORE, HIND = X["PawL"][[2, 1]], X["FootL"][[2, 1]]
 def stand(t):
-    d = Wolf(); w = TAU * t; b = np.sin(2 * w); d.root += [.015 * np.sin(w), -.06 + .008 * b, 0]; d.spine(.22 + .03 * b, .06 * np.sin(w)); d.neck(-.2 + .16 * swell(t, .55, .95), .65 * swell(t, .06, .42) - .6 * swell(t, .5, .9), .1 * np.sin(w), .05); d.bend("Jaw", RX(.12 + .06 * b)); d.tail(.05, .12, w)
+    d = Wolf(); w = TAU * t; b = np.sin(2 * w); d.root += [.015 * np.sin(w), -.06 + .008 * b, 0]; d.spine(.22 + .03 * b, .06 * np.sin(w)); d.neck(-.2 + .16 * swell(t, .55, .95), .65 * swell(t, .06, .42) - .6 * swell(t, .5, .9), .1 * np.sin(w), .05); d.bend("Jaw", RX(-.22 + .06 * b)); d.tail(.05, .12, w)
     for s, e in (("L", 1), ("R", -1)): d.leg(s, True, HIND + [.1 * e, 0], 0, 0); d.arm(s, .25 + .05 * np.sin(w + e), .1, .35 + .05 * b, .1)
     return d
 def walk(t):
-    d = Wolf(); w = TAU * t; d.root += [.03 * np.sin(w), -.1 - .02 * np.cos(2 * w), 0]; d.own["Hips"] = RY(.12 * np.sin(w)) @ RX(.12); d.spine(.4, -.3 * np.sin(w)); d.neck(-.45 + .05 * np.sin(2 * w), .1 * np.sin(w)); d.bend("Jaw", RX(.16)); d.tail(.2, .15, w)
+    d = Wolf(); w = TAU * t; d.root += [.03 * np.sin(w), -.1 - .02 * np.cos(2 * w), 0]; d.own["Hips"] = RY(.12 * np.sin(w)) @ RX(.12); d.spine(.4, -.3 * np.sin(w)); d.neck(-.45 + .05 * np.sin(2 * w), .1 * np.sin(w)); d.bend("Jaw", RX(-.18)); d.tail(.2, .15, w)
     for s, phase, e in (("L", 0, 1), ("R", .5, -1)):
         f = (t + phase) % 1; step = .95
         if f < .62: q = f / .62; push = soft((q - .6) / .4); z_, y_, heel, pad = .5 - q, .05 * push, -.5 * push, .45 * push
@@ -124,20 +128,20 @@ def walk(t):
     return d
 def run(t):
     # On all fours, a long bounding gallop.
-    d = Wolf(); w = TAU * t; d.root = np.array([0, .84 + .07 * np.sin(w + .6), -.35]); d.own["Hips"] = RX(1.12 + .16 * np.sin(w + 2.2)); d.spine(.2 + .5 * np.sin(w + 3.6)); d.neck(-1.15 - .15 * np.sin(w), .0, 0, -.25); d.bend("Jaw", RX(.3)); d.tail(-.75 + .15 * np.sin(w), .05, w)
+    d = Wolf(); w = TAU * t; d.root = np.array([0, .84 + .07 * np.sin(w + .6), -.35]); d.own["Hips"] = RX(1.12 + .16 * np.sin(w + 2.2)); d.spine(.1 + .34 * np.sin(w + 3.6)); d.neck(-1.1 - .2 * np.sin(w + 3.6), .0, 0, -.25); d.bend("Jaw", RX(.02)); d.tail(-.75 + .15 * np.sin(w), .05, w)
     for s, hind, phase in (("L", True, .0), ("R", True, .09), ("L", False, .5), ("R", False, .62)):
         f = (t + phase) % 1; mid = -.45 if hind else .55; reach = .62
         if f < .3: q = f / .3; z_, y_, heel, pad = .5 - q, 0, -.5 * soft((q - .5) * 2), .4 * soft((q - .5) * 2)
         else: q = (f - .3) / .7; up = np.sin(np.pi * q ** .8); z_, y_, heel, pad = -.5 + soft(q), .32 * up, -.5 * (1 - soft(q * 2)) - (.5 if hind else .9) * up, -.7 * up
-        base = np.array((mid, HIND[1])) if hind else np.array((mid, .16)); d.leg(s, hind, base + [z_ * reach * 1.7, y_], heel if hind else heel - .15, pad if hind else pad - .9, .1)
+        base = np.array((mid, HIND[1])) if hind else np.array((mid, .2)); d.leg(s, hind, base + [z_ * reach * 1.7, y_], heel if hind else heel - .15, pad if hind else pad - .9, .1)
     return d
 def howl(t):
-    d = Wolf(); w = TAU * t; k = ramp(.08, .3, t) * ramp(.97, .8, t); dip = swell(t, .0, .2); d.root += [0, -.05 - .06 * dip + .02 * k, 0]; d.spine(.25 + .25 * dip - .75 * k); d.neck(.2 * dip - 1.35 * k + .03 * k * np.sin(9 * w), .12 * k * np.sin(2 * w), 0, -.5 * k); d.bend("Jaw", RX(.1 + .42 * k)); d.tail(-.1 * k, .1, w)
+    d = Wolf(); w = TAU * t; k = ramp(.08, .3, t) * ramp(.97, .8, t); dip = swell(t, .0, .2); d.root += [0, -.05 - .06 * dip + .02 * k, 0]; d.spine(.25 + .25 * dip - .75 * k); d.neck(.2 * dip - 1.0 * k + .03 * k * np.sin(9 * w), .12 * k * np.sin(2 * w), 0, -.2 * k); d.bend("Jaw", RX(-.1 + .3 * k)); d.tail(-.1 * k, .1, w)
     for s, e in (("L", 1), ("R", -1)): d.leg(s, True, HIND + [.09 * e, 0], 0, 0); d.arm(s, .2 - .7 * k, .12 + .4 * k, .4 + .25 * k, .3); d.bend("Ear" + s, RX(-.5 * k))
     return d
 def snarl(t):
-    d = Wolf(); w = TAU * t; k = ramp(0, .12, t) * ramp(1, .88, t); sh = .02 * np.sin(17 * w); a = swell(t, .3, .55); b = swell(t, .55, .8); d.root += [0, -.16 * k, .06 * (a + b)]; d.spine(.3 + .3 * k, .5 * a - .5 * b); d.neck(-.3 - .3 * k + sh, -.35 * a + .35 * b, sh, .1); d.bend("Jaw", RX(.12 + .4 * k + 2 * sh)); d.tail(-.25 * k, .2, 3 * w)
-    for s, e, q in (("L", 1, a), ("R", -1, b)): d.leg(s, True, HIND + [.16 * e, 0], 0, 0, .06); d.arm(s, .5 + 1.3 * q, .3 * k + .35 * q, .9 - .5 * q, .5 - .7 * q); d.bend("Ear" + s, RX(-.9 * k))
+    d = Wolf(); w = TAU * t; k = ramp(0, .12, t) * ramp(1, .88, t); sh = .02 * np.sin(17 * w); a = swell(t, .3, .55); b = swell(t, .55, .8); d.root += [0, -.16 * k, .06 * (a + b)]; d.spine(.3 + .3 * k, .5 * a - .5 * b); d.neck(-.3 - .3 * k + sh, -.35 * a + .35 * b, sh, .1); d.bend("Jaw", RX(-.12 + .3 * k + 2 * sh)); d.tail(-.25 * k, .2, 3 * w)
+    for s, e, q in (("L", 1, a), ("R", -1, b)): d.leg(s, True, HIND + [.16 * e, 0], 0, 0, .06); d.arm(s, .35 + .75 * q, .42 * k + .5 * q, .75 - .35 * q, .3 - .6 * q); d.bend("Ear" + s, RX(-.9 * k))
     return d
 CLIPS = {"Stand": (7, stand), "Walk": (1.15, walk), "Run": (.62, run), "Howl": (5, howl), "Snarl": (2.6, snarl)}
 
