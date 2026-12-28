@@ -3,6 +3,7 @@ import { loadHat, loadPerson, studentLook as newLook } from "./people";
 // Which of the four classmates somebody is, scattered so that neighbours differ.
 const slotOf = (number) => (number * 17) % 39;
 // Each has a model of their own.
+export const voiceOf = (number) => ["girl2", "boy", "girl", "boy2"][slotOf(number) % 4];
 const RECAST = { 0: ["girl2", 1.65], 1: ["boy", 1.75], 2: ["girl", 1.65], 3: ["boy2", 1.75] };
 // The two teachers keep the hair and skin they were made with.
 const TEACHERS = [["teacher2", 1.8, "blue"], ["teacher1", 1.68, "green"]];

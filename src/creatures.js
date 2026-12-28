@@ -205,6 +205,8 @@ export function animateCreatures(p, dt, t, q, audio) {
       a.mesh.geometry = a.meshes[level];
       a.detail = level;
     }
+    // Some move every joint for themselves.
+    if (a.own) continue;
     const action = a.actions[a.state] || a.actions.Idle;
     if (action !== a.current) {
       const old = a.current;

@@ -1,3 +1,4 @@
+import { buckbeak } from "./world/Buckbeak";
 import { firCrown } from "./nature";
 import * as T from "three";
 import { group, model, sweep, oval, line, shade, halo, V } from "./sculpt";
@@ -177,7 +178,8 @@ export function forest() {
     shade(animal.root, 3.3, 5.4);
   }
   const shadow = shade(field, 4.2, 5.8);
-  eagle.range = 165;
+  eagle.range = 330;
+  const buck = buckbeak(eagle, field);
   const outskirts = wayside(vale, web, forest);
   const pathLights = [];
   // Answering the forest wakes a line of lights along the deer track.
@@ -197,6 +199,7 @@ export function forest() {
     start = clock.value;
     mode = kind;
     if (kind === "offer") unicorns.offer();
+    if (kind === "bow") buck.bow();
   }
   function update(dt, p, speed) {
     const t = clock.value,
@@ -204,7 +207,7 @@ export function forest() {
     const dist = (g) => g.position.distanceTo(V(p.x, p.y, p.z));
     forest.visible = dist(forest) < 99;
     web.visible = dist(web) < 90;
-    field.visible = dist(field) < 165;
+    field.visible = false;
     const call = mode === "listen" && since < 24;
     pathLights.forEach((g, i) => {
       g.visible = call && since * 3.4 > i;
@@ -280,32 +283,11 @@ export function forest() {
       embers(t, pulse);
       if (d < 12) active = "pluck";
     }
-    if (field.visible) {
-      const d = dist(field);
-      const u = mode === "bow" ? since : 30;
-      const f = clamp((u - 2) / 13),
-        air = sin(f * PI) ** 2,
-        ang = (f - sin(f * tau) * 0.095) * tau;
-      const x = 5.8 * sin(ang),
-        z = 1.25 + (cos(ang) - 1) * 5.8;
-      eagle.root.position.set(x, air * 7, z);
-      shadow.position.set(x, 0.04, z);
-      shadow.material.opacity = 0.91 - 0.83 * air;
-      const bank = smooth(0, 0.116, f) * smooth(1, 0.887, f);
-      eagle.root.rotation.set(
-        -0.18 * sin(ang),
-        -0.22 + ang + 1.79 * bank,
-        0.31 * bank,
-        "YXZ",
-      );
-      if (u < 2) eagle.pose("Bow", 1, u);
-      else if (u < 3.48) eagle.pose("Takeoff", 1, u - 2);
-      else if (u < 13.5) eagle.pose(u > 6.3 && u < 9.4 ? "Glide" : "Fly");
-      else if (u < 15) eagle.pose("Land", 1, u - 13.5);
-      else eagle.pose(t % 21 > 17 ? "Preen" : "Idle");
-      if (d < 13) active = "bow";
+    if (hypot(p.x - field.position.x, p.z - field.position.z) < 420) {
+      field.visible = true;
+      if (buck.update(dt, p, shadow) < 13 && !p.fly && buck.me.mode !== "fly") active = "bow";
     }
     return active;
   }
-  return { trigger, update, forest, field, web, eagle, refuge, unicorns, lair, woods, fauna, stalking, game, goose, lake, beast, get stalker() { return hunted; } };
+  return { trigger, update, forest, field, web, eagle, buck, refuge, unicorns, lair, woods, fauna, stalking, game, goose, lake, beast, get stalker() { return hunted; } };
 }

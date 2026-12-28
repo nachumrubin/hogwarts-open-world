@@ -5,6 +5,8 @@ import { Room, PALE, FIRE } from "./Room";
 import { level, flat, shell } from "./Frame";
 import { STONE, WOOD, DARK, GOLD, BRASS, IRON, torch, bench, table, chair, bookcase, chandelier, candles, solidAt, rug, armour } from "./Props";
 import { post } from "./Staff";
+import { feathers, bolts } from "./Lessons";
+import { struck } from "../player/glim";
 import { figure } from "./Served";
 
 const { sin, cos, PI, abs, floor, hypot } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
@@ -52,11 +54,12 @@ function classroom({ name, place, n, side, wall = "wall", tone = STONE, gloom = 
     for (const k of [-1, 1]) {
       const seat = z + k * (0.75 + 0.15 * ((i + n) % 3));
       m.at(X(u), F + 0.79, seat, ahead + 0.2 * k, () => { m.box("plain", 0xe0d2ac, 0, 0, 0, 0.42, 0.012, 0.3).box("cloth", [0x4a1414, 0x1b2f4a, 0x23402a, 0x5a3c18][(i * 2 + n + (k > 0)) % 4], 0.42, 0.02, 0.02, 0.24, 0.05, 0.32); });
-      if ((i * 5 + (s > 0) * 3 + (k > 0) + n) % 5 < 2) room.sit.push({ id: 60 + n * 20 + room.sit.length * 3 + (w ? 7 : 0), house: ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"][(n + room.sit.length) % 4], x: X(u - 0.83), y: F, z: seat, yaw: ahead });
+      const last = i === 0 && s > 0 && k < 0, into = X(u - 0.83);
+      room.sit.push({ ...(last && { late: [[X(-1.4), MID], [X(1), MID], [into, MID + 0.9], [into, seat]] }), id: 60 + n * 20 + room.sit.length * 3 + (w ? 7 : 0), house: ["Gryffindor", "Hufflepuff", "Ravenclaw", "Slytherin"][(n + room.sit.length) % 4], x: X(u - 0.83), y: F, z: seat, yaw: ahead });
     }
   }
   if (windows) for (const s of [-1, 1]) candles(room, X(16.9), P, MID + s * 3.7, back, 2);
-  if (teacher) post(room, teacher, { x: X(14.9), y: P, z: MID - 0.9, yaw: back });
+  if (teacher) post(room, teacher, { x: X(14.9), y: P, z: MID - 1.6, yaw: back, teach: 1.7 });
   furnish({ room, m, F, P, X, z0, z1, x0, x1, H, ahead, back, w });
   doors.push([room, n, side]);
   return room;
@@ -87,6 +90,7 @@ export function classrooms(hang) {
       chalk(c, [curl(-1.4, 0.1, 0.55, 1.7), [[-0.85, 0.1], [-0.2, 0.62]], scrawl(0.3, 0.5, 1.8), scrawl(0.3, 0.15, 1.5, 1.3), scrawl(0.3, -0.2, 1.7, 0.8)]);
       for (const s of [-1, 1]) m.at(X(16.9), F, MID + s * 5.9, back, () => bookcase(m, 2, 3.4));
       paintEach(swarm(room, new T.BoxGeometry(0.5, 0.16, 0.5, 2, 1, 2), lambert(0xffffff), 12, (o, i, t) => { const u = 3 + ((i * 3.7) % 10), v = ((i * 2.9) % 10) - 5; o.position.set(X(u), F + 2.7 + 0.6 * sin(t * 0.5 + i * 1.9), MID + v + 0.5 * cos(t * 0.3 + i)); o.rotation.set(0.3 * sin(t * 0.7 + i), t * 0.2 + i, 0.25 * cos(t * 0.6 + i)); }), [0xb5562c, 0x2f7a7c, 0xc79a3a, 0x7a3f6a]);
+      feathers(room, room.sit);
       const quill = new T.ConeGeometry(0.05, 0.42, 4).scale(1, 1, 0.12);
       paintEach(swarm(room, quill, lambert(0xffffff), 46, (o, i, t) => { const k = (t * 0.06 + i * 0.137) % 1; o.position.set(X(2 + ((i * 1.31) % 13)) + 0.4 * sin(t + i), F + 1.2 + k * 3.6, MID + ((i * 2.17) % 12) - 6 + 0.4 * cos(t * 0.8 + i)); o.rotation.set(1.2 + 0.5 * sin(t * 1.4 + i), i, 0.6 * cos(t * 1.1 + i)); o.scale.setScalar(Math.min(1, 8 * k, 8 * (1 - k))); }), [0xf2ede0, 0xdfe6ea, 0xe8c9a0]);
       for (const s of [-1, 1]) hang(room, X(1.6), F + 2.4, s < 0 ? z0 : z1, s < 0 ? 0 : PI, 1, 1.3);
@@ -121,9 +125,17 @@ export function classrooms(hang) {
       m.at(X(7.6), F, MID, 0, () => { rug(m, 8.6, 5.4, 0x233c54, 0xc0742c); });
       for (const [i, [u, v]] of [[4.6, -4.4], [8, 4.4], [10.9, -4.4]].entries()) {
         const g = figure(room, "dummy", X(u), F, MID + v, 0.42), at = V(X(u), F, MID + v);
-        room.updates.push((dt, p, t) => { const near = hypot(p.x - at.x, p.z - at.z) < 2.4; g.rotation.y += dt * (near ? 7 : (t + i * 5) % 9 < 1.6 ? 5 : 0.3); });
+        room.updates.push((dt, p, t) => { const near = hypot(p.x - at.x, p.z - at.z) < 2.4, shot = t - struck.t < 2.5 && hypot(struck.x - at.x, struck.z - at.z) < 1.6 ? 16 * (1 - (t - struck.t) / 2.5) : 0; g.rotation.y += dt * (shot || (near ? 7 : Math.min(t - hits[i * 2], t - hits[i * 2 + 1]) < 1.4 ? 6 : 0.3)); });
         solidAt(X(u), F, MID + v, 0.6, 1.8, 0.6);
       }
+      // Two to a dummy, taking turns.
+      room.sit = []; const pairs = [];
+      for (const [i, [u, v]] of [[4.6, -4.4], [8, 4.4], [10.9, -4.4]].entries()) for (const e of [-0.75, 0.75]) {
+        const s = { id: 121 + i * 8 + (e > 0 ? 5 : 0), house: ["Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff"][(i * 2 + (e > 0)) % 4], x: X(u + e), y: F, z: MID + v - Math.sign(v) * 3.4, stand: true };
+        s.yaw = Math.atan2(X(u) - s.x, MID + v - s.z); room.sit.push(s);
+        pairs.push({ id: s.id, from: V(s.x + sin(s.yaw) * 0.75, F + 1.4, s.z + cos(s.yaw) * 0.75), to: V(X(u), F + 1.25, MID + v) });
+      }
+      const hits = bolts(room, pairs);
       for (const [u, s] of [[1.5, -1], [1.5, 1], [12.4, 1]]) { m.at(X(u), F, s < 0 ? z0 + 0.6 : z1 - 0.6, s < 0 ? 0 : PI, () => armour(m)); solidAt(X(u), F, s < 0 ? z0 + 0.6 : z1 - 0.6, 0.7, 2, 0.7); }
       // A ring of light that hangs in the air, for aiming at.
       const ring = new T.Mesh(new T.TorusGeometry(0.6, 0.03, 6, 40), basic(0x7fd6e0)); ring.position.set(X(12.2), F + 2.4, MID - 2.6); room.extras.push(ring);
@@ -145,8 +157,11 @@ export function classrooms(hang) {
       // Tubs along the windows, each with its own sort of plant.
       for (const s of [-1, 1]) for (const [i, u] of [2, 4.7, 7, 9.4, 11.8].entries()) {
         const z = MID + s * 6.5, k = (i + (s > 0) * 2) % 3;
-        m.at(X(u), F, z, (s > 0 ? PI : 0) + 0.5 * sin(i * 2.3 + s), () => m.stand(["mandrake", "succulent", "clover"][k]), 0.92 + 0.07 * ((i * 3 + (s > 0)) % 4)); solidAt(X(u), F, z, 0.75, 1.2, 0.75);
+        m.at(X(u), F, z, (s > 0 ? PI : 0) + 0.5 * sin(i * 2.3 + s), () => m.stand(["mandrake", "mandrake", "clover"][k]), 0.92 + 0.07 * ((i * 3 + (s > 0)) % 4)); solidAt(X(u), F, z, 0.75, 1.2, 0.75);
       }
+      // Those at the tubs have the mandrakes to see to.
+      for (const s of [-1, 1]) for (const [i, u] of [4.7, 7, 9.4, 11.8].entries()) room.sit.push({ id: 128 + i * 9 + (s > 0 ? 4 : 0), house: ["Hufflepuff", "Ravenclaw", "Gryffindor", "Slytherin"][(i + (s > 0)) % 4], x: X(u) + 0.1 * sin(i * 3), y: F, z: MID + s * 5.62, yaw: s > 0 ? 0 : PI, stand: true, work: "herb" });
+      for (const s of room.sit) s.work ??= "listen";
       // The friendly creeper waves from the beams.
       const leaf = new T.ConeGeometry(0.09, 0.3, 5).scale(1, 1, 0.3).rotateX(PI);
       paintEach(swarm(room, leaf, lambert(0xffffff), 150, (o, i, t) => { const strand = i % 10, k = floor(i / 10) / 15, u = 2 + strand * 1.15; o.position.set(X(u) + k * 0.35 * sin(t * 0.8 + strand), F + 5 - k * (1 + (strand % 4) * 0.35), MID + ((strand * 37) % 11) - 5 + k * 0.35 * cos(t * 0.7 + strand * 2)); o.rotation.set(0.5 * sin(i), i * 2.1, 0.5 * cos(i * 3)); }), [0x466f2b, 0x5f8a34, 0x37592c]);
@@ -190,7 +205,7 @@ export function classrooms(hang) {
       // Swags of silk from beam to beam.
       for (let u = 1.5; u < 13; u += 2.4) for (let k = 0; k < 6; k++) { const z = z0 + k * 2.43, g = (q) => F + 4.9 - 1.6 * q * (1 - q); for (let j = 0; j < 6; j++) m.quad("cloth", SILK[(k + floor(u)) % 4], V(X(u), g(j / 6), z + j * 0.405), V(X(u), g((j + 1) / 6), z + (j + 1) * 0.405), V(X(u) + 1.5, g((j + 1) / 6), z + (j + 1) * 0.405), V(X(u) + 1.5, g(j / 6), z + j * 0.405)); }
       for (const s of [-1, 1]) m.at(X(16.9), F, MID + s * 5.9, c.back, () => bookcase(m, 2, 3.2));
-      room.sit.push(...[[3.6, -4], [7, 4.6], [10.4, -4]].map(([u, v], i) => ({ id: 201 + i * 7, house: ["Ravenclaw", "Hufflepuff", "Gryffindor"][i], x: X(u - 1.25), y: F - 0.18, z: MID + v, yaw: ahead })));
+      room.sit.push(...[[3.6, -4], [7, 4.6], [10.4, -4], [3.6, 4], [7, -4.6], [10.4, 4], [7, 0]].map(([u, v], i) => ({ id: 201 + i * 7, house: ["Ravenclaw", "Hufflepuff", "Gryffindor", "Slytherin"][i % 4], x: X(u - 1.25), y: F - 0.18, z: MID + v, yaw: ahead })));
     }),
   ];
 }

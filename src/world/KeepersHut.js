@@ -228,7 +228,7 @@ export function keepersHut() {
     // The dog is mostly lying down.
     const e = hypot(hound.x - p.x, hound.z - p.z, max(0, p.y - hound.y - 2));
     near = e < 3 ? near + dt : 0;
-    if (hound.path.length) { go(hound, dt, 1.02, 4, false); play(act, "Walk", dt, hound.moving ? 1 : 0.5, 0.45); if (!hound.path.length) rest = seat.indoors ? 200 : 60 + 50 * sin(t) ** 2; }
+    if (hound.path.length) { go(hound, dt, 0.92, 4, false); play(act, "Walk", dt, hound.moving ? 1 : 0.5, 0.45); if (!hound.path.length) rest = seat.indoors ? 200 : 60 + 50 * sin(t) ** 2; }
     else {
       rest -= dt;
       face(hound, bed.face, dt, 2.5);
@@ -271,7 +271,15 @@ export function keepersHut() {
         if (!dog.look.emissiveMap) { dog.look.emissiveMap = dog.look.map; dog.look.needsUpdate = true; }
         dog.look.emissive.setRGB(1, 0.72, 0.45).multiplyScalar(fire(hound));
       }
-      if (dog.data) dog.put(lying.set(hound.x, hound.y, hound.z), 0, hound.yaw, 0, 1, act);
+      if (dog.data) {
+        // All four paws follow the slope he is on.
+        const s = sin(hound.yaw) * 0.45, c = cos(hound.yaw) * 0.45, [a, b, e, f] = [-1, 0, 1, 2].map((k) => ground(hound.x + s * k, hound.z + c * k)), fall = (3 * a + b - e - 3 * f) / 4.5, ease = 1 - Math.exp(-dt * 7);
+        // The straight line that lies closest to the ground under him.
+        const slope = Math.max(-0.4, min(0.4, Math.atan(fall))), lift = (a + b + e + f) / 4 + 0.225 * fall - hound.y;
+        hound.pitch = (hound.pitch ?? slope) + (slope - (hound.pitch ?? slope)) * ease;
+        hound.lift = (hound.lift ?? lift) + (lift - (hound.lift ?? lift)) * ease;
+        dog.put(lying.set(hound.x, hound.y + hound.lift, hound.z), hound.pitch, hound.yaw, 0, 1, act);
+      }
       dog.done();
       if (!keeper) return;
       body.visible = true;

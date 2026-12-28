@@ -3,15 +3,17 @@
 import * as T from "three";
 import { clock } from "../kit";
 import { loadPerson, loadHat } from "../people";
+import { speak, linesOf } from "../voices";
+import { talkOver, work, apply } from "./Lessons";
 
 const { hypot, atan2, exp, PI, min } = Math;
 // file, height, cloth colour (and how much of it), hat colour, what they teach and what they say.
 export const STAFF = {
   marrowby: { name: "Headmistress Isolde Marrowby", file: "headmistress", scale: 1, eyes: "grey", says: ["“Welcome. The castle has been expecting you.”", "“If a door will not open, try being polite to it.”"] },
-  wrenfield: { name: "Professor Tobias Wrenfield", file: "charmwright", scale: 1, eyes: "hazel", says: ["“Lightly! A charm is a nudge, not a shove.”", "“Whose cushion is that on the ceiling?”"] },
-  ashgrove: { name: "Professor Corvin Ashgrove", file: "potioneer", scale: 1.02, eyes: "grey", says: ["“Think of what it wants to be. Then insist.”", "“That teapot still has a tail. Again.”"] },
+  wrenfield: { shows: "charm", name: "Professor Tobias Wrenfield", file: "charmwright", scale: 1, eyes: "hazel", says: ["“Lightly! A charm is a nudge, not a shove.”", "“Whose cushion is that on the ceiling?”"] },
+  ashgrove: { shows: "charm", name: "Professor Corvin Ashgrove", file: "potioneer", scale: 1.02, eyes: "grey", says: ["“Think of what it wants to be. Then insist.”", "“That teapot still has a tail. Again.”"] },
   thackery: { name: "Professor Oona Thackery", file: "herbwife", scale: 1, eyes: "grey", says: ["“Stir until it sings, dears, and no longer.”", "“Never taste anything that winks at you.”"] },
-  brandt: { name: "Professor Casimir Brandt", file: "duellist", scale: 1, eyes: "blue", says: ["“Shield first. Clever things second.”", "“The dummy hits back. That is the lesson.”"] },
+  brandt: { shows: "duel", name: "Professor Casimir Brandt", file: "duellist", scale: 1, eyes: "blue", says: ["“Shield first. Clever things second.”", "“The dummy hits back. That is the lesson.”"] },
   penhallow: { name: "Professor Edmund Penhallow", file: "monk", scale: 1, eyes: "grey", says: ["“Eleven hundred years, and nobody has ever taken notes.”", "“That was the third goblin treaty. Or the fourth.”"] },
   mossop: { name: "Professor Hettie Mossop", file: "gardener", scale: 1, eyes: "brown", says: ["“Mind the creeper. It is only being friendly.”", "“Talk to them. They gossip terribly.”"] },
   okonjo: { name: "Professor Adaeze Quillon", file: "runemistress", scale: 1, eyes: "brown", says: ["“Seven is never just seven.”", "“Carry the rune, not the one.”"] },
@@ -53,12 +55,15 @@ export async function member(id) {
   return person;
 }
 
-// Puts someone in a room. `sit` is the height of the seat above y.
-export function post(room, id, { x, y, z, yaw, sit = 0, reach = 3.6 }) {
-  const who = STAFF[id];
-  let person, state = 0, retry = 0, spoke = -99, line = 0, face = yaw, admit = room.admit;
+// Puts someone in a room. `sit` is the height of the seat above y. `teach`: they have a class,
+// and walk up and down before it as they talk.
+export function post(room, id, { x, y, z, yaw, sit = 0, reach = 3.6, teach = 0 }) {
+  const who = STAFF[id], home = z;
+  let person, state = 0, retry = 0, spoke = -99, line = 0, face = yaw, admit = room.admit, until = -9, goal = z, rest = 6;
+  const chair = { x, y, z }, talk = teach ? talkOver(room, id, who.name, chair, () => who.says[line++ % who.says.length].slice(1, -1)) : null;
   room.updates.push((dt, p) => {
     const t = clock.value;
+    talk?.update(p);
     if (!person) {
       if (state || t < retry) return;
       state = 1;
@@ -72,13 +77,27 @@ export function post(room, id, { x, y, z, yaw, sit = 0, reach = 3.6 }) {
       return;
     }
     const d = hypot(p.x - x, p.z - z), near = d < reach && Math.abs(p.y - 1.72 - y) < 1.6;
-    if (near && t - spoke > 25) { spoke = t; room.say = `${who.name}  ·  ${who.says[line++ % who.says.length]}`; }
-    const talking = near ? t - spoke < 6 : (t + x) % 17 < 9;
+    if (!teach && near && t - spoke > 25) {
+      spoke = t;
+      const said = speak(id, linesOf(id, "talk") && line % 2 ? "talk" : "hello", { x, y: y + 1.5, z });
+      line++; until = t + (said?.long ?? 5);
+      room.say = `${who.name}  ·  ${said ? "“" + said.text + "”" : who.says[line % who.says.length]}`;
+    }
+    const talking = talk ? talk.speaking : near ? t < until : (t + x) % 17 < 9;
     if (sit) return person.pose(dt, false, false, t, 1, talking ? "Sit talk" : "Sit");
-    let turn = (near ? atan2(p.x - x, p.z - z) : yaw) - face;
+    // Up and down the platform between one thought and the next.
+    let moving = false;
+    if (teach) {
+      if ((rest -= dt) < 0) { goal = home + (Math.random() * 2 - 1) * teach; rest = 9 + Math.random() * 9; }
+      const left = goal - z; moving = Math.abs(left) > 0.05 && !(near && d < 1.6);
+      if (moving) { z += Math.sign(left) * min(Math.abs(left), dt * 0.72); person.actor.position.z = z; chair.z = z; }
+    }
+    let turn = (moving ? (goal > z ? 0 : PI) : near ? atan2(p.x - x, p.z - z) : yaw) - face;
     turn -= 2 * PI * Math.round(turn / (2 * PI));
-    face += turn * (1 - exp(-min(0.1, dt) * 3));
+    face += turn * (1 - exp(-min(0.1, dt) * (moving ? 5 : 3)));
     person.actor.rotation.y = face;
-    person.pose(dt, false, !near, t, 1, near ? (talking ? "Talk" : "Idle") : talking ? "Talk" : undefined);
+    person.pose(dt, moving, !near && !teach, t, moving ? 0.72 : 1, moving ? "Walk" : near || teach ? (talking ? "Talk" : "Idle") : talking ? "Talk" : undefined);
+    // Some show as well as tell.
+    if (teach && !moving && who.shows) apply(person, work(who.shows, 3, t, false), dt);
   });
 }

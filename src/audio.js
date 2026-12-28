@@ -4,6 +4,9 @@ import { openness } from "./world/SanctuaryLand";
 import { gloom } from "./world/HollowLand";
 import { tavern } from "./tavern";
 import { canopy, wood as woodland } from "./world/WoodLand";
+import { queue } from "./voices";
+import { roomAt } from "./castle/Frame";
+import { yearly, fullMoon } from "./season";
 const panFor = (p, x, z) =>
   clamp(
     ((x - p.x) * cos(p.yaw) + (z - p.z) * sin(p.yaw)) /
@@ -20,6 +23,7 @@ export function ambience() {
     crowd,
     rumble,
     brook,
+    rush,
     enabled = false,
     step = 0,
     next = 0,
@@ -100,11 +104,101 @@ export function ambience() {
       crowd = bed(570, 1.4, "bandpass");
       rumble = bed(132, 2, "bandpass");
       brook = bed(1450, 0.6, "bandpass");
+      rush = bed(1500, 0.45, "bandpass");
     }
     ctx.resume();
     enabled = !enabled;
     out.gain.setTargetAtTime(enabled ? 0.47 : 0, ctx.currentTime, 0.088);
     return enabled;
+  }
+  // ---- recorded voices
+  const files = new Map();
+  function recording(name) {
+    let f = files.get(name);
+    if (!f) {
+      f = { used: 0, data: null };
+      files.set(name, f);
+      const url = globalThis.highlandSport?.[name + ".voice"] || import.meta.env.BASE_URL + "voices/" + name + ".mp3";
+      fetch(url).then((r) => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).then((d) => { f.data = d; }).catch((e) => { console.warn("No voice for", name, e); f.failed = true; });
+    }
+    f.used = ctx.currentTime;
+    return f;
+  }
+  const pending = [];
+  function voices(p) {
+    const t = ctx.currentTime;
+    for (const q of queue.splice(0)) if (hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 26) pending.push({ ...q, until: t + 3 });
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const q = pending[i], f = recording(q.who);
+      if (f.failed || t > q.until) { pending.splice(i, 1); continue; }
+      if (!f.data) continue;
+      pending.splice(i, 1);
+      const d = hypot(q.x - p.x, q.y - p.y, q.z - p.z), src = ctx.createBufferSource(), g = ctx.createGain(), far = ctx.createBiquadFilter();
+      src.buffer = f.data; far.type = "lowpass"; far.frequency.value = 9000 - 6500 * smooth(4, 24, d);
+      g.gain.value = q.loud * 1.5 * (1 - smooth(6, 26, d)) / (1 + d * 0.12);
+      src.connect(far).connect(g); route(g, panFor(p, q.x, q.z) * smooth(0.5, 5, d) * 0.8);
+      src.start(t, q.start, q.long + 0.05);
+    }
+    // Only the last few speakers are kept ready.
+    if (files.size > 9) { let old = null; for (const [n, f] of files) if (!f.loop && f.data && (!old || f.used < old[1].used)) old = [n, f]; if (old) files.delete(old[0]); }
+  }
+  // Many voices at once: a hall, a street, a class. They fade across their own seam.
+  function murmur(name, long) {
+    const vol = ctx.createGain(), tone = ctx.createBiquadFilter(); let at = 0, level = 0;
+    vol.gain.value = 0; tone.type = "lowpass"; tone.frequency.value = 6000; vol.connect(tone).connect(out);
+    return (v, soft = 6000) => {
+      const t = ctx.currentTime;
+      if (v < 0.004 && level < 0.004) return;
+      level = v; vol.gain.setTargetAtTime(v, t, 0.7); tone.frequency.setTargetAtTime(soft, t, 0.5);
+      const f = recording(name); f.loop = true;
+      if (!f.data || t < at - 0.5) return;
+      const s = ctx.createBufferSource(), g = ctx.createGain(), b = at < t - 1 ? t : at; s.buffer = f.data; s.connect(g).connect(vol);
+      g.gain.setValueAtTime(0.0001, b); g.gain.linearRampToValueAtTime(1, b + 1); g.gain.setValueAtTime(1, b + long); g.gain.linearRampToValueAtTime(0.0001, b + long + 1);
+      s.start(b); s.stop(b + long + 1); at = b + long;
+    };
+  }
+  let hall, street, lesson, bird = 0, tune = 14, howl = 6;
+  // What is always there: air, birds or the night, people if there are any, and now and then a little music.
+  function surroundings(p, speed, sub) {
+    const t = ctx.currentTime, h = p.hour, room = sub ? null : roomAt(p.x, p.y, p.z), light = h > 6 && h < 19.5, awake = h > 6.5 && h < 22.5 ? 1 : 0.18, winter = yearly.value.x, spring = yearly.value.w;
+    hall ??= murmur("hall", 24); street ??= murmur("street", 24); lesson ??= murmur("class", 20);
+    const name = room?.name ?? "", dv = hypot(p.x + 853, p.z + 70), dc = hypot(p.x + 262, p.z + 140, Math.max(0, p.y - 80)), under = Math.max(0, p.y - height(p.x, p.z));
+    const taught = room?.pupils && name !== "Great Hall";
+    hall((name === "Great Hall" ? 0.62 : name === "Entrance Hall" ? 0.2 : name === "Grand Staircase" ? 0.1 : 0) * awake, name === "Great Hall" ? 7000 : 900);
+    lesson(sub ? 0 : (room ? (taught ? 0.2 : name ? 0.05 : 0) : 0.22 * smooth(120, 14, dc)) * awake, taught ? 5000 : 1600);
+    // Heard from across the valley first as a hum, then as voices.
+    street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
+    const gust = 0.75 + 0.25 * sin(t * 0.43) + 0.2 * sin(t * 1.13 + 2);
+    rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0042) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);
+    if (sub || room) return;
+    if (t > bird) {
+      const far = smooth(90, 5, under) * 0.7 + 0.3, pan = Math.random() * 1.8 - 0.9, quiet = p.weather === "Rain" ? 0.3 : 1;
+      if (light && p.weather !== "Snow") {
+        const kind = Math.random(), v = 0.02 * far * quiet * (1 - 0.6 * winter);
+        if (kind < 0.35) { const f = 2300 + Math.random() * 1400, n = 3 + Math.floor(Math.random() * 6); for (let j = 0; j < n; j++) note(f * (j % 2 ? 1.12 : 1), 0.09, v, 0.82 + Math.random() * 0.4, j * 0.13, pan, 0.012); }
+        else if (kind < 0.6) { const f = 1900 + Math.random() * 500; for (const [d, k, l] of [[0, 1, 0.16], [0.2, 1.26, 0.12], [0.36, 0.94, 0.26]]) note(f * k, l, v * 1.1, 0.96, d, pan, 0.03); }
+        else if (kind < 0.75 && height(p.x, p.z) < 6) for (let j = 0; j < 3; j++) { rasp(900 - j * 40, 0.24, 0.09 * far, pan, j * 0.34); }
+        else if (spring + yearly.value.y < 1.4 && kind < 0.85) { note(660, 0.24, v * 1.3, 0.99, 0, pan, 0.05); note(524, 0.36, v * 1.3, 0.98, 0.42, pan, 0.05); }
+        else for (let j = 0; j < 14; j++) note(4200 + (j % 3) * 300, 0.05, v * 0.55, 1.1, j * 0.075, pan, 0.006);
+      } else if (!light && winter < 0.4 && Math.random() < 0.7) for (let j = 0; j < 9; j++) note(4300, 0.035, 0.008 * far * quiet, 1, j * 0.085, pan, 0.006);
+      bird = t + (light ? 1.4 : 2.4) + Math.random() * 3.6;
+    }
+    // A clock strikes the hour from the castle, softer the farther off.
+    const o = Math.floor(h);
+    if (o !== struckHour) { if (struckHour !== null && Math.abs(o - struckHour) <= 1) { const v = 0.12 * smooth(1300, 60, dc) + 0.012, n = o % 12 || 12; for (let j = 0; j < Math.min(n, 5); j++) for (const [k, g] of [[1, 1], [2, 0.5], [2.4, 0.35], [3, 0.2]]) note(164.8 * k, 3.4 / Math.sqrt(k), v * g, 0.998, j * 1.7, panFor(p, -262, -180) * 0.6, 0.006); } struckHour = o; }
+    if (t > tune) { music(h, winter); tune = t + 34 + Math.random() * 30; }
+    if (fullMoon() && (h > 20.5 || h < 5) && t > howl) { howl = t + 24 + Math.random() * 40; voice(p, { x: -930, y: 60, z: -330, far: true }, "howl"); }
+  }
+  let struckHour = null;
+  // A few quiet bars on a harp over a held chord. Written here as steps of a scale, never the same twice.
+  function music(h, winter) {
+    const night = h < 6 || h > 19.5, root = night ? 146.8 : winter > 0.4 ? 164.8 : 174.6, scale = night || winter > 0.4 ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 6, 7, 9, 11], pitch = (n) => root * 2 ** ((scale[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7)) / 12);
+    const chords = [[0, 2, 4], [5, 7, 9], [3, 5, 7], [4, 6, 8], [0, 2, 4]].slice(Math.random() < 0.5 ? 0 : 1); let step = 7 + Math.floor(Math.random() * 4);
+    chords.forEach((c, b) => {
+      const s = b * 3.6;
+      for (const n of c) { note(pitch(n), 5, 0.02, 1, s, (n - 4) * 0.08, 1.6); note(pitch(n) * 1.003, 5, 0.013, 1, s, (4 - n) * 0.08, 1.8); }
+      for (let j = 0; j < 6; j++) { if (Math.random() < 0.22) continue; step += [-2, -1, -1, 1, 1, 2, 3][Math.floor(Math.random() * 7)]; if (step > 14) step -= 4; if (step < 4) step += 3; const near = j % 2 ? step : c.map((n) => n + 7).reduce((a, n) => (Math.abs(n - step) < Math.abs(a - step) ? n : a)), at = s + j * 0.6 + Math.random() * 0.03; note(pitch(near), 1.9, 0.034, 1, at, 0.25, 0.006); note(pitch(near) * 2, 1, 0.011, 1, at, 0.25, 0.004); }
+    });
   }
   function event(id, pan = 0) {
     if (!enabled) return;
@@ -198,6 +292,8 @@ export function ambience() {
       dread = gloom(p.x, p.y, p.z),
       web = dread > 0.6 || hypot(p.x-880,p.z-100) < 26,
       water = p.y < 3.3;
+    voices(p);
+    surroundings(p, speed, sub);
     // The spring is heard before it is seen. The wood goes quiet around it.
     const glen = openness(p.x, p.z);
     const fall = sub ? 0 : smooth(46, 3, hypot(p.x - 566.5, p.z + 173, p.y - 48));
@@ -238,7 +334,7 @@ export function ambience() {
       wet ? 3590 : wood ? 1880 + 460 * sin(0.67 * t) : 1080,
     );
     crowd(
-      sub ? 0 : pit * (0.32 + 0.089 * cos(t * 0.85)) + (castle ? 0.047 : 0),
+      sub ? 0 : pit * (0.32 + 0.089 * cos(t * 0.85)),
       632 + 111 * sin(0.87 * t),
     );
     rumble(
@@ -392,7 +488,7 @@ export function ambience() {
     if (!enabled) return;
     const d = hypot(pos.x - p.x, pos.y - p.y, pos.z - p.z), pan = panFor(p, pos.x, pos.z) * smooth(0, 6, d);
     const v = smooth(kind === "squeak" ? 30 : 68, 4, d);
-    if (v < 0.01 && !(pos.far && d < 250)) return;
+    if (v < 0.01 && !(pos.far && (d < 250 || kind === "howl"))) return;
     if (kind === "caw") {
       const f = 430 + Math.random() * 120, n = 1 + Math.floor(Math.random() * 3);
       for (let j = 0; j < n; j++) rasp(f, 0.26 + Math.random() * 0.1, 0.8 * v, pan, j * 0.42);
@@ -414,6 +510,13 @@ export function ambience() {
       puff(1900, 0.16, 0.09 * v, pan, 0.02, 0.9, 0.02);
       note(1568, 0.8, 0.02 * v, 1, 0.05, pan, 0.006);
       note(2349, 0.6, 0.011 * v, 1, 0.11, pan, 0.006);
+    } else if (kind === "howl") {
+      // One long rising call, held, and let fall.
+      const w = pos.far ? 0.05 + 0.16 * smooth(900, 40, d) : 0.24 * v, f = 250 + Math.random() * 60;
+      for (const [k, g] of [[1, 1], [2, 0.42], [3, 0.2], [4.02, 0.07]]) { note(f * k, 0.9, w * g, 1.75, 0, pan, 0.3); note(f * 1.75 * k, 2.5, w * g, 0.96, 0.62, pan, 0.3); note(f * 1.68 * k, 1.5, w * g * 0.8, 0.55, 2.7, pan, 0.3); }
+      puff(f * 3.4, 3.4, w * 0.5, pan, 0.2, 5, 0.6);
+    } else if (kind === "snarl") {
+      for (let j = 0; j < 5; j++) rasp(78 + j * 9, 1.1, 0.5 * v, pan, j * 0.09); for (let j = 0; j < 16; j++) puff(130 + Math.random() * 70, 0.08, 0.7 * v, pan, j * 0.07, 3, 0.01);
     } else if (kind === "zap") {
       puff(260, 0.3, 0.8 * v, pan, 0, 0.8, 0.004); puff(2900, 0.2, 0.4 * v, pan, 0, 0.7, 0.004); note(180, 0.25, 0.16 * v, 0.4, 0, pan, 0.004);
     } else if (kind === "cackle") {
@@ -483,6 +586,7 @@ export function ambience() {
     voice,
     inn,
     level,
+    get voices() { return [...files].map(([n, f]) => [n, !!f.data, !!f.failed]); },
     get area() {
       return area;
     },

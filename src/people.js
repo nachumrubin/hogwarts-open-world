@@ -5,7 +5,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { camera } from "./kit";
-import { robe } from "./player/Student";
+import { robe, gaits } from "./player/Student";
 import { eyeMaterial, face } from "./face";
 
 const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1c], Ravenclaw: [0x1b3a78, 0x9a7a4c], Slytherin: [0x17573a, 0xa9b1b5] };
@@ -101,6 +101,15 @@ const COAT = " c_=mix(c_,coat_*l_,smoothstep(cloth_.w-.04,cloth_.w+.04,dot(share
   + " c_=mix(c_,trim_*l_*3.4,step(.001,trim_.r)*smoothstep(.22,.3,share_.r-share_.b)*smoothstep(.045,.09,l_)*smoothstep(.5,.38,share_.r-share_.g+.1)*(1.-step(.5,vDye.g))*(1.-step(.5,vDye.b)*max(step(lips_.y-.03,vRest.y),smoothstep(.13,.1,share_.g-share_.b))));";
 // Villagers have white shirts and white hair, which are not skin however light they are.
 const PLAIN = " vec3 share_=diffuseColor.rgb/max(l_*3.,.001);flesh=smoothstep(.37,.43,share_.r)*smoothstep(.03,.08,l_);\n";
+const r1 = new T.Vector3(), r2 = new T.Vector3(), r3 = new T.Vector3(), r4 = new T.Vector3(), r5 = new T.Vector3(), r6 = new T.Vector3(), across = new T.Vector3(1, 0, 0), turned = new T.Quaternion(), world = new T.Quaternion(), above = new T.Quaternion();
+// Turns a bone until its end points along `to`, all or part of the way.
+function lay(bone, end, to, k) {
+  bone.getWorldQuaternion(world);
+  r6.copy(end.position).applyQuaternion(world).normalize();
+  turned.setFromUnitVectors(r6, to); above.identity().slerp(turned, k).multiply(world);
+  bone.quaternion.copy(bone.parent.getWorldQuaternion(world).invert()).multiply(above);
+  bone.updateWorldMatrix(false, false);
+}
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
 
 function prepare({ scene: model, animations }) {
@@ -134,6 +143,16 @@ function prepare({ scene: model, animations }) {
     wand.visible = false;
     bones.FingersR.add(wand);
     const hang = robe(bones, actor), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
+    let held = 0;
+    // The player's own running stride, once his model has come.
+    function running() {
+      const clip = gaits.Jog;
+      if (!clip) return acts.Walk;
+      const own = clip.clone(); own.name = "Run";
+      own.tracks = own.tracks.filter((k) => bones[k.name.split(".")[0]]);
+      for (const k of own.tracks) if (k.name === "Hips.position") { k.values = k.values.slice(); for (let i = 1; i < k.values.length; i += 3) k.values[i] *= bones.Hips.position.y / 0.929; }
+      return (acts.Run = mixer.clipAction(own));
+    }
     let playing, slack = 0, owed = 0, turn = number, away = 0;
     const ahead = new T.Vector3();
     // The shape for this distance, and the face. Returns the distance.
@@ -145,6 +164,21 @@ function prepare({ scene: model, animations }) {
     }
     return {
       actor, modern: true, look, build, bones, show,
+      // Puts a hand (-1 right, 1 left) at a place given in his own space, over whatever clip is playing.
+      reach(side, x, y, z, k, tilt = 0) {
+        if (away > NEAR * 1.8) return;
+        const s = side < 0 ? "R" : "L", arm = bones["Arm" + s], fore = bones["Forearm" + s], hand = bones["Hand" + s], fingers = bones["Fingers" + s];
+        arm.updateWorldMatrix(true, false);
+        const from = r1.setFromMatrixPosition(arm.matrixWorld), goal = r2.set(x, y, z).applyMatrix4(actor.matrixWorld).sub(from), size = actor.scale.x, a = fore.position.length() * size, b = (hand.position.length() + 0.05) * size;
+        const far = Math.min((a + b) * 0.995, Math.max(Math.abs(a - b) * 1.05, goal.length())); goal.normalize();
+        // Elbows hang down and a little out.
+        const pole = r3.set(side * 0.55, -1, -0.35).transformDirection(actor.matrixWorld); pole.addScaledVector(goal, -pole.dot(goal)).normalize();
+        const along = (a * a + far * far - b * b) / (2 * far), up = r4.copy(goal).multiplyScalar(along).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along))), low = r5.copy(goal).multiplyScalar(far).sub(up).normalize(); up.normalize();
+        lay(arm, fore, up, k); lay(fore, hand, low, k);
+        if (tilt) { hand.updateWorldMatrix(false, false); lay(hand, fingers, r3.copy(low).applyAxisAngle(r1.set(1, 0, 0).transformDirection(actor.matrixWorld), tilt), k); }
+      },
+      nod(a) { if (away < NEAR * 1.8) { bones.Head.quaternion.multiply(turned.setFromAxisAngle(across, a * 0.6)); bones.Neck.quaternion.multiply(turned.setFromAxisAngle(across, a * 0.4)); } },
+      wield(k) { held = k; wand.visible = k > 0.3; },
       pose(dt, moving, gathering, t, pace, override) {
         // Someone far off, or behind the camera, moves in fewer, longer steps.
         owed += dt;
@@ -155,7 +189,7 @@ function prepare({ scene: model, animations }) {
         if (playing && ++turn % every && owed < 0.2) return;
         dt = owed; owed = 0;
         const moment = (t + number * 7.7) % 36;
-        const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? acts.Idle;
+        const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? (name === "Run" ? running() : acts.Idle);
         if (act !== playing) {
           act.reset().play();
           if (playing) act.crossFadeFrom(playing, 0.3);
@@ -163,8 +197,8 @@ function prepare({ scene: model, animations }) {
           act.time = name === "Greet" || name === "Wave wand" ? Math.min(long, moment) % long : (number * 0.53) % long;
           playing = act;
         }
-        act.timeScale = moving ? pace / (speed * look.scale) : 1;
-        wand.visible = name === "Wave wand";
+        act.timeScale = name === "Run" ? (pace * act.getClip().duration) / (5.02 * look.scale * 0.95) : moving ? pace / (speed * look.scale) : 1;
+        wand.visible = name === "Wave wand" || held > 0.3;
         mixer.update(dt);
         const d = show(dt, t, name === "Talk" || name === "Sit talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
         // Seated, the clip itself lays the robe over the knees.

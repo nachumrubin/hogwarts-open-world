@@ -3,7 +3,8 @@
 import * as T from "three";
 import { scene } from "../kit";
 import { seeded, range, hypot, max, sin, cos, PI, ground, smooth } from "../land";
-import { loadVillagers, folkOf } from "../students";
+import { loadVillagers, folkOf, voiceOf } from "../students";
+import { speak } from "../voices";
 import { approved } from "./approved";
 import { walk, square, yard } from "./VillageLand";
 
@@ -62,8 +63,11 @@ export function villagers(seats, doors) {
     for (const door of doors) { while (number % 4) number++; join({ ...door, want: door.yaw }, linger(range(0, 40))); }
   });
   // No more than this many join in one frame, so an approach never stutters.
+  const VOICE = ["shopkeeper", "granny", "villager"];
+  let word = 3;
   return (dt, p, t) => {
     let admitted = 0;
+    const close = [];
     const near = hypot(p.x + 860, p.z + 90) < 330, late = p.hour < 6 || p.hour > 23;
     for (const person of people) {
       if (!near) { person.group.visible = false; continue; }
@@ -88,8 +92,15 @@ export function villagers(seats, doors) {
       spot.yaw += turn * Math.min(1, dt * 5);
       group.position.set(spot.x, ground(spot.x, spot.z) + 0.004 + (person.drop ?? 0), spot.z);
       group.rotation.y = spot.yaw;
-      const chat = (t + id * 5) % 17 < 8;
+      const chat = (t + id * 5) % 17 < 8 || t < (person.says ?? 0);
+      if (d < 12 && !now.moving) close.push(person);
       person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, now.seated ? (chat ? "Sit talk" : "Sit") : now.clip === "Idle" && chat ? "Talk" : now.clip);
+    }
+    // A few words from whoever is nearest, one at a time.
+    if (close.length && t > word) {
+      const q = close[Math.floor(Math.random() * close.length)], who = VOICE[q.id % 4] ?? voiceOf(q.id), { spot } = q;
+      const said = speak(who, "chat", { x: spot.x, y: ground(spot.x, spot.z) + 1.5, z: spot.z });
+      word = t + (said?.long ?? 2) + 1.6 + Math.random() * 3.5; q.says = t + (said?.long ?? 0);
     }
   };
 }

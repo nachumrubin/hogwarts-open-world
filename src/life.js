@@ -1,6 +1,7 @@
 import { falling } from "./world/Falling";
 import { sky, yearly } from "./season";
 import { loadPeople } from "./students";
+import { speak } from "./voices";
 import { ghosts } from "./Ghosts";
 import { walk } from "./world/VillageLand";
 import {approved,houses,houseColors} from "./world/approved";
@@ -328,6 +329,8 @@ function person(i) {
     rest = range(0, 8);
   // Teachers do not hurry.
   const pace = range(0.92, 1.49) * (prof ? 0.65 : 1);
+  // Now and then somebody has lost track of the time.
+  let late = false, called = false;
   return (dt, p, t) => {
     let morning =
       (p.hour > 7.8 && p.hour < 11.8) || (p.hour > 13.2 && p.hour < 16.5);
@@ -340,7 +343,7 @@ function person(i) {
     let dist = hypot(X - x, Z - z),
       moving = rest <= 0 && dist > 0.16;
     if (moving) {
-      let step = min(dt * pace, dist);
+      let step = min(dt * (late ? 3.5 : pace), dist);
       x += ((X - x) * step) / dist;
       z += ((Z - z) * step) / dist;
       group.rotation.y = Math.atan2(X - x, Z - z);
@@ -352,6 +355,9 @@ function person(i) {
       j += dir;
       // Villagers walk on past most corners, and stop now and then.
       rest = village && j % 5 ? 0 : range(1, 9);
+      const bell = !village && [8.9, 13.1].some((h) => abs(p.hour - h) < 0.45);
+      late = !prof && !village && (t * 7.3 + i * 0.618) % 1 < (bell ? 0.7 : 0.16); called = false;
+      if (late) rest = 0;
     }
     const distance = hypot(x - p.x, z - p.z);
     if (!requested && distance < 180 && t >= retry) {
@@ -379,7 +385,8 @@ function person(i) {
         0.004,
       z + dz,
     );
-    student.pose(dt, moving, gathering, t, pace, prof && gathering && !moving && t % 15 < 9 ? "Talk" : undefined);
+    if (moving && late && !called && distance < 13) { called = true; speak("boy", "chat", { x: x + dx, y: group.position.y + 1.5, z: z + dz }, 1, i % 2 ? 4 : 5); }
+    student.pose(dt, moving, gathering, t, late && moving ? 3.5 : pace, late && moving ? "Run" : prof && gathering && !moving && t % 15 < 9 ? "Talk" : undefined);
   };
 }
 function bird(i) {

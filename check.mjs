@@ -142,7 +142,7 @@ async function check() {
       };
       for (const id of expected[v] || []) {
         const a = d.residents.find((a) => a.id === id && a.rig?.visible);
-        if (!a || a.meshes.length !== 3 || !a.current)
+        if (!a || a.meshes.length !== 3 || !(a.current || a.own))
           throw Error("Missing animated creature " + id);
       }
     }, v);

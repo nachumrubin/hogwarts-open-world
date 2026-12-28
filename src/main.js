@@ -15,6 +15,7 @@ import { mirror, mirrors } from "./library";
 import { hogwarts, carry, stepThrough, hurry } from "./castle/Castle";
 import { roomAt } from "./castle/Frame";
 import { life } from "./life";
+import { playtime } from "./Playtime";
 import { ambience } from "./audio";
 import { region } from "./region";
 import { village } from "./world/Village";
@@ -454,7 +455,8 @@ travel(0);
 const dive = depths(),
   rail = railway(p),
   mount = broom(),
-  population = life();
+  population = life(),
+  play = playtime();
 const moments = encounters(p, audio);
 const magic = wands(p, audio, toast);
 {
@@ -497,6 +499,7 @@ function draw(t = performance.now()) {
   school.update(dt, p, toast);
   school.shell.update(p.hour);
   population(dt, p);
+  play.update(dt, p);
   audio.update(dt, p, hypot(speed, side), moments.wild.stalker);
   moments.update(dt, hypot(speed, side));
   updateHud();
@@ -563,6 +566,7 @@ if (import.meta.env.DEV)
     hogsmeade,
     keeper,
     magic,
+    play,
     school,
     quality,
     audio,

@@ -41,7 +41,7 @@ export function encounters(p, audio) {
     previous = action;
     wild.trigger(action);
     audio.event(action);
-    until = clock.value + { bow: 15, listen: 24, pluck: 4, offer: 9 }[action];
+    until = clock.value + { bow: 9, listen: 24, pluck: 4, offer: 9 }[action];
   }
   addEventListener("keydown", (e) => {
     if (!e.repeat && e.code === "KeyE") perform();
@@ -52,28 +52,18 @@ export function encounters(p, audio) {
     flights(p);
     let near = game.update(p);
     let choice = wild.update(dt, p, speed);
-    for (const { calls } of [wild.fauna, wild.woods.flora, wild.goose, wild.lake, wild.beast])
-      for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+    for (const { calls } of [wild.fauna, wild.woods.flora, wild.goose, wild.lake, wild.beast, wild.buck])
+      for (const c of calls.splice(0)) c.foot ? audio.creature(p, c, c.kind) : audio.voice(p, c, c.kind);
     if (post(p)) choice = "post";
     action = near ? (p.watch ? "return" : "match") : choice;
     if (!near) p.watch = false;
-    const since = clock.value - bow;
-    if (
-      since > 2 &&
-      since < 15 &&
-      choice === "bow" &&
-      Math.abs(p.pitch) < 0.22 &&
-      Math.abs(p.yaw) < 0.7
-    ) {
-      const f = (since - 2) / 13;
-      const at = wild.eagle.root.position;
-      const dx = at.x +198 - p.x,
-        dz = p.z +52 - at.z;
-      const track = Math.min(1, f * 12, (1 - f) * 12);
-      camera.rotateY(-Math.atan2(dx, dz) * track);
-      camera.rotateX(
-        Math.atan2(at.y + 29.67 - p.y, Math.hypot(dx, dz)) * track,
-      );
+    // The view follows him as he goes, until the player looks elsewhere.
+    const since = clock.value - bow, buck = wild.buck;
+    if (buck.me.mode === "fly" && since < 16 && !p.fly && Math.abs(p.pitch) < 0.25) {
+      const at = buck.position, track = Math.min(1, buck.me.since * 0.8, (16 - since) * 0.6);
+      const dx = at.x - p.x, dz = at.z - p.z, turn = Math.atan2(dx, -dz) - p.yaw;
+      camera.rotateY(-Math.atan2(sin(turn), Math.cos(turn)) * track);
+      camera.rotateX(Math.atan2(at.y + 1.2 - p.y, Math.hypot(dx, dz)) * track * 0.8);
     }
     if (clock.value - bow < 1.68 && choice === "bow")
       camera.rotateX(-0.56 * sin((PI * (clock.value - bow)) / 1.68));

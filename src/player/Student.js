@@ -123,6 +123,8 @@ export function robe(bones, body) {
   };
 }
 
+// His strides, for others to borrow.
+export const gaits = {};
 export async function student() {
   const data = globalThis.highlandSport?.["student.glb"];
   const { scene: body, animations } = await new GLTFLoader(new T.LoadingManager()).loadAsync(data || import.meta.env.BASE_URL + "player/student.glb");
@@ -136,6 +138,7 @@ export async function student() {
   body.updateMatrixWorld(true);
   const place = {};
   for (const [name, b] of Object.entries(bones)) place[name] = b.getWorldPosition(V());
+  for (const clip of animations) gaits[clip.name] = clip;
   const mixer = new T.AnimationMixer(body), acts = {};
   for (const clip of animations) {
     const a = (acts[clip.name] = mixer.clipAction(clip));

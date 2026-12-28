@@ -169,7 +169,7 @@ export function potions(hang) {
     pots.push([x, z, k]);
     m.at(x, D, z, -PI / 2, () => { table(m, 2.6, 1.05, 0.8); m.at(0, 0.8, 0, k, () => m.stand("cauldron"), 0.66).at(-0.82, 0.8, 0.12, 0, () => m.stand(k % 2 ? "phials" : "potions")).at(0.82, 0.8, -0.1, PI, () => m.stand(k % 2 ? "potions" : "phials")); m.at(0, 0, -0.95, 0, () => bench(m, 1.8)); });
     solidAt(x, D, z, 1.05, 0.9, 2.6); room.lamp(x, D + 1.75, z, 4.5, BREW[k][1]);
-    if (k % 2 === 0) room.sit.push({ id: 220 + k * 5, house: ["Gryffindor", "Ravenclaw", "Slytherin"][k / 2 % 3], x: x + 0.93, y: D, z: z + 0.4, yaw: -PI / 2 });
+    for (const e of [-0.55, 0.55]) room.sit.push({ id: 220 + k * 5 + (e > 0 ? 2 : 0), house: ["Gryffindor", "Ravenclaw", "Slytherin", "Hufflepuff"][(k + (e > 0)) % 4], x: x + 0.74, y: D, z: z + e, yaw: -PI / 2 + e * 0.5, stand: true });
   }
   const disc = new T.CircleGeometry(0.245, 20).rotateX(-PI / 2), brew = new T.InstancedMesh(disc, new T.MeshBasicMaterial(), pots.length), bubbles = new T.InstancedMesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshBasicMaterial({ transparent: true, opacity: 0.75 }), 72), steam = new T.InstancedMesh(new T.PlaneGeometry(0.7, 0.7), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: "varying vec2 q;varying vec3 c;varying float a;void main(){q=uv*2.-1.;c=instanceColor;vec4 o=instanceMatrix*vec4(0.,0.,0.,1.);a=instanceMatrix[1][1];vec4 v=viewMatrix*o;v.xy+=position.xy*(1.+(1.-a)*1.6);gl_Position=projectionMatrix*v;}", fragmentShader: "varying vec2 q;varying vec3 c;varying float a;void main(){float d=max(0.,1.-length(q));gl_FragColor=vec4(mix(c,vec3(.8),.5),d*d*.3*a);}" }), 60);
   pots.forEach(([x, z, k], i) => { o3.position.set(x, D + 1.29, z); o3.rotation.set(0, 0, 0); o3.scale.setScalar(1); o3.updateMatrix(); brew.setMatrixAt(i, o3.matrix); brew.setColorAt(i, tint.set(BREW[k][0])); });
@@ -188,7 +188,7 @@ export function potions(hang) {
   m.at(bx, D + 0.22, MID + 2.6, PI / 2, () => table(m, 2.2, 0.9)); solidAt(bx, D + 0.22, MID + 2.6, 0.9, 0.75, 2.2); room.candle(bx, D + 1.35, MID + 3.4); room.lamp(bx, D + 2, MID + 1, 6, PALE);
   m.at(x0, D, MID, PI / 2, () => { m.box("oak", DARK, 0, 2.4, 0.05, 4.4, 1.9, 0.1).box("plain", 0x101a16, 0, 2.4, 0.11, 4.1, 1.6, 0.03); for (let i = 0; i < 5; i++) for (let j = 1; j < 14; j++) m.beam("plain", 0xd0d8c8, [-1.8 + j * 0.13, 2.95 - i * 0.27 + 0.03 * sin(j * 2 + i), 0.13], [-1.8 + (j + 1) * 0.13, 2.95 - i * 0.27 + 0.03 * sin(j * 2 + 2 + i), 0.13], 0.02, 0.006); });
   for (const s of [-1, 1]) torch(room, x0, D + 2.4, MID + s * 5.6, PI / 2, 5);
-  post(room, "thackery", { x: x0 + 3.5, y: D + 0.22, z: MID + 0.4, yaw: PI / 2 });
+  post(room, "thackery", { x: x0 + 3.5, y: D + 0.22, z: MID + 0.4, yaw: PI / 2, teach: 1.2 });
   flat(x0, x1 + 1.8, z0, z1, D); shell(x0, x1, z0, z1, D, D + H, [["e", MID, 1.15, 3.9]], 1.5);
   return room;
 }
