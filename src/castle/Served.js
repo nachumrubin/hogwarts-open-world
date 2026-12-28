@@ -14,7 +14,7 @@ export function fetchModel(kind) {
   return files.get(kind);
 }
 // How far each level of detail is good for, in metres.
-const REACH = { knight: [7, 18], platter: [3.4, 10], breakfast: [3.4, 10], pancakes: [3.4, 10], goblet: [2.2, 9], jug: [2.6, 9], throne: [5, 26], bookcase: [2.4, 5.5], bench: [3, 24], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
+const REACH = { knight: [7, 18], platter: [3.4, 10], breakfast: [3.4, 10], pancakes: [3.4, 10], goblet: [2.2, 9], jug: [2.6, 9], throne: [5, 26], bed: [6, 30], bookcase: [2.4, 5.5], bench: [3, 24], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
 // Furniture is lit by the room it stands in. mean: how light it is as a rule, against which a dye is judged.
 const LOOK = {
   chair: { gain: 2.3, mean: 0.05 }, armchair: { gain: 2, mean: 0.055, sheen: 0.16 }, sofa: { gain: 1.7, mean: 0.12, sheen: 0.16 }, bookcase: { gain: 1.15 }, desk: { gain: 1.7, sheen: 0.1 }, bench: { gain: 1.7 },

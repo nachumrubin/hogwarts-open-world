@@ -171,7 +171,7 @@ export function dormitory() {
   for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2 + 0.13; m.beam("oak", DARK, [x + sin(a) * r, D + H - 0.05, z + cos(a) * r], [x + sin(a) * 0.9, D + H + 4.75, z + cos(a) * 0.9], 0.24, 0.34); }
   for (const a of panes) { const [X, Z, yaw] = onWall(a, r + 0.7), [lx, lz] = onWall(a, r - 1.2); m.at(X, D + 1.1, Z, yaw, () => m.pane("glass", 0xffffff, 1.15, 2.6)); room.sun(lx, D + 2.6, lz, 7); }
   { const [X, Z, yaw] = onWall(BOYS, r); m.at(X, D, Z, yaw, () => m.frame("trim", STONE, 1.5, 2.7, 0.24, 0.12, true, false)); }
-  // Five four-posters hung with deep red velvet, a trunk at each foot.
+  // Five four-posters with carved skulls, hung with deep red velvet, a trunk at each foot.
   beds.forEach((a, i) => {
     const [X, Z, yaw] = onWall(a, r - 1.55);
     m.at(X, D, Z, yaw, () => {

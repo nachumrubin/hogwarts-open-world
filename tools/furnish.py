@@ -40,7 +40,7 @@ KINDS = {
     # seat: how high the seat should come, in parts of the whole and in metres. dyed: what is blue in the picture turns this colour.
     "throne": dict(size=2.15, axis=1, levels=[14000, 4500, 1100], picture=1024, seat=(.32, .49)),
     "jug": dict(size=.36, axis=1, levels=[4000, 1000, 260], picture=512),
-    "bed": dict(fit=(1.95, 2.5, 2.4), levels=[16000, "6000p", "1400p"], picture=1024, dyed=(118, 16, 22)),
+    "bed": dict(fit=(1.54, 2.5, 2.4), levels=[18000, 9000, "2000p"], picture=1024, dyed=(150, 20, 26), cloth=True),
     "telescope": dict(size=1.8, axis=1, levels=[12000, 4000, 1000], picture=1024, turn="ahead"),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
@@ -126,13 +126,23 @@ def view(b, t=None):
 def accessor(a, kind_, t=34962):
     c = {"<f4": 5126, "<u2": 5123, "<u4": 5125, "|u1": 5121}[a.dtype.str]
     accessors.append({"bufferView": view(a.tobytes(), t), "componentType": c, "count": len(a), "type": kind_, **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if kind_ == "VEC3" else {})}); return len(accessors) - 1
+def drape(im):
+    """The bed's curtains and covers in house colours. Tassels, trimmings and linen stay as they are."""
+    from PIL import ImageDraw
+    a = np.asarray(im).astype(float); t = F.reshape(-1, 3); x, y, z = P[t].mean(1).T; x = np.abs(x); lum = a.mean(-1)
+    curtain = (x < .505) & (y > -.5) & (y < .665) & (np.abs(z) > np.where(y < .02, .6, .7)) & (np.abs(z) < np.where(y < .02, .88, .835)) & ((z > 0) | (y > .06) | (x > .3)); cover = (x < .55) & (y > -.7) & (y < -.33) & (z > -.72) & (z < np.where(x < .5, .93, .85))
+    for part, colour, light in ((curtain, (104, 12, 18), 80), (cover, (98, 11, 17), 80)):
+        mask = Image.new("L", im.size); pen = ImageDraw.Draw(mask)
+        for f in t[part]: q = [tuple((UV[i] % 1) * im.size[0]) for i in f]; pen.polygon(q, fill=255); pen.line(q + q[:1], fill=255, width=5)
+        k = (np.asarray(mask) / 255 * np.clip((132 - lum) / 14, 0, 1) * np.clip((34 - (a[..., 0] - a[..., 2])) / 8, 0, 1))[..., None]; a = a * (1 - k) + k * (lum / light)[..., None] * np.array(colour)
+    return Image.fromarray(a.clip(0, 255).astype("u1"))
 def picture(ref, size, lift=None):
     v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
-    im = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((size, size), Image.LANCZOS)
+    im = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB"); im = (drape(im) if K.get("cloth") else im).resize((size, size), Image.LANCZOS)
     if lift: a = np.asarray(im).astype(float) * lift[0] + lift[1]; im = Image.fromarray((255 * (1 - np.exp(-a / 255 * 1.15)) / (1 - np.exp(-1.15))).clip(0, 255).astype("u1"))
     if K.get("dyed"):
-        a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.04) / .12, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
-        im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 95 + .3) * np.array(K["dyed"])).clip(0, 255).astype("u1"))
+        a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.12) / .2, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
+        im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 160 + .1) * np.array(K["dyed"])).clip(0, 255).astype("u1"))
     global FLAT; FLAT = im.resize((256, 256), Image.BOX) if not K.get("bones") else None
     f = io.BytesIO(); im.save(f, "JPEG", quality=86, optimize=True); return {"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"}
 m = doc["materials"][0]; images = [picture(m["pbrMetallicRoughness"]["baseColorTexture"], K["picture"], K.get("lift"))]
