@@ -1,12 +1,16 @@
 import { locomotive, coachTrim } from "./locomotive";
 import { exhaust } from "./exhaust";
-import { diningCar } from "./diningCar";
+import { carriage } from "./carriage";
+import { daylight } from "./castle/Stone";
 import * as T from "three";
-import { scene, block, rod, box, ball, cyl, plain, lit, flush } from "./kit";
+import { add, scene, block, rod, box, ball, cyl, plain, lit, flush } from "./kit";
 import { cos, sin, tau, hypot, ground } from "./land";
 import { $, toast } from "./hud";
+const { min, abs } = Math;
 const brass = 0xc39953,
   oak = 0x472921;
+// A wheel, without the part of it that would come up through the floor.
+const tread = new T.CylinderGeometry(1, 1, 1, 22, 1, false, Math.PI / 2 + 1.03, tau - 2.06).rotateZ(Math.PI / 2);
 export function railway(p) {
   const train = new T.Group();
   scene.add(train);
@@ -20,7 +24,8 @@ export function railway(p) {
     trim(z);
     for (let k of [-1, 1]) {
       for (let j = -6; j <= 6; j += 2) {
-        box(plain, oak, 435 + 1.718 * k, 25.53, z + j, 0.18, 0.09, 2);
+        box(plain, oak, 435 + 1.718 * k, 25.44, z + j, 0.18, 0.09, 2);
+        if (i === 1) continue;
         box(plain, 0x683129, 435 + 1.584 * k, 26.09, z + j, 0.13, 1.12, 0.287);
         box(plain, brass, 435 + 1.49 * k, 26, z + j, 0.09, 0.064, 0.31);
       }
@@ -31,15 +36,15 @@ export function railway(p) {
           plain,
           red,
           435 + 1.705 * k,
-          h,
+          h < 26 ? h - 0.09 : h,
           z,
           0.14,
-          h < 26 ? 1.24 : 0.64,
+          h < 26 ? 1.06 : 0.64,
           13.45,
         );
-      box(plain, oak, 435 + 1.55 * k, 25.43, z, 0.32, 0.113, 13.38);
-      box(plain, oak, 435 + 1.7 * k, 25.04, z, 0.18, 0.76, 13.4);
+      box(plain, oak, 435 + 1.7 * k, 25.04, z, i === 1 ? 0.12 : 0.18, 0.76, 13.4);
       if (i === 1) continue;
+      box(plain, oak, 435 + 1.55 * k, 25.43, z, 0.32, 0.113, 13.38);
       for (let j of [-4, 0, 4]) {
         const X = 435 + 1.08 * k;
         box(plain, oak, X, 25.32, z + j, 0.93, 0.079, 1.18);
@@ -49,14 +54,14 @@ export function railway(p) {
         box(plain, 0x355148, X, 25.393, z + j - 0.22, 0.24, 0.081, 0.33, 0.25);
       }
     }
-    box(plain, oak, 435, 24.45, z, 3.4, 0.13, 13.62);
-    box(plain, 0x5f2621, 435, 24.53, z, 0.79, 0.022, 13.52);
-    for (let h of [25.48, 26.68])
+    box(plain, oak, 435, 24.44, z, 3.4, 0.13, 13.62);
+    if (i !== 1) box(plain, 0x5f2621, 435, 24.52, z, 0.79, 0.022, 13.52);
+    for (let h of [25.4, 26.68])
       for (let k of [-1, 1])
         box(plain, brass, 435 + 1.766 * k, h, z, 0.06, 0.068, 13.44);
     for (let j = -6; j <= 6; j += 2)
       for (let k of [-1, 1])
-        box(plain, red, 435 + 1.716 * k, 26.1, z + j, 0.127, 1.22, 0.38);
+        box(plain, red, 435 + 1.716 * k, 26.02, z + j, 0.127, 1.38, 0.38);
     for (let j of [-6.59, 6.59])
       box(plain, oak, 435, 26, z + j, 3.4, 2.4, 0.13);
     if (i !== 1)
@@ -71,30 +76,18 @@ export function railway(p) {
     for (let j = -5; j <= 5; j += 2)
       for (let s of [-1, 1]) {
         box(plain, brass, 435 + s * 1.736, 26.42, z + j, 0.089, 0.052, 1.62);
-        box(plain, oak, 435 + s * 1.73, 26.12, z + j, 0.085, 1.14, 0.068);
+        box(plain, oak, 435 + s * 1.73, 26.03, z + j, 0.085, 1.32, 0.05);
       }
     for (const j of [-5, -3, 3, 5]) {
       rod(plain, black, 433.8, 24.12, z + j, 436.2, 24.12, z + j, 0.13);
       for (const side of [-1, 1]) {
         const x = 435 + side * 0.97;
-        rod(
-          plain,
-          black,
-          x - 0.13,
-          24.12,
-          z + j,
-          x + 0.13,
-          24.12,
-          z + j,
-          0.752,
-          1,
-          24,
-        );
+        add(tread, plain, black, x, 24.12, z + j, 0.26, 0.752, 0.752);
       }
     }
   }
   flush(true, train);
-  const cabin = diningCar(train);
+  const cabin = carriage(train);
   const { body, turn } = locomotive(train);
   const bounds = block(-765, -94, 4, 56, 23, 5.8);
   // Stop the front buffer at the southern map boundary and reverse to the platform.
@@ -114,8 +107,9 @@ export function railway(p) {
   };
   function cycle() {
     view = (view + 1) % 3;
-    p.yaw = [-0.34, -0.09, 1.19][view];
-    p.pitch = [-0.115, -0.13, -0.066][view];
+    p.yaw = [-0.34, 0.12, 1.19][view];
+    p.pitch = [-0.115, -0.1, -0.066][view];
+    if (view === 1) cabin.sit();
   }
   function toggle() {
     if (!canBoard && !p.ride) return;
@@ -134,7 +128,7 @@ export function railway(p) {
       view = 2;
       cycle();
       t = 0;
-      toast("R to change view  ·  E to return to the platform");
+      toast(matchMedia("(pointer: coarse)").matches ? "Change view goes inside, where you can walk about" : "R to go inside, where you can walk about  ·  E to return to the platform");
     }
   }
   board.onclick = toggle;
@@ -185,8 +179,14 @@ export function railway(p) {
         ];
       p.z = [Math.min(-56, 1249 - d), -81.85, -74][view] + d;
       p.y = [28.62, 25.81, 32.86][view] + 0.021 * sin(d * 2.3);
+      if (p.dining) {
+        const eye = cabin.walk(dt, p.stroll ?? [0, 0], p.yaw), sway = min(1, abs(Math.sin((tau * t) / duration)) * 3);
+        p.x = -1200 + cabin.base.x + eye.x + 0.006 * sin(d * 0.31) * sway;
+        p.y = cabin.base.y + eye.y + 0.005 * sin(d * 1.7) * sway;
+        p.z = d + cabin.base.z + eye.z;
+      }
     }
-    cabin(dt, hypot(p.x + 765, p.z + 87 - d) < 58);
+    cabin.update(dt, d, hypot(p.x + 765, p.z + 87 - d) < 58, p.dining, toast, () => { daylight(); return daylight.colour(); });
     smoke(t, d, p);
   };
 }

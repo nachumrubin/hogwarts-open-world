@@ -201,8 +201,8 @@ async function check() {
       await p.waitForFunction(
         () =>
           debug.scene
-            .getObjectByName("Express dining saloon")
-            .children.filter((c) => /^Person /.test(c.name)).length === 6,
+            .getObjectByName("Express carriage")
+            .children.filter((c) => /^(Person |Trolley)/.test(c.name)).length === 9,
       );
       assert.ok(
         await p.evaluate(() => {
@@ -265,7 +265,8 @@ async function check() {
         debug.rail(46);
         return { farEnd, aboard: debug.p.ride, outbound, tunnel, returning };
       });
-      assert.ok(trip.farEnd > 1232 && trip.farEnd < 1234 && !trip.aboard);
+      // The seat by the window, 87.4 m behind the front of the train.
+      assert.ok(trip.farEnd > 1227 && trip.farEnd < 1229 && !trip.aboard);
       assert.ok(trip.outbound.some(z => z < -40));
       assert.equal(trip.tunnel.length, 0);
       assert.ok(trip.returning.some(z => z > 40));

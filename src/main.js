@@ -301,6 +301,7 @@ function move(dt) {
   const a = held("KeyW") - held("KeyS") - joy[1],
     b = held("KeyD") - held("KeyA") + joy[0],
     v = held("Space") - held("KeyC");
+  p.stroll = [a, b];
   stroll = clamp(stroll + ((a || b) && !p.fly && !sub ? dt * (boost ? 2 : 1) : -dt * 4), 0, 3.2);
   let auto = null;
   if (p.landing) {
@@ -315,7 +316,7 @@ function move(dt) {
   const keyTurn = held("ArrowRight") - held("ArrowLeft");
   const turnRate = auto ? auto.spin : clamp(keyTurn + (p.fly ? b : 0), -1, 1) * 1.64;
   p.yaw += dt * turnRate;
-  if (thumb && !p.ride) {
+  if (thumb && (!p.ride || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
     if (!p.fly && joy[1] < 0.55) p.yaw += dt * joy[0] * (1.15 + 0.5 * abs(joy[0]));
     // Left alone for a moment, it also comes back to level.

@@ -36,7 +36,7 @@ export function daylight() {
 
 const RANGE = 5;
 function volume(cell) {
-  const { lo, hi } = cell, size = hi.clone().sub(lo), step = max(1, (size.x * size.y * size.z / 26000) ** (1 / 3));
+  const { lo, hi } = cell, size = hi.clone().sub(lo), step = cell.fine ?? max(1, (size.x * size.y * size.z / 26000) ** (1 / 3));
   const [nx, ny, nz] = ["x", "y", "z"].map((k) => max(2, ceil(size[k] / step) + 1));
   const light = new Uint8Array(nx * ny * nz * 4), way = new Uint8Array(nx * ny * nz * 4);
   let o = 0;

@@ -31,6 +31,8 @@ export const skyPower = { value: 0 },
   rain = { value: 0 },
   submerged = { value: 0 },
   shade = { value: 0 };
+// What a material did before the sky took it over, for those who make another out of it.
+export const unbound = new WeakMap();
 export function sky(renderer) {
   const front = { value: 0 };
   scene.fog = new T.FogExp2(0xffebd4, 0.0013);
@@ -48,6 +50,7 @@ export function sky(renderer) {
     if(!m||seen.has(m)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial||m.isMeshPhongMaterial))return
     seen.add(m)
     const original=m.onBeforeCompile,year=weathered(m,o),key=m.customProgramCacheKey()+(year?year.key:'')
+    unbound.set(m,[original,m.customProgramCacheKey()])
     csm.setupMaterial(m)
     const setup=m.onBeforeCompile
     m.onBeforeCompile=function(shader,r){original.call(this,shader,r);year?.apply(shader);glimmer(shader);setup.call(this,shader,r)}
