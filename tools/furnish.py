@@ -94,6 +94,9 @@ KINDS = {
     "dark-cabinet": dict(size=2.5, axis=1, levels=[8378, "3500q", "800s"], pictured=True, picture=1024), "drawers": dict(size=2.6, axis=1, levels=[10000, "4500p", "800s"], pictured=True, picture=1024),
     "sundae": dict(size=.3, axis=1, levels=["4000q", "1500q", "400s"], pictured=True, picture=512), "ladder": dict(size=3.6, axis=1, levels=["5000q", "2400q", "700s"], pictured=True, picture=512),
     "quidditch-gear": dict(size=1.75, axis=1, levels=[5000, "2400q", "600s"], pictured=True, picture=1024), "toad": dict(size=.24, axis=2, levels=["4500q", "1800q", "450s"], pictured=True, picture=512),
+    "spice-stall": dict(size=2.5, axis=1, levels=["30000p", "12000p", "1800s"], pictured=True, picture=1024), "hag": dict(size=1.64, axis=1, levels=["14000p", "4000p", "900s"], pictured=True, picture=1024),
+    "orrery": dict(size=1.1, axis=1, levels=[10000, "4000p", "900s"], pictured=True, picture=512), "rat-cage": dict(size=.92, axis=1, levels=[27674, "14000p", "1500s"], pictured=True, picture=512),
+    "glass-case": dict(size=2.2, axis=0, levels=[9997, "3000q", "700s"], pictured=True, picture=1024), "snowy-owl": dict(size=.58, axis=1, levels=[10000, "3500p", "900s"], pictured=True, picture=1024),
     # The country along the line.
     "barn": dict(size=15, axis=2, levels=["6000q", "3500q", "900s"], pictured=True, picture=1024), "farmhouse": dict(size=13, axis=0, levels=["9000q", "4500q", "1040s"], pictured=True, picture=1024), "country-station": dict(size=20, axis=0, levels=["15000q", "7000q", "1560s"], pictured=True, picture=1024),
     "terraced-houses": dict(size=44, axis=0, levels=["12000q", "7000q", "1560s"], pictured=True, picture=1024), "warehouse": dict(size=19, axis=1, levels=["11000q", "5000q", "1170s"], pictured=True, picture=1024), "ruined-tower": dict(size=13, axis=1, levels=["7000q", "4000q", "910s"], pictured=True, picture=1024),

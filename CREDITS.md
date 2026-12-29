@@ -54,6 +54,12 @@ Harry Potter, Hogwarts, Hogsmeade and all related names, characters and places w
 | Wooden Rolling Ladder | Meshy Community | CC0 |
 | Armored Training Dummy | Meshy Community | CC0 |
 | Common Toad | Meshy Community | CC0 |
+| Twilight Crone | Meshy Community | CC0 |
+| Spice Bazaar Stall | Meshy Community | CC0 |
+| Antique Wooden Display Bench | Meshy Community | CC0 |
+| Antique Iron Birdcage | Meshy Community | CC0 |
+| Realistic Planetarium | Meshy Community | CC0 |
+| Frosty Gaze (snowy owl) | Meshy Community | CC0 |
 | Teller counter, Ironbound Minecart, Vault Door, Golden Fortune | Meshy Community | CC0 |
 
 Most were changed for the game: simplified, recoloured, given new bones or new movements. The notices in [public/licenses](public/licenses) say how. The last four are in the asset lab. The goose, rabbit and dragon may **not** be used commercially. The hut may not be taken out of the game and passed on.

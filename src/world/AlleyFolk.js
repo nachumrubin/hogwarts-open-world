@@ -16,7 +16,7 @@ export function shoppers(root) {
     // `lane`: how far across, from one side's windows to the other's.
     for (let i = 0; i < n; i++) people.push({ id: i * 3 + 1, s: 5 + ((i + rand() * 0.6) / n) * (SQUARE[1] - 10), way: i % 2 ? 1 : -1, lane: (i % 2 ? 0.66 : 0.34) + range(-0.1, 0.1), pace: range(0.85, 1.25), next: range(3, 16), rest: 0 });
     for (const [s, k] of [[24, 0.24], [44, 0.8], [73, 0.26], [118, 0.42], [125, 0.66]]) for (const e of [-1, 1]) people.push({ id: people.length * 3 + 2, still: true, s: s + e * 0.55, lane: k + e * 0.02, yaw: e > 0 ? PI : 0, pace: 1 });
-    for (const [q, e] of [[12, -0.7], [26, 0.8]]) people.push({ id: people.length * 3 + 1, still: true, dark: q, off: e, yaw: e > 0 ? PI + 0.4 : 0.4, pace: 1 });
+    for (const [q, e] of [[12, -0.7], [26, 0.8]]) people.push({ id: people.length * 3 + 1, still: true, dark: q, off: e, yaw: e > 0 ? 0.4 : PI + 0.4, pace: 1 });
     // Two goblins at the bronze doors, who look every customer up and down.
     for (const e of [-1, 1]) people.push({ id: 700 + e, still: true, goblin: e, yaw: -e * 0.25, pace: 1 });
   });

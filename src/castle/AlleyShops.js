@@ -7,6 +7,8 @@ import { armchair, bookcase, candles, chair, chandelier, rug, solidAt } from "./
 import { warp } from "./Doorway";
 import { post } from "./Staff";
 import { creature } from "../creatures";
+import { parts } from "./Served";
+import { towards, watcher } from "./Watcher";
 import { ALLEY, PUB, YARD, Z as street, alleyGround } from "../world/AlleyLand";
 import { doors } from "../world/AlleyLots";
 import { birdcage } from "../world/Alley";
@@ -25,6 +27,11 @@ function birds(r, spots) {
 const loose = (r, draw) => { const g = new T.Group(); draw(g); r.extras.push(g); return g; };
 const lit = (colour, extra) => new T.MeshStandardMaterial({ color: colour, roughness: 0.5, ...extra });
 const cauldron = (m, s = 1) => m.at(0, 0, 0, 0, () => m.stand("cauldron"), s);
+// A snowy owl with opinions: its head goes round after whoever comes in.
+function snowy(r, x, y, z, yaw) {
+  let state = 0, watch; const o = { x, z };
+  r.updates.push((dt, p) => { if (!state) { state = 1; parts("snowy-owl", r).then(({ levels: [g], near }) => { const mesh = new T.Mesh(g, near); mesh.layers.enable(1); mesh.position.set(x, y, z); mesh.rotation.y = yaw; mesh.name = "snowy owl"; watch = watcher(mesh, { neck: [0.4, 0.45, 0.02], turn: 1.5, nod: 0.25 }); r.extras.push(mesh); r.group.add(mesh); }).catch((e) => { state = 0; console.warn("Not served", e); }); } watch?.(dt, towards(o, yaw, p, 9)); });
+}
 let hung = 0; const cage = (m, s = 1) => (hung++ % 5 ? m.at(0, 0, 0, 0, () => birdcage(m, 0.24), s) : m.at(0, 0, 0, 0, () => m.stand("owlcage"), s));
 
 // ---- The Leaky Cauldron --------------------------------------------------
@@ -154,6 +161,7 @@ function eeylops() {
   // A feather or two always on its way down.
   const fall = Array.from({ length: 6 }, () => loose(r, (g) => { const s = new T.Shape([[0, -0.07], [0.018, -0.01], [0.012, 0.05], [0, 0.07], [-0.012, 0.05], [-0.018, -0.01]].map((q) => new T.Vector2(...q))); g.add(new T.Mesh(new T.ShapeGeometry(s), lit(0xe0d8c8, { side: T.DoubleSide }))); })); r.updates.push((dt, p, t) => fall.forEach((g, i) => { const k = (t * 0.09 + i / 6) % 1, a = t * 1.4 + i * 2; g.position.set(u(-2.4 + i * 1.05) + 0.3 * sin(a), Y + 3.4 * (1 - k), v(-1.6 + (i % 3) * 1.4) + 0.16 * cos(a)); g.rotation.set(-1.2 + 0.5 * sin(a), a * 0.3, 0.7 * cos(a)); }));
   lantern(r, u(-1.4), Y + 2.8, v(-1.8), 1.3, 5); lantern(r, u(2.4), Y + 2.8, v(-1.2), 1.3, 5); lantern(r, u(-1.6), Y + 2.8, v(2.4), 1.3, 4);
+  snowy(r, u(2.1), Y + 1.07, v(-2.4), 0.15);
   r.shopper(371, u(-1.9), v(-3.4), PI, "Ravenclaw"); post(r, "eeylop", { x: u(2.4), y: Y, z: v(-3.4), yaw: 0, reach: 3 });
 }
 // ---- The Magical Menagerie -----------------------------------------------
@@ -166,6 +174,11 @@ function menagerie() {
   m.at(u(-1.4), Y, v(-0.4), 0, () => { m.box("oak", 0xb89468, 0, 0.35, 0, 1.6, 0.7, 1.1, "u"); m.box("cloth", 0xc8b070, 0, 0.5, 0, 1.5, 0.02, 1); }); solidAt(u(-1.4), Y, v(-0.4), 1.6, 0.8, 1.1);
   const fluff = Array.from({ length: 9 }, (_, i) => loose(r, (g) => { const b = new T.Mesh(new T.IcosahedronGeometry(0.1, 2), lit([0xe8c860, 0xf0a0b8, 0xb890d8][i % 3], { roughness: 1 })), q = b.geometry.attributes.position; for (let k = 0; k < q.count; k++) { const s = 1 + 0.13 * sin(k * 7.1); q.setXYZ(k, q.getX(k) * s, q.getY(k) * s, q.getZ(k) * s); } g.add(b); for (const e of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(0.014, 6, 6), lit(0x18120e)); o.position.set(e * 0.035, 0.03, 0.105); g.add(o); } })); r.updates.push((dt, p, t) => fluff.forEach((g, i) => { const h = abs(sin(t * (2.2 + 0.3 * (i % 4)) + i)); g.position.set(u(-1.95 + (i % 3) * 0.55), Y + 0.6 + 0.22 * h, v(-0.72 + Math.floor(i / 3) * 0.32)); g.scale.set(1.05 - 0.1 * h, 0.9 + 0.2 * h, 1.05 - 0.1 * h); g.rotation.y = i + 0.6 * sin(t * 0.7 + i); }));
   for (const [x, z] of [[3.6, 2.4], [3, 3.2]]) { m.at(u(x), Y, v(z), x, () => put(m, "sack", 0x8a7040)); drum(u(x), v(z), 0.27, Y, Y + 0.5); } m.at(u(0.9), Y, v(1.6), 0, () => put(m, "perch"), 1.3); drum(u(0.9), v(1.6), 0.3, Y, Y + 1.4); birds(r, [[u(0.9), Y + 1.23, v(1.6), 0.6, 0.8]]);
+  // Three sleek black rats in the tall cage, forever on their way round it.
+  m.at(u(2.9), Y, v(0.6), 0, () => { put(m, "round", 0.6); m.at(0, 0.77, 0, 0.5, () => m.stand("rat-cage"), 1.15); }); drum(u(2.9), v(0.6), 0.36, Y, Y + 1.7);
+  const fur = lit(0x0c0a09, { roughness: 0.7 }), pink = lit(0xc08a84), rats = Array.from({ length: 3 }, () => loose(r, (g) => { const body = new T.Mesh(new T.LatheGeometry([[0, -0.075], [0.03, -0.06], [0.04, -0.02], [0.033, 0.03], [0.022, 0.06], [0.014, 0.085], [0, 0.098]].map((q) => new T.Vector2(...q)), 14).rotateX(PI / 2), fur); g.add(body); for (const e of [-1, 1]) { const ear = new T.Mesh(new T.SphereGeometry(0.012, 8, 6), pink); ear.scale.z = 0.4; ear.position.set(e * 0.018, 0.024, 0.052); const eye = new T.Mesh(new T.SphereGeometry(0.004, 6, 6), lit(0x050505, { roughness: 0.1 })); eye.position.set(e * 0.013, 0.01, 0.078); g.add(ear, eye); } const tail = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(0, 0, -0.07), V(0.01, -0.018, -0.11), V(-0.02, -0.024, -0.16), V(0.03, -0.022, -0.2)]), 14, 0.0045, 5), pink); g.add(tail); }));
+  rats[0].name = "rat"; for (const g of rats) g.scale.setScalar(0.72);
+  r.updates.push((dt, p, t) => rats.forEach((g, i) => { const w = t * 0.5 + i * 2.1, run = w + 0.5 * sin(w * 1.7 + i), still = abs(cos(w * 1.7 + i)); g.position.set(u(2.9) + 0.07 * sin(run), Y + 0.77 + 0.15 + 0.006 * abs(sin(t * 14)) * still, v(0.6) + 0.07 * cos(run)); g.rotation.set(-0.35 * max(0, 0.4 - still), run + PI / 2, 0); }));
   lantern(r, u(-1.4), Y + 2.4, v(-1.4), 1.1, 7); lantern(r, u(2), Y + 2.4, v(-2), 1.1, 7); lantern(r, u(0.4), Y + 2.4, v(2.4), 1.1, 6); r.lamp(u(0), Y + 1.6, v(-3), 5, [0.6, 1, 0.5]);
   r.shopper(380, u(-3), v(-0.4), -PI / 2, "Hufflepuff"); r.shopper(383, u(-0.9), v(0.6), PI, "Gryffindor"); post(r, "scales", { x: u(1.8), y: Y, z: v(-2.6), yaw: 0, reach: 3 });
 }
@@ -269,7 +282,7 @@ function borgin() {
   // The big black cabinet.
   m.at(u(-3.6), Y, v(-3.9), 0.35, () => m.stand("dark-cabinet")); solidAt(u(-3.6), Y, v(-3.9), 1.4, 2.4, 0.95, 0.35);
   // The glass case: a withered hand on a cushion, a bloodstained pack of cards, a staring glass eye.
-  const kase = (x, z, yaw, w, draw) => { m.at(u(x), Y, v(z), yaw, () => { m.box("oak", 0x54463a, 0, 0.45, 0, w, 0.9, 0.7).box("cloth", 0x3a1820, 0, 0.91, 0, w - 0.08, 0.02, 0.62).box("crystal", 0xffffff, 0, 1.13, 0, w - 0.04, 0.44, 0.66, "d"); for (const a of [-1, 1]) for (const b of [-1, 1]) m.beam("gilt", 0x7a6a44, [a * (w / 2 - 0.02), 0.9, b * 0.33], [a * (w / 2 - 0.02), 1.36, b * 0.33], 0.03); m.at(0, 0.92, 0, 0, draw); }); solidAt(u(x), Y, v(z), w, 1.4, 0.7, yaw); };
+  const kase = (x, z, yaw, w, draw) => { m.at(u(x), Y, v(z), yaw, () => { const k = w / 2.2; m.at(0, 0, 0, 0, () => m.stand("glass-case"), k); m.box("crystal", 0xffffff, 0, 0.945 * k, 0, w * 0.95, 0.44 * k, 0.68 * k, "d"); m.at(0, 0.715 * k, 0, 0, draw); }); solidAt(u(x), Y, v(z), w, 1.4, 0.7, yaw); };
   kase(-0.8, -1, 0, 2.2, () => { m.box("cloth", 0x5a2a34, -0.6, 0.04, 0, 0.42, 0.08, 0.32); m.at(-0.6, 0.1, 0, 0, () => { m.ball("cloth", 0x6a6450, 0, 0.03, 0, 0.12, 0.06, 0.14); for (let i = 0; i < 5; i++) m.beam("cloth", 0x6a6450, [-0.05 + i * 0.025, 0.03, 0.05], [-0.08 + i * 0.04, 0.06, i ? 0.15 : 0.09], 0.02); m.tube("cloth", 0x5a5444, 0, 0.0, -0.1, 0.03, 0.06, 8); }); for (let i = 0; i < 6; i++) m.at(0 + i * 0.04, 0.005 + i * 0.004, 0.02, i * 0.2, () => m.box("cloth", i % 2 ? 0xd8cca8 : 0x7a2a24, 0, 0, 0, 0.09, 0.004, 0.13)); m.ball("gilt", 0xe8e4d8, 0.6, 0.09, 0, 0.16).ball("gilt", 0x2a6a8a, 0.6, 0.1, 0.045, 0.08).ball("plain", 0x101010, 0.6, 0.1, 0.072, 0.04); });
   kase(3.4, 0.6, -PI / 2, 1.8, () => { m.lathe("gilt", 0x9aa49a, 0, 0.02, 0, [[0.2, 0], [0.18, 0.05], [0.2, 0.09]], 20); for (let i = 0; i < 14; i++) { const a = i * PI / 7; m.ball("crystal", 0x9ad0b0, 0.19 * sin(a), 0.1, 0.19 * cos(a), 0.045).ball("gilt", 0x7ab8a0, 0.19 * sin(a), 0.1, 0.19 * cos(a), 0.03); } m.at(-0.6, 0, 0, 0.4, skull).at(0.6, 0, 0, -0.4, () => goods.bottle(m, 0x2a4a3a)); });
   const odd = (mm, row, i) => { if (mm) (i + row) % 4 === 0 ? skull() : (i + row) % 4 === 1 ? put(mm, "bottle") : (i + row) % 4 === 2 ? put(mm, "books") : goods.jar(mm, one([0x4a5a34, 0x5a3a4a, 0x7a7040])); return [0.24, 0.13, 0.38, 0.22][(i + row) % 4]; };
@@ -279,7 +292,7 @@ function borgin() {
   for (let i = 0; i < 6; i++) m.at(u(-4.72), Y + 1.7 + (i % 2) * 0.6, v(-2.2 + i * 0.62), PI / 2, () => { const c = one([0x6a5a44, 0x5a3a30, 0x8a8468, 0x3a4a3e]); m.ball("cloth", c, 0, 0, 0, 0.3, 0.42, 0.14, 10); for (const e of [-1, 1]) m.ball("plain", 0x0c0a08, e * 0.07, 0.06, 0.055, 0.08, 0.05, 0.05).beam("cloth", c, [e * 0.1, 0.16, 0.02], [e * 0.2, 0.34, 0.04], 0.04); m.box("plain", 0x0c0a08, 0, -0.1, 0.055, 0.13, 0.035, 0.04); });
   for (let i = 0; i < 12; i++) { const x = u(chance(-3.4, 3.6)), z = v(chance(-3.4, 2.6)), l = chance(0.5, 0.95); m.beam("plain", 0x3a342e, [x, Y + 3.7, z], [x, Y + 3.7 - l, z], 0.016); if (i % 2) for (let k = 0; k < 8; k++) m.beam("gilt", 0x6a4a34, [x, Y + 3.6 - l, z], [x + 0.17 * sin(k * 2.4) * cos(k), Y + 3.6 - l + 0.17 * sin(k), z + 0.17 * cos(k * 2.4) * cos(k)], 0.02); else m.lathe("gilt", 0x5a4a3a, x, Y + 3.4 - l, z, [[0.13, 0], [0.13, 0.05], [0.12, 0.05]], 14).beam("gilt", 0x5a4a3a, [x, Y + 3.45 - l, z], [x, Y + 3.75 - l, z], 0.02); }
   m.at(u(-3.9), Y, v(2.4), 1, () => m.stand("bust")); drum(u(-3.9), v(2.4), 0.35, Y, Y + 1.7); m.at(u(-2.4), Y, v(1.6), 0.7, () => m.stand("trunk")); solidAt(u(-2.4), Y, v(1.6), 1, 0.6, 0.6, 0.7); m.at(u(4.1), Y, v(3), 0.4, () => m.stand("cage"), 1.2); drum(u(4.1), v(3), 0.4, Y, Y + 1); m.at(u(4.1), Y + 0.2, v(3), 0, skull);
-  for (const [x, y, z] of [[-0.1, 1.38, -1], [1.7, 1.12, -2.55], [-1.4, 1.38, -1.1]]) { m.at(u(x), Y + y, v(z), 0, () => m.tube("cloth", 0xb8b090, 0, 0, 0, 0.03, 0.12, 8)); r.candle(u(x), Y + y + 0.16, v(z)); }
+  for (const [x, y, z] of [[-0.1, 1.18, -1], [1.7, 1.12, -2.55], [-1.4, 1.18, -1.1]]) { m.at(u(x), Y + y, v(z), 0, () => m.tube("cloth", 0xb8b090, 0, 0, 0, 0.03, 0.12, 8)); r.candle(u(x), Y + y + 0.16, v(z)); }
   lantern(r, u(0.4), Y + 2.4, v(-3.2), 1.3, 5, GREEN); lantern(r, u(-2.4), Y + 2.4, v(0.2), 1.3, 4, GREEN); lantern(r, u(2.4), Y + 2.4, v(2), 1.3, 4, [1, 0.6, 0.3]); r.lamp(u(-0.8), Y + 1.7, v(-1), 3);
   post(r, "borgin", { x: u(2.2), y: Y, z: v(-3.6), yaw: 0, reach: 3 });
 }

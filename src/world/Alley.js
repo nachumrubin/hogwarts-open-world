@@ -13,8 +13,11 @@ import { creature } from "../creatures";
 import { ALLEY, BEYOND, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, middle, mouth, rise } from "./AlleyLand";
 import { LOTS } from "./AlleyLots";
 import { BRASS, IRON, SCALE, chance, hanging, house, lamplight, lantern, materials, one, register, reseed } from "./AlleyHouses";
+import { speak } from "../voices";
 import { brickArch } from "./BrickArch";
 import { shoppers } from "./AlleyFolk";
+import { fetchModel } from "../castle/Served";
+import { orrery, towards, watcher } from "../castle/Watcher";
 
 const { sin, cos, PI, abs, min, max, hypot, floor, round, atan2, random } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -56,6 +59,7 @@ const PROPS = {
   crates: [1.45, 1.05, 0.9, , 0.82],
   "owl-cages": [1.2, 0.9, 1.5, (m) => { m.at(-0.32, 0, 0, 0, () => crate(m, 0.6, 0.5, 0.5)); m.at(-0.32, 0.5, 0, 0, () => birdcage(m, 0.24)); m.at(0.3, 0, 0.05, 0, () => birdcage(m, 0.28)); m.at(0.02, 0, 0.44, 0, () => birdcage(m, 0.18)); m.at(0.36, 0.76, 0.02, 0, () => birdcage(m, 0.17)); }],
   "barrel-goods": [1.2, 1.05, 0.95, , 0.88],
+  "spice-stall": [2.7, 1.45, 2.5],
   "cafe-set": [2.2, 1.1, 0.9, (m) => {
     m.tube("timber", 0xd8c0a0, 0, 0, 0, 0.022, 2.4, 8);
     for (let i = 0; i < 12; i++) { const a = i * PI / 6, b = a + PI / 6, R = 1.35, c = i % 2 ? 0xf0ead8 : 0xd98a94, P = (q, r, y) => V(sin(q) * r, y, cos(q) * r); m.poly("cloth", c, [P(a, R, 2.02), P(b, R, 2.02), V(0, 2.46, 0)]).poly("cloth", c, [P(a, R, 2.02), P((a + b) / 2, R, 1.86), P(b, R, 2.02)]); }
@@ -66,12 +70,12 @@ const PROPS = {
   barrel: [0.7, 0.7, 0.9, (m) => goods.barrel(m)],
 };
 // Those the owner has models of. A parasol and two sundaes are added to the table.
-const MADE = new Set(["book-cart", "crates", "barrel-goods", "cafe-set"]);
+const MADE = new Set(["book-cart", "crates", "barrel-goods", "cafe-set", "spice-stall"]);
 // kind, u from the middle of the street (or `null` for the edge), s, turn. `e`: which side it stands against.
 const OUT = [
   ["cauldron-stack", -1, 2.4], ["cauldron-stack", -1, 5.4], ["barrel-goods", -1, 9.2], ["owl-cages", -1, 14.6], ["owl-cages", -1, 17.2], ["book-cart", -1, 27.4], ["book-cart", -1, 30.4], ["crates", -1, 37], ["barrel", -1, 47.8], ["flower-stall", 1, 36], ["crates", 1, 10.4], ["owl-cages", 1, 18.6], ["barrel-goods", 1, 45.4], ["crates", 1, 50.6], ["cauldron-stack", 1, 50], ["barrel", 1, 58.4], ["barrel-goods", 1, 70.6], ["crates", 1, 85], ["barrel", 1, 86], ["barrel-goods", -1, 75.4], ["crates", -1, 92.6], ["book-cart", 1, 97], ["barrel", -1, 97.4],
 ];
-const FREE = [["cafe-set", -4.6, 57.6, 0.4], ["cafe-set", -5, 61.4, 1.3], ["cafe-set", -3.4, 64.2, 2.2], ["barrow", 2.65, 46.4, 0.25], ["barrow", -7.6, 116.6, 1.2], ["flower-stall", 8.2, 126, -1.3], ["barrow", 7.4, 116, -2.1], ["crates", -8.4, 126.4, 1.4], ["dustbin", 2.15, -0.75, 0], ["barrel", -2.3, -1, 0], ["crates", -2.05, -5.2, 1.4], ["barrel", 2.35, -5.9, 0]];
+const FREE = [["cafe-set", -4.6, 57.6, 0.4], ["cafe-set", -5, 61.4, 1.3], ["cafe-set", -3.4, 64.2, 2.2], ["barrow", 2.65, 46.4, 0.25], ["spice-stall", -7.6, 116.6, 1.2], ["flower-stall", 8.2, 126, -1.3], ["barrow", 7.4, 116, -2.1], ["crates", -8.4, 126.4, 1.4], ["dustbin", 2.15, -0.75, 0], ["barrel", -2.3, -1, 0], ["crates", -2.05, -5.2, 1.4], ["barrel", 2.35, -5.9, 0]];
 
 // ---- The bank ------------------------------------------------------------
 // Snow-white, taller than anything near it, and not one of its storeys quite above the last.
@@ -180,6 +184,12 @@ export function alley(audioCalls) {
     { const o = by("quidditch"), [x, z] = o.out(-o.dx * 0.35, 1.0), y = o.y, broom = thing((m) => { m.beam("oak", 0xd09a64, [0, 0.03, 0.95], [0, 0, -0.45], 0.036).lathe("gilt", BRASS, 0, 0, 0, [[0, 0]], 6); m.at(0, 0, -0.42, 0, () => m.lathe("cloth", 0xb08c50, 0, 0, 0, [[0.03, 0], [0.1, 0.16], [0.085, 0.4], [0.03, 0.66], [0, 0.68]], 12).tube("gilt", BRASS, 0, 0.02, 0, 0.045, 0.05, 10), 1, -PI / 2); }); updates.push((dt, p, t) => { broom.position.set(x, y + 2.05 + 0.06 * sin(t * 1.2), z); broom.rotation.set(0.05 * sin(t * 0.9), o.yaw + PI / 2 + 0.12 * sin(t * 0.4), 0.06 * sin(t * 1.4), "YXZ"); }); }
     // Lanterns that hang on nothing, over the café tables.
     { const N = 14, o = new T.InstancedMesh(new T.SphereGeometry(0.13, 10, 8), new T.MeshLambertMaterial({ color: 0xffffff }), N), at = new T.Object3D(), c = new T.Color(); o.geometry.scale(1, 1.25, 1); updates.push(() => { o.material.emissive.setRGB(1, 0.6, 0.3).multiplyScalar(0.12 + 1.5 * lampPower.value); }); o.frustumCulled = false; root.add(o); updates.push((dt, p, t) => { for (let i = 0; i < N; i++) { const s = 55.5 + (i % 7) * 1.7, u = (i < 7 ? -4.4 : -1.8) + 0.4 * sin(i * 3); at.position.set(X(u + 0.1 * sin(t * 0.5 + i)), ALLEY.y + rise(0, s) + 3.4 + 0.5 * sin(i * 1.9) + 0.12 * sin(t * 0.8 + i * 1.3), Z(s)); at.updateMatrix(); o.setMatrixAt(i, at.matrix); if (floor(t * 10) !== floor((t - dt) * 10)) o.setColorAt(i, c.set([0xf0d8a8, 0xe8b0a0, 0xc8d8b8][i % 3])); } o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }); }
+    // One of the models by itself, made when somebody comes near enough to see it move.
+    const alone = (kind, x, z, far, make) => { let state = 0, o; updates.push((dt, p) => { const d = hypot(x - p.x, z - p.z); if (o) o.object.visible = d < far; if (d > far) return; if (!state) { state = 1; fetchModel(kind).then(({ scene: s }) => { let l; s.traverse((q) => { if (q.name === "L0") l = q; }); l.material.map.anisotropy = 4; const mesh = new T.Mesh(l.geometry, new T.MeshStandardMaterial({ map: l.material.map, roughness: 0.75 })); mesh.castShadow = mesh.receiveShadow = true; o = make(mesh); o.object.name = kind; root.add(o.object); }).catch((e) => { state = 0; console.warn("Left out", kind, e); }); } o?.update(dt, p, d); }); };
+    // The hag of Knockturn Alley. She does not move off, and does not take her eyes off you either.
+    { const q = 20.5, x = X(mouth + q), z = Z(crook(q) - 1.2), y = alleyGround(x, z), yaw = PI + 0.25; let word = 0; block(x, z, 0.75, 0.6, y - 0.2, 1.7, yaw); alone("hag", x, z, phone ? 40 : 60, (mesh) => { mesh.position.set(x, y - 0.01, z); mesh.rotation.y = yaw; mesh.material.color.setScalar(1.25); const watch = watcher(mesh, { neck: [1.2, 1.36, 0.1], turn: 0.85, sway: 0.022, rest: 0.25 }); return { object: mesh, update(dt, p, d) { watch(dt, towards({ x, z }, yaw, p, 12)); const t = clock.value; if (d < 4 && (t > word || word - t > 60)) word = t + (speak("granny", "chat", { x, y: y + 1.4, z }, 0.8)?.long ?? 2) + 9; } }; }); }
+    // An orrery outside the instrument shop, whose planets have let go of their arms.
+    { const o = LOTS.find((o) => o.name === "Magical Instruments"), [x, z] = o.out(o.dx * 0.25, 1.35), y = alleyGround(x, z), stand = thing((m) => m.tube("plain", 0x3a2a24, 0, 0, 0, 0.42, 0.06, 20).tube("oak", 0x8a6448, 0, 0.06, 0, 0.2, 0.62, 14).tube("oak", 0x9a7050, 0, 0.68, 0, 0.46, 0.06, 24).tube("gilt", BRASS, 0, 0.695, 0, 0.475, 0.03, 24)); stand.position.set(x, y, z); block(x, z, 0.8, 0.8, y - 0.2, 1.9); alone("orrery", x, z, phone ? 30 : 50, (mesh) => { mesh.material.roughness = 0.4; mesh.material.color.setScalar(1.35); const { group, update } = orrery(mesh); group.position.set(x, y + 0.735, z); return { object: group, update }; }); }
     const owls = []; for (let i = 0; i < (phone ? 2 : 4); i++) { const a = creature(root, "owl", 0.9, i * 1.7); a.range = 60; owls.push(a); }
     updates.push((dt, p, t) => owls.forEach((a, i) => { const lap = 34 + i * 7, k = ((t + i * 13) % lap) / lap, s = i % 2 ? 128 - k * 126 : 2 + k * 126, w = 1.6 * sin(t * 0.4 + i * 2); a.root.position.set(X(middle(s) + w), ALLEY.y + rise(0, s) + 6.6 + i * 0.8 + 0.7 * sin(t * 0.7 + i), Z(s)); a.root.rotation.y = i % 2 ? 0 : PI; a.pose("Fly", 1); }));
   }
