@@ -11,7 +11,7 @@ import { speak } from "./voices";
 const { sin, cos, PI, hypot, atan2, min, max, random, exp } = Math, TAU = PI * 2;
 const HOUSES = ["Gryffindor", "Ravenclaw", "Hufflepuff", "Slytherin"];
 const GAMES = [
-  { kind: "tag", x: -262, z: -133, r: 5.4, n: 5 }, { kind: "throw", x: -214, z: -138, r: 4, n: 4 }, { kind: "duel", x: -372, z: -210, r: 5, n: 6 },
+  { kind: "tag", x: -262, z: -135.6, r: 5.4, n: 5 }, { kind: "throw", x: -214, z: -138, r: 4, n: 4 }, { kind: "duel", x: -372, z: -210, r: 5, n: 6 },
   { kind: "throw", x: -853, z: -74, r: 3.4, n: 3, late: true },
 ];
 export function playtime() {

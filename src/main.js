@@ -13,6 +13,7 @@ import { alarm, hush } from "./alarms";
 import { shadeAt, wood, bog, moor } from "./world/WoodLand";
 import {register} from "./world/approved";
 import {canStep,grounded,floorAt} from './player/PlayerController'
+import {jostled,loadSolids} from './solids'
 import { plan, steer } from './player/Autopilot'
 import { createWillow } from "./world/Willow";
 import {waterLevelAt, willow} from './world/layout'
@@ -69,6 +70,7 @@ const canvas = $("#world"),
     canvas,
     powerPreference: "high-performance",
   });
+loadSolids();
 const p = {
   hour: 6.7,
   speed: 1,
@@ -443,6 +445,9 @@ function move(dt) {
     if (canStep(p,x,p.z)) p.x = x;
     if (canStep(p,p.x,z)) p.z = z;
   }
+  // Whoever walks into him moves him aside.
+  const nudge = !p.fly && !p.beak && !p.ride && !p.climb && !p.watch && dt > 0 && jostled(p, dt);
+  if (nudge && canStep(p, p.x + nudge.x, p.z + nudge.z)) { p.x += nudge.x; p.z += nudge.z; }
   // Should he ever stand inside something solid, he is put down at the nearest free place.
   wedged = !p.fly && !p.ride && !p.climb && !roomAt(p.x, p.y, p.z) && hit(p.x, p.y, p.z, 0.02) ? wedged + dt : 0;
   if (wedged > 0.4) {

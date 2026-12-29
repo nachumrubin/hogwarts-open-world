@@ -4,6 +4,7 @@ import { giantTop } from "../world/SanctuaryLand";
 import { canopy } from "../world/HollowLand";
 import { deckAt } from "../world/VillageLand";
 import { hit } from "../kit";
+import { solidAt, someone, turfAt } from "../solids";
 import { deckUnder, roomAt, sound } from "../castle/Frame";
 import { ground, bridge, railDeck, height, onStationPlatform } from "../land";
 export function floorAt(x, z, y) {
@@ -17,6 +18,8 @@ export function floorAt(x, z, y) {
   // Under a village bridge the stream bed is the floor.
   const deck = deckAt(x, z);
   if (deck > 0 && y < deck + 0.8) return height(x, z);
+  const turf = turfAt(x, z);
+  if (turf > height(x, z)) return turf;
   return bridge(x, z) && y < 70 && height(x, z) < 67
     ? height(x, z)
     : ground(x, z);
@@ -39,6 +42,10 @@ export function canStep(p, x, z) {
       !(t.type === "deadfall" && inDeadfall(p)))
   )
     return false;
+  // Furniture, stones and people. Whoever has ended up inside something can still walk out of it.
+  const feet = p.y - 1.72;
+  if (!p.fly && (solidAt(x, feet, z) || solidAt((x + p.x) / 2, feet, (z + p.z) / 2)) && !solidAt(p.x, feet, p.z)) return false;
+  if (!p.fly && !p.beak && someone(p, x, z)) return false;
   // Buckbeak is broader than a boy, and keeps out of doors and out of the water.
   if (p.beak && !p.fly && (hit(x, p.y, z, 0.75) || deckUnder(x, z, p.y) > -Infinity || roomAt(x, p.y, z) || height(x, z) < 0.15)) return false;
   // Nobody flies in at the front door.
@@ -53,6 +60,7 @@ export function canStep(p, x, z) {
   if (onStationPlatform(x, z) || onStationPlatform(p.x, p.z))
     return floorAt(x, z, p.y) <= floorAt(p.x, p.z, p.y) + 0.45;
   if (deckAt(x, z) > 0 || deckAt(p.x, p.z) > 0) return floorAt(x, z, p.y) <= floorAt(p.x, p.z, p.y) + 0.5;
+  if (turfAt(x, z) > 0 || turfAt(p.x, p.z) > 0) return floorAt(x, z, p.y) <= floorAt(p.x, p.z, p.y) + 0.5;
   const rise = height(x, z) - height(p.x, p.z);
   return (
     rise <= Math.tan((38 * Math.PI) / 180) * Math.hypot(x - p.x, z - p.z) + 1e-5

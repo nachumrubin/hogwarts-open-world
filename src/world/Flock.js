@@ -1,6 +1,7 @@
 // Draws many animals from one skinned model. The movement of every bone is baked
 // into a texture by tools/menagerie.mjs, so each animal can be in its own pose,
 // and in the middle of its own change of gait, at the cost of a single draw call.
+import { stand } from "../solids";
 import * as T from "three";
 import { camera, scene } from "../kit";
 import { read } from "../creatures";
@@ -58,6 +59,8 @@ const head = `attribute vec4 joint;attribute vec4 weight;attribute float part;at
     return m;
   }
 `;
+// Those too big to step over. There is one of each.
+const GIRTH = { hound: 0.35, werewolf: 0.5, dragon: 2.2 };
 const object = new T.Object3D();
 // options: room, key (for a second look), near (metres for each step in detail), far, shadow, material, bend (GLSL).
 export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow = false, material, vertex = "", rest = "", bend = "", fragment = "", fragmentHead = "", glow = "", prepare, uniforms = {}, dark = 0.6 } = {}) {
@@ -78,6 +81,7 @@ export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow =
     put(at, pitch, yaw, roll, size, act, tint) {
       const d = at.distanceTo(camera.position);
       if (d > far || !self.data) return d;
+      if (d < 16 && GIRTH[id]) stand(self, at.x, at.y, at.z, GIRTH[id]);
       let level = 0;
       while (level < drawn.length - 1 && d > near[level]) level++;
       const mesh = drawn[level], n = mesh.count;

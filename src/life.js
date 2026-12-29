@@ -1,4 +1,5 @@
 import { light } from "./light";
+import { solidAt } from "./solids";
 import { falling } from "./world/Falling";
 import { sky, yearly } from "./season";
 import { loadPeople } from "./students";
@@ -7,7 +8,7 @@ import { ghosts } from "./Ghosts";
 import { walk } from "./world/VillageLand";
 import {approved,houses,houseColors} from "./world/approved";
 import * as T from "three";
-import { scene, camera, clock, plain, glowTexture, paint } from "./kit";
+import { scene, camera, clock, hit, plain, glowTexture, paint } from "./kit";
 import {
   range,
   rand,
@@ -323,8 +324,9 @@ function person(i) {
   if (!village) for(const point of routes){point[0]-=241;point[1]-=180}
   let j = i % routes.length,
     dir = 1,
-    x = routes[j][0],
-    z = routes[j][1] + (j === 1 && !village ? -(i % 10) * 2.6 : 0),
+    // Those by the door of the Great Hall begin strung out along its aisle.
+    x = routes[j][0] + (j === 1 && !village ? (i % 10) * 2 : 0),
+    z = routes[j][1],
     dx = range(-1.23, 1.23) * (village ? 0.4 : 1),
     dz = range(-1.21, 1.21) * (village ? 0.4 : 1),
     rest = range(0, 8);
@@ -348,6 +350,9 @@ function person(i) {
       x += ((X - x) * step) / dist;
       z += ((Z - z) * step) / dist;
       group.rotation.y = Math.atan2(X - x, Z - z);
+      // Each keeps a little to one side of the way, unless a post or a wall stands there.
+      const u = x + dx + ((X - x) / dist) * 0.5, v = z + dz + ((Z - z) / dist) * 0.5, y = group.position.y;
+      if (group.visible && (solidAt(u, y, v) || hit(u, y + 1.72, v, 0.2) || solidAt(x + dx, y, z + dz) || hit(x + dx, y + 1.72, z + dz, 0.2))) { const k = Math.exp(-dt * 3.5); dx *= k; dz *= k; }
     } else if (rest > 0) rest -= dt;
     else if (gathering) group.rotation.y = prof ? -PI / 2 : PI / 2;
     else {

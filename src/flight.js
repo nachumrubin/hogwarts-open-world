@@ -1,3 +1,4 @@
+import { solidAt } from "./solids";
 import { plainly } from "./light";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -145,6 +146,8 @@ export function broom() {
       // The view stays on the same side of the water as the swimmer.
       if (wet) probe.y = depth < 0.5 ? Math.max(probe.y, 0.3) : Math.min(probe.y, -0.22);
       if (hit(x, probe.y, z, 0.23)) break;
+      // Nor does it look out from inside a buttress. Over the benches of the greenhouses it may pass.
+      if (!indoors && !p.fly && p.y > 74 && !(x > -307 && x < -271 && z < -224) && solidAt(x, p.y - 1.72, z)) break;
       // In the air a trunk is past before the view could dodge it.
       if (!p.fly && nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
       t = i / n;
