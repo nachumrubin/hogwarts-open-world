@@ -6,6 +6,7 @@ import { clock } from "../kit";
 import { FIRE, PALE, Room, WARM } from "./Room";
 import { deck, drum, flat, gate, shell, wall } from "./Frame";
 import { chandelier, rug, solidAt } from "./Props";
+import { figure } from "./Served";
 import { goods } from "./Shops";
 import { warp } from "./Doorway";
 import { member, post } from "./Staff";
@@ -38,17 +39,10 @@ function hall() {
   // Two rows of columns, with the counters behind them.
   for (const e of [-1, 1]) for (const z of [-7.2, -2.4, 2.4, 7.2]) { m.round ? m.lathe("marble", 0xfaf6ee, X + e * 3.9, Y, Z + z, [[0.62, 0], [0.62, 0.25], [0.52, 0.35], [0.46, 0.6], [0.42, top - 1.6], [0.5, top - 1.4], [0.68, top - 0.8], [0.68, top - 0.3]], 20) : 0; drum(X + e * 3.9, Z + z, 0.55, Y, Y + top); }
   for (const e of [-1, 1]) {
-    m.at(X + e * 5.6, Y, Z, 0, () => {
-      m.box("oak", 0xa87c58, 0, 0.72, 0, 0.9, 1.44, 23, "db").box("oak", 0xd8ac84, 0, 1.48, 0, 1.12, 0.1, 23.3).box("gilt", BRASS, -e * 0.57, 1.4, 0, 0.03, 0.05, 23.2);
-      for (let i = 0; i < 24; i++) m.box("oak", 0xc49870, -e * 0.455, 0.76, -11.02 + i * 0.958, 0.03, 1.06, 0.72).box("oak", 0x9a7250, -e * 0.475, 0.76, -11.02 + i * 0.958, 0.02, 0.86, 0.52);
-    }); solidAt(X + e * 5.6, Y, Z, 1, 1.6, 23.2);
+    for (let i = 0; i < 6; i++) m.at(X + e * 5.6, Y, Z - 9.6 + i * 3.84, -e * PI / 2, () => m.stand("bank-counter"));
+    solidAt(X + e * 5.6, Y, Z, 1, 1.6, 23.2);
     // What they are at: scales, ledgers, heaps of coin, stones as big as glowing coals.
-    for (let i = 0; i < 6; i++) { const z = Z - 9.6 + i * 3.84; m.at(X + e * 5.55, Y + 1.53, z, -e * PI / 2, () => {
-      m.at(-0.75, 0, 0, 0, () => m.stand("scales")).at(0.62, 0, 0.1, 0.2, () => m.box("cloth", 0x5a2a20, 0, 0.03, 0, 0.5, 0.05, 0.36).box("cloth", 0xeadfc0, 0, 0.06, 0, 0.47, 0.03, 0.33));
-      for (let j = 0; j < 9; j++) m.tube("gilt", [GOLD, 0xc8ccd0, 0xb8683c][j % 3], -0.25 + (j % 5) * 0.09, 0, 0.12 + 0.1 * (j > 4), 0.035, chance(0.04, 0.2), 10);
-      m.stand && m.at(1.05, 0, -0.05, 0, () => m.stand("ink")); if (i % 2) for (let j = 0; j < 7; j++) m.ball("gilt", 0xc01828, 0.1 + 0.07 * sin(j * 2.4), 0.04, -0.14 + 0.07 * cos(j * 2.4), 0.06, 0.05, 0.06, 6);
-      m.lathe("gilt", BRASS, 0.25, 0, -0.2, [[0.08, 0], [0.02, 0.03], [0.015, 0.36]], 10).lathe("gilt", 0x2c6a3c, 0.25, 0.34, -0.2, [[0.15, 0], [0.05, 0.13], [0, 0.14]], 12); });
-      r.lamp(X + e * 5.6, Y + 2, z, 2.6, WARM); m.at(X + e * 6.9, Y, z, 0, () => m.at(0, 0, 0, 0, () => { m.box("oak", 0x9a7250, 0, 0.5, 0, 0.62, 1, 0.62).box("cloth", 0x5a1a1a, 0, 1.02, 0, 0.58, 0.06, 0.58); })); }
+    for (let i = 0; i < 6; i++) { const z = Z - 9.6 + i * 3.84; r.lamp(X + e * 5.6, Y + 2, z, 2.6, WARM); m.at(X + e * 6.9, Y, z, 0, () => m.at(0, 0, 0, 0, () => { m.box("oak", 0x9a7250, 0, 0.5, 0, 0.62, 1, 0.62).box("cloth", 0x5a1a1a, 0, 1.02, 0, 0.58, 0.06, 0.58); })); }
     for (let i = 0; i < (phone ? 2 : 4); i++) post(r, "teller", { x: X + e * 6.85, y: Y + 1.05, z: Z - 9.6 + 3.84 * (phone ? 1 + i * 2 + (e > 0) : i + (i > 1) + (e > 0 ? 0 : 0)), yaw: -e * PI / 2, reach: 2.6 });
   }
   for (const z of [-6, 0, 6]) chandelier(r, X, Y + 6.6, Z + z, 1.15, top - 6.6, 14);
@@ -110,6 +104,7 @@ function cavern() {
   // Mounds of gold, columns of silver, heaps of little bronze.
   const mound = (x, z, R, h, c) => { m.lathe("gilt", c, x, v.y, z, [[R, 0], [R * 0.8, h * 0.3], [R * 0.45, h * 0.75], [0, h]], 14); for (let i = 0; i < R * 260; i++) { const q = Math.sqrt(chance()) * R * 1.12, a = chance(0, 6.283), y = v.y + h * max(0, 1 - q / R) ** 0.9 + 0.01; m.at(x + sin(a) * q, y, z + cos(a) * q, a, () => m.tube("gilt", new T.Color(c).multiplyScalar(chance(0.7, 1.25)).getHex(), 0, 0, 0, 0.045, 0.012, 7), 1, chance(-0.5, 0.5), chance(-0.5, 0.5)); } };
   mound(cx - 1.6, cz - 1.4, 1.5, 1.25, GOLD); mound(cx - 1.5, cz + 1.7, 1.25, 0.95, GOLD); mound(cx - 2.4, cz + 0.2, 1, 1.5, GOLD); mound(cx + 0.7, cz + 2.3, 0.75, 0.42, 0xb8683c); mound(cx + 0.6, cz - 2.3, 0.7, 0.5, 0xc8ccd0); for (const [x, z, R] of [[-1.6, -1.4, 1.2], [-1.5, 1.7, 1], [-2.4, 0.2, 1]]) drum(cx + x, cz + z, R, v.y, v.y + 1.2);
+  for (const [x, z, a, k] of [[-1.5, -1.3, 0.4, 1.15], [-1.4, 1.6, 2, 0.95], [-2.5, 0.2, 4, 1.05], [0.6, -2.2, 1, 0.5]]) m.at(cx + x, v.y + 0.06, cz + z, a, () => m.stand("coin-heap"), k);
   for (let i = 0; i < 22; i++) m.at(cx + 1.3 + (i % 5) * 0.17, v.y, cz + 2.5 - floor(i / 5) * 0.17, 0, () => { const n = floor(chance(5, 24)); m.tube("gilt", i % 3 ? 0xc8ccd0 : GOLD, 0, 0, 0, 0.055, n * 0.02, 10); });
   m.at(cx - 0.6, v.y, cz - 0.3, 0.9, () => m.stand("trunk")).at(cx - 2.6, v.y + 1.35, cz + 0.2, 0.3, () => m.stand("goblet"), 1.4); r.lamp(cx + 0.4, v.y + 3, cz, 13, [1, 0.72, 0.36]).lamp(cx - 1.6, v.y + 1.9, cz, 6, [1, 0.7, 0.3]);
   // A glow on the den, and pale light where the water comes in.
@@ -118,7 +113,7 @@ function cavern() {
   return r;
 }
 function vaultDoor(m, s = 1) {
-  m.at(0, 0, 0, 0, () => { m.box("plain", 0x3c3a38, 0, 1.35, 0, 2.2, 2.7, 0.16).lathe("gilt", 0x7a746c, 0, 1.4, 0, [[0, 0]], 4); m.at(0, 1.4, 0.08, 0, () => m.lathe("gilt", 0x8a8070, 0, 0, 0, [[0.95, 0], [0.95, 0.06], [0.8, 0.09], [0.8, 0.05], [0.3, 0.05], [0.26, 0.14], [0, 0.16]], 24), 1, PI / 2); for (let i = 0; i < 8; i++) { const a = i * PI / 4; m.beam("gilt", 0x9a8a68, [sin(a) * 0.24, 1.4 + cos(a) * 0.24, 0.17], [sin(a) * 0.72, 1.4 + cos(a) * 0.72, 0.17], 0.06); m.ball("gilt", BRASS, sin(a + 0.39) * 0.87, 1.4 + cos(a + 0.39) * 0.87, 0.17, 0.09); } for (const y of [0.4, 2.4]) m.box("plain", 0x24211f, -0.95, y, 0.12, 0.3, 0.24, 0.12); }, s);
+  m.at(0, 0, 0.12, 0, () => m.stand("vault-door"), s);
 }
 // Clusters of crystal that hold a little light of their own.
 function crystals(m, r) { for (const [x, z] of [[-342, -184], [-378, -196], [-352, -214], [-334, -222], [-392, -216], [-412, -210], [-318, -194]]) { const y = under(x, z); for (let i = 0; i < 13; i++) { const a = i * 2.4, q = 0.18 * Math.sqrt(i) * 1.6, h = chance(0.7, 2.3) * (1 - i * 0.045); m.at(x + sin(a) * q, y - 0.3, z + cos(a) * q, a, () => m.lathe("gilt", [0x5a9ad8, 0x7ab8f0, 0x4a7ac0][i % 3], 0, 0, 0, [[0.16, 0], [0.18, h * 0.75], [0, h]], 6, { flat: true }), 1, 0.12 * Math.sqrt(i), 0); } } }
@@ -131,10 +126,13 @@ function machinery(r) {
     for (const e of [-1, 1]) { for (let j = 0; j < 3; j++) box(wood, 0, 0.42 + j * 0.17, e * (0.95 + j * 0.03), 0.98 + j * 0.05, 0.16, 0.05, e * 0.16); box(iron, 0, 0.88, e * 1.03, 1.14, 0.05, 0.06); } box(wood, 0, 0.55, -0.35, 0.86, 0.06, 0.34); box(wood, 0, 0.5, 0.55, 0.8, 0.06, 0.3); box(brass, 0, 0.72, 1.08, 0.24, 0.24, 0.05);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.08, 16).rotateZ(PI / 2), iron); w.position.set(a * 0.36, 0.15, b * 0.62); cart.add(w); (cart.wheels ??= []).push(w); }
     const lamp = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, 0.11, 8), new T.MeshBasicMaterial({ color: 0xffc070 })); lamp.position.set(0.42, 1.17, 1); cart.add(lamp); box(iron, 0.42, 1, 1.02, 0.03, 0.26, 0.03); box(brass, 0.42, 1.1, 1, 0.13, 0.02, 0.13); box(brass, 0.42, 1.25, 1, 0.14, 0.025, 0.14); for (const a of [-1, 1]) for (const b of [-1, 1]) box(brass, 0.42 + a * 0.055, 1.17, 1 + b * 0.055, 0.012, 0.14, 0.012); }
+  // The owner's own models, once they have come, in place of the drawings.
+  const wears = (to, kind, y, turn = 0) => { const rough = [...to.children], whole = figure(r, kind, 0, y, 0, -1), stand = whole.parent; r.extras.splice(r.extras.indexOf(stand), 1); stand.rotation.y = turn; to.add(stand); let on = false; r.updates.push(() => { if (!on && whole.children.length) { on = true; for (const o of rough) if (!o.keep) o.visible = false; } }); return stand; };
+  for (const o of cart.children) if (o.position.x > 0.35 && o.position.y > 0.95) o.keep = true; wears(cart, "mine-cart", 0);
   let driver, asked = false;
   // The door of the vault: it swings when a goblin has stroked it, or near enough.
   const leaf = extra(new T.Group()), bar = gate(wall(-414.6, VAULT.z, 0.5, 2.6, VAULT.y - 1, VAULT.y + 3, 0)); { const a = solid(0x4a4744, { metalness: 0.4 }), b = solid(0xa88a50, { metalness: 0.6, roughness: 0.35 }), disc = new T.Mesh(new T.CylinderGeometry(1.36, 1.36, 0.2, 40).rotateZ(PI / 2), a), ring = new T.Mesh(new T.TorusGeometry(1.1, 0.07, 8, 40).rotateY(PI / 2), b), hub = new T.Mesh(new T.CylinderGeometry(0.3, 0.36, 0.2, 20).rotateZ(PI / 2), b); disc.position.set(0, 1.42, 1.3); ring.position.set(0.12, 1.42, 1.3); hub.position.set(0.16, 1.42, 1.3); leaf.add(disc, ring, hub); for (let i = 0; i < 6; i++) { const o = new T.Mesh(new T.BoxGeometry(0.08, 1.9, 0.09), b); o.position.set(0.12, 1.42, 1.3); o.rotation.x = i * PI / 6; leaf.add(o); } leaf.position.set(-414.15, VAULT.y, VAULT.z - 1.3); }
-  leaf.name = "Vault leaf"; let swing = 0;
+  wears(leaf, "vault-door", 0.02, PI / 2).position.z = 1.3; leaf.name = "Vault leaf"; let swing = 0;
   // Water that comes down across the line and washes away every enchantment.
   const f = rail.getPointAt(FALL), t = rail.getTangentAt(FALL), fall = extra(new T.Mesh(new T.CylinderGeometry(3.2, 3.6, 20, 24, 1, true, -0.9, 1.8), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { clock }, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `uniform float clock;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     void main(){float a=n(vec2(u.x*46.,u.y*5.+clock*3.2)),b=n(vec2(u.x*17.+3.,u.y*3.+clock*2.4));float k=smoothstep(.35,.95,a*.6+b*.55);float e=smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x);gl_FragColor=vec4(mix(vec3(.12,.24,.34),vec3(.72,.86,.95),k),(.3+.55*k)*e);
@@ -199,7 +197,7 @@ export function cartRide(dt, p) {
 }
 export const vaultRooms = () => [hall(), cavern()];
 export function vaultDoors(rooms) {
-  const [bank] = rooms, Y = H.y, x = east(0), z = street(TOP + 3.85); bank.porch = [x, z];
+  const [bank] = rooms, Y = H.y, x = east(0), z = street(TOP + 3.85); bank.porch = [x, z, 0, alleyGround(x, z)];
   warp([x, alleyGround(x, z), z, 0], [bank.door[0], Y, bank.door[1], PI, 3], "Gringotts  ·  Goblins, a hundred of them, all busy", "Diagon Alley  ·  The steps of Gringotts", (near, p) => near === 1 || cos(p.yaw) > 0.5);
   warp([bank.under[0], Y, bank.under[1], 0], [START.x, START.y, -171.1, PI, 1.5], "A narrow stone passage, and down  ·  The carts", "Back up into the marble hall");
 }

@@ -172,7 +172,7 @@ export function ambience() {
     hall((name === "Great Hall" ? 0.62 : name === "Entrance Hall" ? 0.2 : name === "Grand Staircase" ? 0.1 : 0) * awake, name === "Great Hall" ? 7000 : 900);
     lesson(sub ? 0 : (room ? (taught ? 0.2 : name ? 0.05 : 0) : 0.22 * smooth(120, 14, dc)) * awake, taught ? 5000 : 1600);
     // Heard from across the valley first as a hum, then as voices.
-    const hub = sub ? 0 : p.ride ? 0 : sheltered(p.x, p.z) ? 0.42 : 0.3 * smooth(90, 25, hypot(p.x + 705, p.z - 5030));
+    const hub = sub ? 0 : p.ride ? 0 : p.z > 5150 ? 0.4 * smooth(5424, 5404, p.z) : sheltered(p.x, p.z) ? 0.42 : 0.3 * smooth(90, 25, hypot(p.x + 705, p.z - 5030));
     if (hub) street(hub * awake, sheltered(p.x, p.z) ? 2600 : 4200); else street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
     const gust = 0.75 + 0.25 * sin(t * 0.43) + 0.2 * sin(t * 1.13 + 2);
     rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0075) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);

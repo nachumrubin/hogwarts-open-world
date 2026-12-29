@@ -51,7 +51,7 @@ The way in is the Leaky Cauldron, in the street outside King's Cross. Go through
 - `src/world/AlleyLand.js` holds the plan: the line of the street, its width and slope, where one can walk. `AlleyLots.js` lists the houses, `AlleyHouses.js` builds one, `Alley.js` puts the street together a piece at a time, `BrickArch.js` is the wall and `AlleyFolk.js` the shoppers.
 - `src/castle/AlleyShops.js` has the pub and the shops. `src/castle/Vaults.js` has the bank's hall, the cavern, the cart, its line and the dragon.
 - Phones draw the street in longer pieces, with fewer things casting shadows.
-- `node check.mjs alley vaults` walks the whole way there and back.
+- `node check.mjs alley alleyshops vaults` walks the whole way there and back.
 
 ## Wildlife
 

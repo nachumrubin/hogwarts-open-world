@@ -117,7 +117,7 @@ async function check() {
       } else if (v === "night") {
         d.p.hour = 23;
         d.travel(1);
-      } else if (v !== "shops" && v !== "kingscross" && v !== "alley" && v !== "vaults") d.travel(+v);
+      } else if (v !== "shops" && v !== "kingscross" && v !== "alley" && v !== "vaults" && v !== "alleyshops") d.travel(+v);
       d.draw();
       if (v === "5") {
         await d.moments.game.prepare();
@@ -247,14 +247,14 @@ async function check() {
       });
       assert.deepEqual(trip, { up: true, high: true, down: true, off: true, home: true });
     }
-    if (v === "shops") {
+    if (v === "shops" || v === "alleyshops") {
       // In at every named door in Hogsmeade, and straight out again.
-      const visits = await p.evaluate(async () => {
+      const visits = await p.evaluate(async (here) => {
         const { p, draw, renderer, school } = debug, render = renderer.render, key = (on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyW" })), done = {};
         renderer.render = () => {};
         let now = performance.now() + 1e4;
         const go = (n, until) => { for (let i = 0; i < n && !until?.(); i++) draw((now += 50)); };
-        for (const r of school.all.filter((r) => r.shop)) {
+        for (const r of school.all.filter((r) => r.porch && !!(r.diagon || r.shop === "bank") === here)) {
           const [x, z, yaw, y] = r.porch;
           Object.assign(p, { x: x + Math.sin(yaw) * 2.4, z: z + Math.cos(yaw) * 2.4, y: y + 1.72, yaw: -yaw, pitch: 0, fly: false, ride: false }); go(3);
           key(1); go(70, () => school.room); key(0);
@@ -265,8 +265,8 @@ async function check() {
         }
         renderer.render = render;
         return done;
-      });
-      assert.equal(Object.keys(visits).length, 9);
+      }, v === "alleyshops");
+      assert.equal(Object.keys(visits).length, v === "shops" ? 9 : 14);
       for (const [shop, ok] of Object.entries(visits)) assert.ok(ok, "Could not get in and out of " + shop);
     }
     if (v === "ride") assert.equal(await p.evaluate(() => debug.p.ride), true);
@@ -340,7 +340,7 @@ async function check() {
         const walk = async (x, z) => { key(1); for (let i = 0; i < 400 && Math.hypot(x - p.x, z - p.z) > 0.35; i++) { p.yaw = Math.atan2(x - p.x, -(z - p.z)); const a = p.x, b = p.z; draw((now += 33)); if (Math.hypot(p.x - a, p.z - b) > 1.8) break; if (i % 4 === 0) await new Promise((r) => setTimeout(r, 4)); } key(0); };
         if (part === "alley") {
         travel(21); await rest(400, () => school.all.find((r) => r.shop === "pub").group);
-        await walk(-699, 5068.7); await rest(10); out.pub = p.z < 0 && p.y > 31;
+        await walk(-699, 5067.9); await rest(10); out.pub = p.z < 0 && p.y > 31;
         const pub = school.all.find((r) => r.shop === "pub"); await walk(pub.X - 2, pub.Z - 1); await walk(...pub.back); await rest(400, () => diagon.ready); out.yard = p.z > 5400;
         await walk(-705, 5418); out.shut = p.z > 5420; diagon.strike(p); await rest(90); await walk(-705, 5412); out.through = p.z < 5414;
         Object.assign(p, { x: -705, z: 5290.5, y: 31 }); await rest(200, () => school.all.find((r) => r.shop === "bank").group); await walk(-705, 5284); await rest(5); out.bank = p.z < 0;

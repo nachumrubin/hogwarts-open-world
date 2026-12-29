@@ -7,7 +7,7 @@ export const BEYOND = LINE_END + 150; // South of here the Muggles have nothing.
 export const ALLEY = { x: -705, z: LINE_END + 420, y: 24.4 };
 export const YARD = { half: 2.9, deep: 7.4 };
 // Its other front door: on the street before King's Cross, between a bookshop and a record shop.
-export const PUB = { x: -699, z: LINE_END + 68.74, y: 24.4, yaw: Math.PI };
+export const PUB = { x: -699, z: LINE_END + 67.9, y: 24.4, yaw: Math.PI };
 export const SQUARE = [111, 131], TOP = 131; // The open place before the bank, and the foot of its steps.
 export const KNOCK = { s: 102.5, half: 1.9, long: 44 };
 const step = (a, b, v) => { v = max(0, min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };

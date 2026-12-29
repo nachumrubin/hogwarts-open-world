@@ -28,7 +28,7 @@ export const fetchFurniture = () => { for (const kind of FURNITURE) fetchModel(k
 // What the shops sell is only fetched by whoever goes in: how far the two finer levels reach, then gain, sheen and glow.
 for (const [kinds, near, far, gain, sheen = 0.12, glow = 0] of [
   ["jar lollipops chocbox butterbeer teapot teacup macarons biter ink letters bombs top fudge", 3.4, 7, 1.9, 0.3], ["frog", 3.4, 9, 1.8, 0.5], ["sweets socks cloth scrolls parcel books quill spellbook wreath", 3.4, 8, 1.6, 0.05],
-  ["bottle box_ rocket radio balls till", 3.4, 8, 1.7, 0.25], ["scales gadget armillary gramophone", 3.4, 9, 1.9, 0.5], ["cask stool round writingdesk hatstand perch toychest counter", 4, 12, 1.7, 0.1], ["teatable cherub", 4.5, 12, 2.1, 0.15], ["shelf", 4, 14, 2.6, 0.08], ["robe boar goat", 4, 12, 1.7, 0.04],
+  ["bottle box_ rocket radio balls till", 3.4, 8, 1.7, 0.25], ["scales gadget armillary gramophone", 3.4, 9, 1.9, 0.5], ["cask stool round writingdesk hatstand perch toychest counter", 4, 12, 1.7, 0.1], ["teatable cherub", 4.5, 12, 2.1, 0.15], ["shelf", 4, 14, 2.6, 0.08], ["robe boar goat", 4, 12, 1.7, 0.04], ["bank-counter", 5, 14, 1.5, 0.12], ["vault-door", 5, 15, 1.5, 0.5], ["mine-cart", 6, 20, 1.6, 0.25], ["coin-heap", 5, 14, 1.5, 0.9, 0.06],
 ]) for (const kind of kinds.split(" ")) { REACH[kind] = [near, far]; LOOK[kind] = { gain, sheen, glow }; }
 const cooked = new Map(), warm = new WeakMap();
 async function parts(kind, room) {

@@ -27,7 +27,7 @@ const L = [
   [8, 14.4, { name: "Scribbulus Writing Instruments", colour: 0x24344c, goods: "quills", sign: "quill", floors: 3, wall: "brick", tone: RED, roof: "eaves", door: 1 }],
   [14.4, 20.6, { name: "Magical Menagerie", enter: "menagerie", colour: 0x2f4a26, goods: "cages", sign: "cat", floors: 2, tone: OCHRE, frame: BLACK, door: -1, lean: 0.4 }],
   [20.6, 29, { name: "Quality Quidditch Supplies", enter: "quidditch", colour: 0x20406a, goods: "quidditch", sign: "broom", floors: 2, tone: WHITE, frame: BLACK, door: 1, pitch: 0.62 }],
-  [29, 33.8, { name: "Ollivanders", enter: "ollivander", colour: 0x2a221c, ink: "#c9a45a", goods: "wand", sign: "wand", floors: 3, tone: 0xc8baa0, frame: 0x4a3e34, door: -1, lean: 0.36, bow: true }],
+  [29, 33.8, { name: "Ollivanders", enter: "ollivander", colour: 0x2a221c, ink: "#c9a45a", goods: "wand", sign: "wand", floors: 3, tone: 0xc8baa0, model: "wand-shop", set: 0.9, board: 2.95, door: 0 }],
   [33.8, 41, { name: "Amanuensis Quills", colour: 0x51604a, goods: "quills", sign: "quill", floors: 2, tone: GREY, roof: "eaves", door: 1, shutters: 0x46584a, flowers: true }],
   [41, 47.2, { name: "Whizz Hard Books", colour: 0x6a3a1c, goods: "books", sign: "book", floors: 3, tone: CREAM, frame: OAK, door: -1 }],
   [47.2, 53, { name: "Junk Shop", colour: 0x55504a, goods: "brass", sign: "bottle", floors: 2, wall: "brick", tone: 0xd0bcb0, door: 1, roof: "eaves", lean: 0.44 }],
@@ -48,7 +48,7 @@ const N = [
   [0.6, 6.4, { floors: 2, tone: DIM, frame: 0x3a322c, deep: 2, door: 1 }],
   [6.4, 13.6, { name: "Noggin & Bonce · Shrunken Heads", colour: 0x2a2620, goods: "skulls", sign: "skull", floors: 2, wall: "brick", tone: 0x8a7c74, door: 1, deep: 2, roof: "eaves" }],
   [13.6, 23, { name: "Borgin and Burkes", enter: "borgin", colour: 0x1c1e1c, ink: "#a8a07c", goods: "dark", sign: "skull", floors: 2, tone: 0x857a6c, frame: 0x2e2824, door: 1, deep: 3 }],
-  [23, 30, { name: "Poisonous Candles", colour: 0x24301f, goods: "candles", sign: "bottle", floors: 2, tone: DIM, frame: 0x3a322c, door: -1, deep: 4 }],
+  [23, 30, { name: "Poisonous Candles", colour: 0x24301f, goods: "candles", sign: "bottle", floors: 2, tone: DIM, model: "crooked-shop", set: 2.6, board: 3.9, door: 0 }],
   [30, 38, { floors: 3, wall: "brick", tone: 0x857870, door: 1, deep: 4, roof: "eaves" }],
   [38, 46, { name: "Ye Olde Curiosities", colour: 0x32241c, goods: "dark", sign: "star", floors: 2, tone: DIM, frame: 0x302822, door: -1, deep: 4 }],
 ], S = [

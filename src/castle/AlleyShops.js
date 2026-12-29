@@ -294,12 +294,12 @@ export function alleyDoors() {
   for (const r of list) {
     const inside = [r.door[0], Y, r.door[1], PI, 2.7];
     if (r.shop === "pub") {
-      r.porch = [PUB.x, PUB.z];
+      r.porch = [PUB.x, PUB.z, PUB.yaw, PUB.y];
       warp([PUB.x, PUB.y, PUB.z, PUB.yaw], inside, "The Leaky Cauldron  ·  Nobody else in the street seems to see it", "London  ·  Outside King’s Cross", facing(PUB.yaw));
       warp([ALLEY.x, ALLEY.y, street(-YARD.deep) - 0.25, PI, 3], [r.back[0], Y, r.back[1], 0, 2], "Back into the Leaky Cauldron", "The yard behind the pub  ·  A dustbin, a few weeds, and a brick wall", facing(PI));
       continue;
     }
-    const d = doors[r.shop]; r.porch = [d.x, d.z];
+    const d = doors[r.shop]; r.porch = [d.x, d.z, d.yaw, d.y];
     warp([d.x, d.y, d.z, d.yaw], inside, `${r.name}  ·  ${LINES[r.shop]}`, r.shop === "borgin" ? "Knockturn Alley" : "Diagon Alley", facing(d.yaw));
   }
 }

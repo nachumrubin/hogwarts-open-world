@@ -2,6 +2,7 @@
 // the top of it and Knockturn Alley down the side. Nothing here is made until somebody goes
 // into the pub, and then a piece at a time.
 import * as T from "three";
+import { stage } from "./LineKit";
 import { light as phone } from "../light";
 import { barriers, block, camera, clock, lampPower, scene } from "../kit";
 import { burning } from "../air";
@@ -140,7 +141,7 @@ export function alley(audioCalls) {
   const root = new T.Group(); root.name = "Diagon Alley"; root.visible = false; scene.add(root);
   barriers.push((x, y, z, r) => z > BEYOND && !clear(x, z, r));
   for (const o of LOTS) if (o.name) register(o);
-  const INN = { name: "The Leaky Cauldron", colour: 0x1d1a18, ink: "#c9a04c", goods: "bottles", sign: "cauldron", floors: 2, tone: 0xa89c88, frame: 0x2e2824, door: 0, bow: false, enter: "pub", deep: 5, pitch: 0.62, leaf: 0x3a2c20, lean: 0.22 }; register(INN);
+  const INN = { name: "The Leaky Cauldron", colour: 0x1d1a18, ink: "#c9a04c", goods: "bottles", sign: "cauldron", model: "pub-front", board: 3.35, hang: -2.3, door: 0 }; register(INN);
   const updates = [], calls = [], pools = [];
   let wall, folk, ready = false, was = false, said = 0;
   // Wares behind glass: no shadows of their own, and nothing to see from down the street.
@@ -150,6 +151,7 @@ export function alley(audioCalls) {
   const prop = (m, kind, x, z, yaw) => { const [w, d, h, draw] = PROPS[kind], y = alleyGround(x, z); m.at(x, y, z, yaw, () => draw(m)); block(x, z, w * 0.86, d * 0.86, y - 0.3, h, yaw); };
   const CHUNKS = phone ? [[-9, 41], [41, 89], [89, 140]] : [[-9, 20], [20, 41], [41, 66], [66, 89], [89, 107], [107, 140]];
   const street = LOTS.filter((o) => !o.dark), dark = LOTS.filter((o) => o.dark);
+  const models = stage(root); for (const o of LOTS) if (o.model) { const [x, z] = o.out(0, -o.set); models.place(o.model, x, o.y - 0.03, z, o.yaw); }
   const STEPS = [
     piece((m) => { reseed(3); yard(m); }), () => { wall = brickArch(root); },
     ...CHUNKS.flatMap(([a, b], n) => [-1, 1].map((side) => piece((m) => { street.forEach((o, i) => { if (o.side === side && o.at >= a && o.at < b) build(m, o, i); }); if (side < 0) paving(m, max(0.6, a), min(b, TOP + 1)); }, true))),
@@ -183,8 +185,8 @@ export function alley(audioCalls) {
   // The front of the pub on the London side. Most people's eyes slide from the big bookshop to the record shop.
   let front; function inn(p) {
     const near = p.z > LINE_END - 40 && p.z < BEYOND && p.y < 60;
-    if (near && !front) { front = new T.Group(); scene.add(front); const m = new Mason(SCALE); reseed(77); m.at(PUB.x, PUB.y, PUB.z + 0.46, PUB.yaw, () => { house(m, 7.5, { ...INN, goods: FILL.bottles }); lantern(m, 1.35, 2.5, 0.75, 1); }); front.add(m.build(materials(), (o, k) => { o.castShadow = !["glass", "crystal", "lamp", "inside", "board"].includes(k); o.receiveShadow = k !== "lamp"; })); }
-    if (front) { front.visible = near; if (near) lamplight(); }
+    if (near && !front) { front = new T.Group(); scene.add(front); const m = new Mason(SCALE); reseed(77); m.at(PUB.x, PUB.y, PUB.z + 0.5, PUB.yaw, () => house(m, 5.7, INN)); front.models = stage(front); front.models.place("pub-front", PUB.x, PUB.y - 0.04, PUB.z + 0.42 + 2.8, PUB.yaw); front.add(m.build(materials(), (o, k) => { o.castShadow = !["glass", "crystal", "lamp", "inside", "board"].includes(k); o.receiveShadow = k !== "lamp"; })); }
+    if (front) { front.visible = near; if (near) { front.models.update(); lamplight(); } }
   }
   let made = 0;
   function next() { if (made === STEPS.length) return false; STEPS[made++](); ready = made === STEPS.length; return true; }
@@ -205,7 +207,7 @@ export function alley(audioCalls) {
       lampPower.value = burning(); lamplight(); const t = clock.value, back = p.z > ALLEY.z;
       if (wall) { const d = hypot(p.x - ALLEY.x, p.z - ALLEY.z); wall.update(dt, d, back && d < 6.5); calls.push(...wall.calls.splice(0)); if (back && !wall.state && !was) { was = true; say(phone ? "Three up, two across  ·  Tap the brick" : "Three up, two across  ·  Click the brick, or press Q"); } if (wall.state === 2 && !said) { said = 1; say("Welcome to Diagon Alley"); } if (!wall.state) said = 0; }
       for (const o of small) { const c = o.geometry.boundingSphere; o.visible = hypot(c.center.x - p.x, c.center.z - p.z) < c.radius + SEEN; }
-      for (const f of updates) f(dt, p, t);
+      models.update(); for (const f of updates) f(dt, p, t);
       folk?.update(dt, p, say);
     },
   };
