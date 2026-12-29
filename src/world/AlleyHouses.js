@@ -8,7 +8,7 @@ import { ALLEY } from "./AlleyLand";
 const { sin, cos, PI, abs, min, max, floor, round, hypot, atan2 } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 export const SCALE = { plaster: 3.2, brick: 1.9, timber: 1.7, planks: 2.6, tiles: 2.3, marble: 3.4, snow: 4.2, rock: 3, flags: 2.6, oak: 2.2, plain: 1, cloth: 1 };
-export const IRON = 0x24221f, BRASS = 0xb98a34, WOOD = 0x8d7a68, SOOT = 0x5c5148;
+export const IRON = 0x24221f, BRASS = 0xb98a34, WOOD = 0x8d7a68, SOOT = 0x74675a;
 let seed = 77;
 export const chance = (a = 0, b = 1) => a + (b - a) * ((seed = (seed * 16807) % 2147483647) / 2147483647);
 export const reseed = (n) => { seed = n; };
@@ -69,7 +69,7 @@ function drawPanes(lit) {
 
 // ---- What they are made of -----------------------------------------------
 // Between tall houses the foot of a wall sees little sky. Weather streaks everything.
-const deep = (m, { sway = false, key = "" } = {}) => {
+const deep = (m, { sway = false, worn = false, key = "" } = {}) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.clock = clock;
     s.vertexShader = "varying vec3 vStreet;uniform float clock;\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -78,11 +78,16 @@ const deep = (m, { sway = false, key = "" } = {}) => {
     s.fragmentShader = "varying vec3 vStreet;\n" + s.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
  {float up_=vStreet.y-${ALLEY.y.toFixed(1)}-4.4*smoothstep(${ALLEY.z.toFixed(1)},${(ALLEY.z - 112).toFixed(1)},vStreet.z);
  float drip_=.5+.5*sin(vStreet.x*3.1+vStreet.z*2.7+1.6*sin(vStreet.x*.9-vStreet.z*1.3));
- diffuseColor.rgb*=mix(.6,1.,smoothstep(-.4,9.,up_))*mix(.84+.16*smoothstep(0.,1.1,up_+drip_*.6),1.,.35)*(.93+.1*drip_);}`);
+ diffuseColor.rgb*=mix(.8,1.,smoothstep(-.4,6.,up_))*mix(.84+.16*smoothstep(0.,1.1,up_+drip_*.6),1.,.35)*(.93+.1*drip_);}
+${worn ? WORN : ""}`);
   };
   m.customProgramCacheKey = () => "alley " + key + sway;
   return m;
 };
+// Gloss paint that has seen many winters: brush marks down the grain, chalky patches, and chips where hands and trolleys go.
+const WORN = `{vec2 g_=vec2((vStreet.x+vStreet.z)*2.3,vStreet.y);vec2 a_=floor(g_*vec2(26.,5.));float s_=fract(sin(dot(a_,vec2(12.9898,78.233)))*43758.5453);
+ float n_=sin(g_.x*3.1+2.*sin(g_.y*2.3))*sin(g_.y*4.7+1.7*sin(g_.x*1.9)),c_=smoothstep(.55,.9,n_*.6+.55*sin(g_.x*17.+3.*n_)*sin(g_.y*21.+2.*n_));
+ float l_=dot(diffuseColor.rgb,vec3(.3,.5,.2));diffuseColor.rgb=mix(diffuseColor.rgb*(.86+.16*s_+.1*n_),vec3(l_)*vec3(1.08,1.,.88),.14+.12*n_);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.155,.115),c_*.5);}`;
 let made;
 export function materials() {
   if (made) return made;
@@ -94,10 +99,10 @@ export function materials() {
   const snow = deep(new T.MeshLambertMaterial({ map: pic("castle/marble"), normalMap: relief("marble"), normalScale: new T.Vector2(0.3, 0.3), vertexColors: true }), { key: "n" }); snow.color.setRGB(1.75, 2.24, 3.7);
   made = { snow,
     plaster: of("alley/plaster", 2.1), brick: of("alley/brick", 2, bump("brick_n"), 0.9), cobbles: of("alley/cobbles", 1.55, bump("cobbles_n"), 1.1), tiles: of("alley/tiles", 2), rock: of("alley/rock", 2.6),
-    timber: of("castle/timber", 2.2, relief("timber"), 0.8), planks: of("castle/planks", 2, relief("planks"), 0.7), oak: of("castle/oak", 1.8), marble: of("castle/marble", 1.5, relief("marble"), 0.3), flags: of("castle/flags", 1.5, relief("flags"), 0.9),
+    timber: of("castle/timber", 3.1, relief("timber"), 0.8), planks: of("castle/planks", 2, relief("planks"), 0.7), oak: of("castle/oak", 1.8), marble: of("castle/marble", 1.5, relief("marble"), 0.3), flags: of("castle/flags", 1.5, relief("flags"), 0.9),
     plain: deep(new T.MeshLambertMaterial({ vertexColors: true })), cloth: deep(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
     // Gloss paint, brass, and things behind glass.
-    paint: deep(new T.MeshPhongMaterial({ vertexColors: true, specular: 0x3a3a38, shininess: 46 })), gilt: deep(new T.MeshPhongMaterial({ vertexColors: true, specular: 0xb89a5a, shininess: 34 })),
+    paint: deep(new T.MeshPhongMaterial({ vertexColors: true, specular: 0x2a2a28, shininess: 30 }), { worn: true, key: "paint" }), gilt: deep(new T.MeshPhongMaterial({ vertexColors: true, specular: 0xb89a5a, shininess: 34 })),
     crystal: new T.MeshPhongMaterial({ color: 0xdfe8ea, specular: 0xffffff, shininess: 90, transparent: true, opacity: 0.25, depthWrite: false }),
     glass: new T.MeshPhongMaterial({ color: 0x8fa3ab, specular: 0xdfe6ea, shininess: 120, transparent: true, opacity: 0.17, depthWrite: false, side: T.DoubleSide }),
     inside: new T.MeshLambertMaterial({ map: pic("castle/planks"), vertexColors: true, emissiveMap: pic("castle/planks"), emissive: 0xff9a48 }),
@@ -183,9 +188,67 @@ function front(m, w, H, o) {
   if (o.awning) {
     const [a, b] = runs[0], N = round((b - a) / 0.3); for (let i = 0; i < N; i++) { const x0 = a + (b - a) * i / N, x1 = a + (b - a) * (i + 1) / N, col = i % 2 ? 0xe8e0cc : o.awning; m.quad("cloth", col, V(x0, H - 0.98, 0.98), V(x1, H - 0.98, 0.98), V(x1, H - 0.62, 0.22), V(x0, H - 0.62, 0.22)).poly("cloth", col, [V(x0, H - 0.98, 0.98), V((x0 + x1) / 2, H - 1.2, 0.99), V(x1, H - 0.98, 0.98)]); }
   }
-  if (o.sign) hanging(m, -door * (w / 2 - 0.35) || w / 2 - 0.3, H + 0.45, 0.1, o.sign);
-  lantern(m, dx - (door || 1) * (dw / 2 + 0.3), H + 0.35, 0.72);
+  if (o.sign) hanging(m, -door * (w / 2 - 0.35) || w / 2 - 0.3, H + (o.pent ? 0.95 : 0.45), 0.3, o.sign, 0.95);
+  lantern(m, dx - (door || 1) * (dw / 2 + 0.3), o.pent ? H - 0.42 : H + 0.35, o.pent ? 1.2 : 0.72);
   return dx;
+}
+// ---- What has been added to it since ---------------------------------------
+const COPPER_ROOF = 0x9cc4b4;
+const cell = () => { const c = floor(chance(0, 2)) / 2, r = floor(chance(0, 4)) / 4; return [[c, r], [c + 0.5, r], [c + 0.5, r + 0.25], [c, r + 0.25]]; };
+const leaves = (m, x, y, z, n, w, d = 0.16) => { for (let i = 0; i < n; i++) m.ball("cloth", one([0x4a6e30, 0x5c8038, 0x3c5a2a, 0x6a8a3e]), x + chance(-w / 2, w / 2), y + chance(-0.16, 0.24), z + chance(-d, d), chance(0.16, 0.34), chance(0.16, 0.36), chance(0.14, 0.26), 5); };
+// A window that leans out over the street in three faces, on a tapering foot, with a roof of its own.
+function oriel(m, x, y, z, W, h, d, c, roof) {
+  const dark = tone(c, 0.68), k = min(0.42, W * 0.24), P = [[-W / 2, z - 0.02], [-W / 2 + k, z + d], [W / 2 - k, z + d], [W / 2, z - 0.02]];
+  m.at(x, 0, 0, 0, () => {
+    for (let i = 0; i < 3; i++) {
+      const [a, za] = P[i], [b, zb] = P[i + 1], n = i === 1 ? max(2, round((b - a) / 0.55)) : 1, face = (y0, y1, mat, col, s = 1, uv) => m.quad(mat, col, V(a * s, y0, z + (za - z) * s), V(b * s, y0, z + (zb - z) * s), V(b, y1, zb), V(a, y1, za), uv);
+      face(y, y + 0.5, "paint", c); m.quad("paint", dark, V(a * 0.3, y - 0.75, z), V(b * 0.3, y - 0.75, z), V(b, y, zb), V(a, y, za)); face(y + h - 0.2, y + h, "paint", dark);
+      for (let j = 0; j < n; j++) { const L = (t, Y) => V(a + (b - a) * t, Y, za + (zb - za) * t); m.quad("pane", 0xffffff, L(j / n, y + 0.5), L((j + 1) / n, y + 0.5), L((j + 1) / n, y + h - 0.2), L(j / n, y + h - 0.2), cell()); const e = L(j / n, 0); m.beam("paint", c, [e.x, y, e.z], [e.x, y + h, e.z], 0.09); }
+      for (const q of [0.03, 0.5, h - 0.2, h]) m.beam("paint", q === 0.5 ? dark : c, [a, y + q, za + 0.02], [b, y + q, zb + 0.02], 0.1, 0.09);
+      m.quad("tiles", roof, V(a * 1.12, y + h, z + (za - z) * 1.18), V(b * 1.12, y + h, z + (zb - z) * 1.18), V(b * 0.45, y + h + 0.62, z), V(a * 0.45, y + h + 0.62, z));
+    }
+    m.beam("paint", c, [P[3][0], y, P[3][1]], [P[3][0], y + h, P[3][1]], 0.09);
+  });
+}
+function balcony(m, w, y, z, c) {
+  const d = 0.72, W = w - 0.7; m.box("planks", SOOT, 0, y, z + d / 2, W, 0.1, d); for (const e of [-0.42, 0, 0.42]) m.beam("timber", SOOT, [e * W, y - 0.62, z], [e * W, y - 0.05, z + d - 0.08], 0.1);
+  const n = round(W / 0.24); for (let i = 0; i <= n; i++) m.beam("plain", IRON, [-W / 2 + i * W / n, y + 0.05, z + d - 0.04], [-W / 2 + i * W / n, y + 0.92, z + d - 0.04], 0.022);
+  for (const q of [0.14, 0.92]) m.beam("plain", IRON, [-W / 2, y + q, z + d - 0.04], [W / 2, y + q, z + d - 0.04], 0.045); for (const e of [-1, 1]) m.beam("plain", IRON, [e * W / 2, y + 0.92, z], [e * W / 2, y + 0.92, z + d - 0.04], 0.04);
+  for (const e of [-0.33, 0.3]) { m.box("planks", c, e * W, y + 0.2, z + d - 0.2, 0.7, 0.26, 0.24); leaves(m, e * W, y + 0.45, z + d - 0.16, 9, 0.8); }
+  leaves(m, W * 0.42, y - 0.12, z + d, 6, 0.5, 0.06);
+}
+function turret(m, x, y0, y1, z, r, mat, col, trim, roof) {
+  const h = y1 - y0; m.lathe(mat, col, x, y0, z, [[0.05, -1], [r * 0.7, -0.45], [r, 0], [r, h]], 14); for (const q of [0, h * 0.5, h]) m.tube("timber", SOOT, x, y0 + q - 0.06, z, r + 0.07, 0.14, 14);
+  for (const q of [0.12, 0.62]) if (h > 1.8) for (const a of [-0.9, 0, 0.9]) m.at(x + sin(a) * (r + 0.01), y0 + h * q, z + cos(a) * (r + 0.01), a, () => { pane(m, -0.24, 0.24, 0, h * 0.3, 0.03); for (const e of [-1, 0, 1]) m.box("paint", trim, e * 0.25, h * 0.15, 0.04, 0.05, h * 0.32, 0.05); for (const e of [0, 0.15, 0.3]) m.box("paint", trim, 0, h * e, 0.04, 0.54, 0.05, 0.05); });
+  m.lathe("tiles", roof, x, y1 + 0.06, z, [[r + 0.3, 0], [r * 0.8, 0.5], [r * 0.36, 1.5], [0.05, 2.7]], 14).lathe("gilt", BRASS, x, y1 + 2.7, z, [[0.05, 0], [0.13, 0.12], [0.03, 0.26], [0.02, 0.7], [0, 0.72]], 8);
+}
+// What the house sells, a good deal larger than life, on an iron arm.
+const big = {
+  scissors(m) { for (const e of [-1, 1]) m.at(0, 0, e * 0.02, 0, () => { m.beam("gilt", BRASS, [0, 0, 0], [e * 0.34, 1.02, 0], 0.13, 0.04).beam("gilt", BRASS, [0, 0, 0], [-e * 0.2, -0.36, 0], 0.09, 0.05); for (let i = 0; i < 10; i++) { const a = i * PI / 5, b = a + PI / 5; m.beam("gilt", BRASS, [-e * 0.31 + 0.2 * sin(a), -0.58 + 0.25 * cos(a), 0], [-e * 0.31 + 0.2 * sin(b), -0.58 + 0.25 * cos(b), 0], 0.07); } }); },
+  cauldrons(m) { for (const [x, y, r, c] of [[-0.34, -0.5, 0.34, 0xa02a24], [0.36, -0.42, 0.3, 0xb8683c], [0.04, -1.06, 0.38, 0x8c2420]]) { m.beam("plain", IRON, [x, y + r * 1.6, 0], [x * 0.3, 0.72, 0], 0.03); m.at(x, y, 0, 0.6, () => m.lathe("gilt", c, 0, 0, 0, [[0, 0], [0.6 * r, 0.05 * r], [r, 0.7 * r], [0.84 * r, 1.35 * r], [r, 1.5 * r], [r, 1.62 * r], [0.8 * r, 1.6 * r], [0, 1.2 * r]], 16), 1, 0, x * 0.5); } },
+  quill(m) { m.beam("oak", 0xe8dcc0, [-0.3, -1.1, 0], [0.06, 0.2, 0], 0.05); for (let i = 0; i < 12; i++) { const t = i / 12, x = -0.12 + 0.36 * t + 0.16 * t * t, y = -0.4 + 1.6 * t, l = 0.34 * sin(PI * (0.14 + 0.8 * t)); for (const e of [-1, 1]) m.quad("cloth", i % 2 ? 0x2a5a8a : 0x3a78a8, V(x, y, 0), V(x + e * l, y + 0.2, 0.03), V(x + e * l * 0.9, y + 0.36, 0.03), V(x + 0.03, y + 0.15, 0)); } },
+  broom(m) { m.beam("oak", 0xb8845a, [-0.6, 0.62, 0], [0.5, -0.3, 0], 0.075); m.at(0.45, -0.26, 0, 0, () => m.lathe("cloth", 0xb89a58, 0, 0, 0, [[0.05, 0], [0.2, 0.3], [0.2, 0.62], [0.08, 1.1], [0, 1.12]], 10).tube("gilt", BRASS, 0, 0.02, 0, 0.09, 0.1, 10), 1, 0, 2.27); },
+  book(m) { m.at(0, 0, 0, 0, () => { for (const e of [-1, 1]) m.at(0, 0, 0, e * 0.35, () => m.box("paint", 0x8a2420, e * 0.45, 0, 0, 0.9, 1.25, 0.07).box("cloth", 0xeadfc4, e * 0.43, 0, 0.09, 0.8, 1.14, 0.12)); }); },
+  mortar(m) { m.lathe("gilt", BRASS, 0, -0.75, 0, [[0.34, 0], [0.32, 0.12], [0.14, 0.24], [0.4, 0.5], [0.5, 1], [0.56, 1.04], [0.46, 1.04], [0.3, 0.5]], 18).beam("gilt", 0xd0a850, [0.06, 0, 0], [0.55, 0.85, 0], 0.13); },
+  teapot(m) { m.ball("paint", 0xb85a78, 0, -0.35, 0, 1.15, 0.95, 1.15, 16).ball("paint", 0x7a3550, 0, 0.13, 0, 0.5, 0.2, 0.5, 12).ball("gilt", BRASS, 0, 0.27, 0, 0.16).beam("paint", 0xb85a78, [0.45, -0.4, 0], [0.95, 0.05, 0], 0.16); for (let i = 0; i < 7; i++) { const a = PI + 0.4 + i * 0.36, b = a + 0.36; m.beam("paint", 0x7a3550, [-0.55 + 0.32 * sin(a), -0.32 + 0.32 * cos(a), 0], [-0.55 + 0.32 * sin(b), -0.32 + 0.32 * cos(b), 0], 0.09); } },
+  bottle(m, c = 0x5a3a8a) { m.lathe("gilt", c, 0, -0.95, 0, [[0, 0], [0.48, 0.02], [0.56, 0.4], [0.4, 0.8], [0.14, 1.02], [0.14, 1.36], [0.2, 1.4], [0.2, 1.46], [0, 1.46]], 18).lathe("oak", 0xa87c50, 0, 0.5, 0, [[0.13, 0], [0.15, 0.24], [0, 0.26]], 10).box("cloth", 0xeadfc4, 0, -0.5, 0.5, 0.5, 0.34, 0.04); },
+  cone(m) { m.lathe("oak", 0xd8a05a, 0, -1.15, 0, [[0, 0], [0.4, 1.05], [0.3, 1.05]], 14); for (const [x, y, c] of [[-0.18, 0.05, 0xe89ab0], [0.2, 0.05, 0xb8e0c0], [0, 0.42, 0xf4e8c0]]) m.ball("cloth", c, x, y, 0, 0.56, 0.52, 0.56, 12); m.ball("paint", 0xc02030, 0, 0.74, 0, 0.16); },
+  star(m) { for (let i = 0; i < 5; i++) { const a = i * PI * 0.4; for (const e of [-1, 1]) m.poly("gilt", 0xd8b050, e > 0 ? [V(0, 0, 0.16), V(0.3 * sin(a + PI / 5), 0.3 * cos(a + PI / 5), 0), V(0.75 * sin(a), 0.75 * cos(a), 0), V(0.3 * sin(a - PI / 5), 0.3 * cos(a - PI / 5), 0)].reverse() : [V(0, 0, -0.16), V(0.3 * sin(a + PI / 5), 0.3 * cos(a + PI / 5), 0), V(0.75 * sin(a), 0.75 * cos(a), 0), V(0.3 * sin(a - PI / 5), 0.3 * cos(a - PI / 5), 0)]); } },
+  key(m) { m.beam("gilt", BRASS, [0, -0.9, 0], [0, 0.25, 0], 0.11); for (const [y, l] of [[-0.86, 0.36], [-0.62, 0.26]]) m.box("gilt", BRASS, l / 2, y, 0, l, 0.12, 0.08); for (let i = 0; i < 12; i++) { const a = i * PI / 6, b = a + PI / 6; m.beam("gilt", BRASS, [0.28 * sin(a), 0.52 + 0.28 * cos(a), 0], [0.28 * sin(b), 0.52 + 0.28 * cos(b), 0], 0.1); } },
+  hat(m) { m.lathe("paint", 0x4a2a6a, 0, -0.55, 0, [[0, 0], [0.8, 0.02], [0.82, 0.07], [0.42, 0.14], [0.3, 0.7], [0.12, 1.2], [0, 1.45]], 18).tube("gilt", BRASS, 0, -0.4, 0, 0.435, 0.12, 18); },
+};
+function emblem(m, kind, x, y, z) {
+  m.beam("plain", IRON, [x, y + 0.92, z - 0.2], [x, y + 0.92, z + 1.5], 0.06).beam("plain", IRON, [x, y + 0.2, z - 0.1], [x, y + 0.9, z + 0.8], 0.04).ball("gilt", BRASS, x, y + 0.92, z + 1.52, 0.13); m.beam("plain", IRON, [x, y + 0.92, z + 0.95], [x, y + 0.6, z + 0.95], 0.03);
+  m.at(x, y - 0.1, z + 0.95, PI / 2 - 0.5 * (x < 0 ? -1 : 1), () => big[kind](m), 0.92);
+}
+function extras(m, w, o, levels, H, top, out) {
+  const roof = o.tin ? COPPER_ROOF : o.tiles ?? 0x8d9094, [y0, z0] = levels[0] ?? [H, 0], mat = o.wall ?? "plaster", col = o.tone ?? 0xf0e4cc, trim = o.trim ?? 0xe4dcc8;
+  // A low roof of old shingles or green copper right over the window, where one could nearly touch it.
+  if (o.pent) { const lo = H + 0.08, hi = H + 0.72, n = round(w / 0.5); for (let i = 0; i < n; i++) { const a = -w / 2 + i * w / n, b = a + w / n, d = chance(-0.05, 0.05); m.quad(o.tin ? "plain" : "tiles", new T.Color(roof).multiplyScalar(chance(0.86, 1.1)).getHex(), V(a, lo + d, 1.08), V(b, lo + d, 1.08), V(b, hi, z0 - 0.02), V(a, hi, z0 - 0.02)); if (o.tin) m.beam("plain", tone(roof, 0.8), [a, lo + d + 0.03, 1.08], [a, hi + 0.03, z0], 0.05); } m.box("timber", SOOT, 0, lo - 0.05, 1.02, w, 0.1, 0.1).quad("planks", SOOT, V(-w / 2, lo - 0.04, 0.1), V(w / 2, lo - 0.04, 0.1), V(w / 2, lo - 0.04, 1.06), V(-w / 2, lo - 0.04, 1.06)); for (const e of [-1, 1]) { m.poly("planks", SOOT, e > 0 ? [V(w / 2, lo, 0), V(w / 2, lo, 1.08), V(w / 2, hi, z0)].reverse() : [V(-w / 2, lo, 0), V(-w / 2, lo, 1.08), V(-w / 2, hi, z0)]); m.beam("timber", SOOT, [e * (w / 2 - 0.12), H - 0.72, 0.24], [e * (w / 2 - 0.12), lo - 0.06, 0.98], 0.1); } }
+  for (const [x, f, W, c] of o.bays ?? []) { const l = levels[f]; if (l) oriel(m, x * w, l[0] + 0.5, l[1], W, min(2, l[2] - 0.55), 0.62, c, roof); }
+  if (o.balcony != null && levels[o.balcony]) balcony(m, w, levels[o.balcony][0] + 0.04, levels[o.balcony][1], o.colour ?? WOOD);
+  if (o.turret) turret(m, o.turret * (w / 2 - 0.8), (levels[1] ?? levels[0])[0] + 0.5, top + 0.4, out + 0.05, 0.72, mat, col, trim, o.tiles ?? 0x7c8490);
+  if (o.big) emblem(m, o.big, (o.hung ?? 0.05) * w, (levels[1] ?? [top])[0] + (levels[1] ? 0.4 : -1.1), levels[1]?.[1] ?? out);
 }
 function gable(m, w, z, y, h, mat, col, frame) {
   m.poly(mat, col, [V(-w / 2, y, z), V(w / 2, y, z), V(0, y + h, z)]);
@@ -218,9 +281,9 @@ export function house(m, w, o) {
   m.box("flags", 0xa89f94, 0, -1.2, -0.06, w, 2.4, 0.2, "udb").slab(mat, col, -w / 2, w / 2, -0.4, H, -D, -0.02, "udf");
   m.box(mat, col, 0, H - 0.2, -0.1, w, 0.8, 0.14, "udlrb");
   const door = o.name ? front(m, w, H, o) : plainFront(m, w, H, o);
-  let y = H, z = 0;
+  let y = H, z = 0; const levels = [];
   for (let f = 0; f < floors; f++) {
-    const h = (o.storey ?? 2.65) * (1 - f * 0.05); z += lean * (f || 1.0) * (f ? 0.8 : 1);
+    const h = (o.storey ?? 2.65) * (1 - f * 0.05); z += lean * (f || 1.0) * (f ? 0.8 : 1); levels.push([y, z, h]);
     m.at(0, 0, 0, 0, () => {
       const n = max(1, floor((w - 0.5) / (o.every ?? 1.75))), ww = o.wide ?? 0.98, wh = min(1.42, h - 1.12), holes = [];
       for (let i = 0; i < n; i++) holes.push({ x: ((i + 0.5) / n - 0.5) * (w - 0.5), i });
@@ -237,6 +300,7 @@ export function house(m, w, o) {
     });
     y += h;
   }
+  extras(m, w, o, levels, H, y, z);
   // The roof: its gable to the street, or its eaves, with a dormer.
   const r = o.roof ?? "gable", rt = o.tiles ?? one(ROOFS), over = 0.3;
   if (r === "gable") {

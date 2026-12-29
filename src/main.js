@@ -674,7 +674,7 @@ function draw(t = performance.now()) {
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
   visibility(q === "Balanced" && (light ? p.fly || beat.step > 3 : beat.step > 2) ? "Performance" : q);
-  fill.value = p.z < END - 200 || p.z > BEYOND ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
+  fill.value = p.z > BEYOND ? 1 : p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
   if (light) { plainer(camera.position); stoop(camera.position.y - max(0, height(camera.position.x, camera.position.z)), camera.position.y, camera.position); }
   air(p.hour, p.weather);
   school.lighting();
@@ -699,6 +699,8 @@ function draw(t = performance.now()) {
   // Highland air: thin, cold and pale about the village streets.
   keeper.update(dt, p);
   diagon.update(dt, p, toast);
+  // A hundred chimneys, brews and dinners make the air between the shops golden.
+  if (p.z > BEYOND) { scene.fog.density += 0.0125; scene.fog.color.lerp(murk.setRGB(0.05 + day.value * 0.66, 0.035 + day.value * 0.5, 0.03 + day.value * 0.33), 0.62); }
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);

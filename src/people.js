@@ -117,11 +117,14 @@ function lay(bone, end, to, k) {
 }
 const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshStandardMaterial({ color: 0x4a2d18, roughness: 0.6 });
 
+// For src/world/Throng.js, which draws many of one person at once.
+export const bodies = new Map();
 function prepare({ scene: model, animations }, id) {
   const materials = new Map(), build = { ...BUILD, ...model.userData.look };
   let material;
   model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
   const speed = animations.find((c) => c.name === "Walk").userData?.speed ?? 1.02;
+  bodies.set(id, { model, animations, material, build, speed });
   return (number, look) => {
     const key = [look.house, look.hair, look.skin, look.coat, look.trim].join();
     if (!materials.has(key)) materials.set(key, dyed(material, look, build));

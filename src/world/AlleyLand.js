@@ -14,13 +14,15 @@ const step = (a, b, v) => { v = max(0, min(1, (v - a) / (b - a))); return v * v 
 export const X = (u) => ALLEY.x + u, Z = (s) => ALLEY.z - s, inAlley = (z) => z > BEYOND;
 
 // The middle of the street wanders, and the houses crowd in and draw back.
-export const middle = (s) => 3.1 * sin(s / 21) * step(4, 26, s) * (1 - step(104, 122, s)) + 1.1 * sin(s / 8.5 + 1) * step(6, 30, s) * (1 - step(96, 112, s));
+export const middle = (s) => 3.5 * sin(s / 18.5) * step(4, 24, s) * (1 - step(104, 122, s)) + 1.1 * sin(s / 8.5 + 1) * step(6, 30, s) * (1 - step(96, 112, s));
 export function edge(side, s) {
-  const place = side < 0 ? 3.4 * step(50, 55, s) * (1 - step(66, 71, s)) : 1.1 * step(24, 30, s) * (1 - step(38, 44, s));
-  const wide = 3.9 + 0.45 * sin(s / 7 + side) + place - 0.5 * (1 - step(2, 9, s)) + 7.2 * step(SQUARE[0] - 4.6, SQUARE[0], s);
+  const place = side < 0 ? 3.9 * step(50, 55, s) * (1 - step(66, 71, s)) : 1.1 * step(24, 30, s) * (1 - step(38, 44, s));
+  const wide = 2.95 + 0.38 * sin(s / 7 + side) + place - 0.1 * (1 - step(2, 9, s)) + 8.15 * step(SQUARE[0] - 4.6, SQUARE[0], s);
   return middle(s) + side * wide;
 }
 // It climbs, gently and then less gently, to the bank.
+// Pavements along both sides stand a hand above the setts.
+export const PATH = 1.05, kerb = (s) => 0.1 * step(2, 5, s) * (1 - step(94, 98, s));
 const climb = (s) => 4.6 * step(6, 112, s) + 0.16 * sin(s / 5.2) * step(8, 20, s) * (1 - step(100, 110, s));
 // Knockturn Alley goes down to the right. `q`: how far along it.
 export const crook = (q) => KNOCK.s - 0.3 - 3.2 * step(9, 27, q) + 0.7 * sin(q / 4.6) * step(5, 14, q);
@@ -29,7 +31,8 @@ export const mouth = edge(1, KNOCK.s);
 export function rise(u, s) {
   const q = u - mouth;
   if (q > 0 && q < KNOCK.long + 8 && s > 90 && s < SQUARE[0] - 0.4) return drop(q);
-  return climb(max(0, s));
+  const k = kerb(s); if (!k) return climb(max(0, s));
+  return climb(s) + k * (1 - step(PATH - 0.05, PATH + 0.05, min(u - edge(-1, s), edge(1, s) - u)));
 }
 export const alleyGround = (x, z) => {
   const u = x - ALLEY.x, s = ALLEY.z - z;

@@ -9,6 +9,7 @@ import { canopy, wood as woodland } from "./world/WoodLand";
 import { queue } from "./voices";
 import { roomAt } from "./castle/Frame";
 import { yearly, fullMoon } from "./season";
+import { arch } from "./world/AlleyLand";
 const panFor = (p, x, z) =>
   clamp(
     ((x - p.x) * cos(p.yaw) + (z - p.z) * sin(p.yaw)) /
@@ -172,8 +173,8 @@ export function ambience() {
     hall((name === "Great Hall" ? 0.62 : name === "Entrance Hall" ? 0.2 : name === "Grand Staircase" ? 0.1 : 0) * awake, name === "Great Hall" ? 7000 : 900);
     lesson(sub ? 0 : (room ? (taught ? 0.2 : name ? 0.05 : 0) : 0.22 * smooth(120, 14, dc)) * awake, taught ? 5000 : 1600);
     // Heard from across the valley first as a hum, then as voices.
-    const hub = sub ? 0 : p.ride ? 0 : p.z > 5150 ? 0.4 * smooth(5424, 5404, p.z) : sheltered(p.x, p.z) ? 0.42 : 0.3 * smooth(90, 25, hypot(p.x + 705, p.z - 5030));
-    if (hub) street(hub * awake, sheltered(p.x, p.z) ? 2600 : 4200); else street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
+    const hub = sub ? 0 : p.ride ? 0 : p.z > 5150 ? (p.z > 5419 ? 0.05 + 0.4 * arch.open : 0.62) : sheltered(p.x, p.z) ? 0.42 : 0.3 * smooth(90, 25, hypot(p.x + 705, p.z - 5030));
+    if (hub) street(hub * awake, p.z > 5419 ? 500 + 4200 * arch.open : sheltered(p.x, p.z) ? 2600 : 5200); else street(sub || room ? 0 : 0.5 * smooth(330, 25, dv) * smooth(140, 20, under) * awake, 700 + 6500 * smooth(150, 30, dv));
     const gust = 0.75 + 0.25 * sin(t * 0.43) + 0.2 * sin(t * 1.13 + 2);
     rush(sub || room ? (room ? 0.012 : 0) : p.fly ? (0.035 + speed * 0.0075) * gust : (0.03 + 0.03 * winter + 0.0006 * Math.min(60, Math.max(0, p.y - 20))) * gust, p.fly ? 900 + speed * 26 + 250 * gust : winter > 0.4 ? 2100 + 500 * gust : 1150 + 350 * gust);
     // The Highland burn is loud down in its gorge.
@@ -466,6 +467,12 @@ export function ambience() {
     else puff(552 * vary, 0.93, 0.141 * v, pan, 0, 1, 0.18);
   }
   // A harsh throat: a buzzing tone, roughened, through a narrow mouth.
+  // A bow on a string.
+  function bowed(freq, d, gain, pan, delay) {
+    if (gain < 0.002) return; const t = ctx.currentTime + delay, g = ctx.createGain(), tone = ctx.createBiquadFilter(), side = ctx.createStereoPanner(); tone.type = "lowpass"; tone.frequency.value = Math.min(7000, freq * 6); tone.Q.value = 1.5; side.pan.value = clamp(pan, -1, 1);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + 0.03); g.gain.setTargetAtTime(gain * 0.75, t + 0.05, 0.08); g.gain.setTargetAtTime(0.0001, t + d * 0.86, 0.025); tone.connect(g).connect(side).connect(out);
+    for (const k of [0.998, 1.003]) { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(freq * k * 0.985, t); o.frequency.linearRampToValueAtTime(freq * k, t + 0.035); o.connect(tone); o.start(t); o.stop(t + d + 0.15); }
+  }
   function rasp(freq, d, gain, pan, delay) {
     const s = ctx.currentTime + delay, src = ctx.createOscillator(), rough = ctx.createOscillator(), depth = ctx.createGain(), body = ctx.createGain(), mouth = ctx.createBiquadFilter();
     src.type = "sawtooth";
@@ -507,6 +514,18 @@ export function ambience() {
     if (v < 0.01 && !(pos.far && (d < 250 || kind === "howl"))) return;
     if (kind === "giggle") { const f = 520 + Math.random() * 260, n = 5 + Math.floor(Math.random() * 4); for (let j = 0; j < n; j++) { note(f * (1.12 - j * 0.035), 0.085, 0.07 * v, 0.8, j * 0.125, pan, 0.012); puff(f * 2.4, 0.07, 0.12 * v, pan, j * 0.125, 2, 0.01); } }
     else if (kind === "croak") { for (let j = 0; j < 7; j++) rasp(150 - j * 4, 0.035, 0.45 * v, pan, j * 0.045); }
+    else if (kind === "whizz") { for (let j = 0; j < 9; j++) note(700 + j * 190, 0.13, 0.035 * v, 1.25, j * 0.1, pan, 0.02); puff(3200, 1, 0.1 * v, pan, 0, 1.2, 0.3); }
+    else if (kind === "burst") { puff(150, 0.5, 0.75 * v, pan, 0, 0.6, 0.004); puff(900, 0.35, 0.4 * v, pan, 0, 0.5, 0.004); for (let j = 0; j < 16; j++) puff(3000 + Math.random() * 3000, 0.03, 0.2 * v, clamp(pan + Math.random() - 0.5, -1, 1), 0.25 + Math.random() * 0.9, 3, 0.002); }
+    // The wall has opened, and there it all is.
+    else if (kind === "wonder") {
+      [0, 1.5, 3, 4.6].forEach((s, b) => { for (const [j, n] of [[0, 4, 7, 14], [5, 9, 12, 16], [2, 7, 11, 17], [0, 7, 12, 16]][b].entries()) { note(174.6 * 2 ** (n / 12), b === 3 ? 5 : 2.4, 0.045, 1, s, (j - 1.5) * 0.3, 0.7); note(174.9 * 2 ** ((n - 12) / 12), b === 3 ? 5 : 2.4, 0.03, 1, s, (1.5 - j) * 0.3, 0.7); } });
+      [12, 16, 19, 24, 26, 28, 31, 36, 33, 31, 28, 31, 35, 38, 43, 40, 43, 48].forEach((n, j) => { const f = 349.2 * 2 ** ((n - 12) / 12), at = 0.35 + j * 0.26; note(f, 1.3, 0.05, 1, at, 0.6 * sin(j), 0.004); note(f * 3, 0.5, 0.012, 1, at, 0.6 * sin(j), 0.003); });
+    }
+    // A jig, one bar at a time.
+    else if (kind === "jig") {
+      const A = [[0, 2, 4, 7, 4, 2], [4, 5, 4, 2, 0, 2], [-1, 1, 3, 6, 3, 1], [4, 2, 1, 0, -1, 1]], B = [[7, 9, 11, 9, 7, 4], [5, 7, 9, 7, 5, 2], [6, 8, 10, 8, 6, 4], [7, 4, 2, 0, 0, null]], bars = [...A, ...A.slice(0, 3), [4, 3, 1, 0, 0, null], ...B, ...B], line = bars[pos.bar % 16], scale = [0, 2, 4, 5, 7, 9, 10];
+      line.forEach((n, j) => { if (n === null) return; const f = 293.7 * 2 ** ((scale[((n % 7) + 7) % 7] + 12 * Math.floor(n / 7)) / 12); bowed(f, 0.2, (j % 3 ? 0.05 : 0.075) * v, pan, j * 0.21); if (j % 3 === 0) bowed(146.8 * (line === bars[2] ? 0.891 : 1), 0.3, 0.03 * v, pan, j * 0.21); });
+    }
     else if (kind === "sweep") puff(2600, 0.3, 0.11 * v, pan, 0, 0.6, 0.09);
     else if (kind === "chill") { for (const [j, f] of [311, 466, 622, 659].entries()) note(f, 2.6, 0.04 * v, 0.94, j * 0.16, clamp(pan + (j - 1.5) * 0.2, -1, 1), 0.9); puff(700, 2.2, 0.16 * v, pan, 0.1, 0.8, 0.9); }
     else if (kind === "plop") { puff(420, 0.13, 0.5 * v, pan, 0, 1.4, 0.004); puff(1900, 0.24, 0.16 * v, pan, 0.03, 0.7, 0.01); }

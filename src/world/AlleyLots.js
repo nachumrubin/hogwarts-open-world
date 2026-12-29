@@ -42,6 +42,41 @@ const L = [
   [111.2, 120, { name: "Gringotts Exchange & Pledges", colour: 0x2c2c34, goods: "brass", sign: "scales", floors: 3, tone: WHITE, frame: BLACK, deep: 4, door: -1 }],
   [120, 131, { floors: 3, model: "green-house", set: 3.7, back: 5, door: 0 }],
 ];
+// What two hundred years of tenants have built on to them, and in what colours.
+const TEAL = 0x2f6a68, PLUM = 0x7a2148, CLARET = 0x8a2226, MUSTARD = 0xc08a2a, BLUE = 0x34608a, MOSS = 0x4c6a34, WEATHER = 0x8a8076;
+// Fresh gloss: the same colours, stronger and lighter than the shade they stand in.
+const bright = (c) => { const q = [c >> 16, (c >> 8) & 255, c & 255], m = Math.max(...q), k = Math.max(1, 116 / m); return q.reduce((a, v) => a * 256 + Math.round(Math.min(255, (v * 0.94 + m * 0.06) * k)), 0); };
+const ADDED = {
+  "Potage’s Cauldron Shop": { big: "cauldrons", hung: 0.12, pent: true, bays: [[-0.2, 1, 1.9, CLARET]], tone: 0xd8b09a, frame: WEATHER, floors: 3 },
+  "Slug & Jiggers Apothecary": { big: "mortar", hung: -0.25, bays: [[0.05, 0, 2.1, MOSS], [0.05, 1, 1.7, MOSS]] },
+  "Eeylops Owl Emporium": { pent: true, balcony: 1, floors: 3, frame: WEATHER, turret: 1, tiles: 0x7c8a98 },
+  "Twilfitt & Tatting’s": { big: "scissors", hung: -0.1, bays: [[-0.22, 0, 1.7, PLUM], [0.24, 1, 1.7, PLUM]], tone: 0xc0a8b4 },
+  "Flourish & Blotts": { big: "book", hung: 0.28, bays: [[-0.26, 0, 2.2, CLARET], [0.24, 0, 2.2, CLARET]], floors: 3, frame: 0x4a3c34 },
+  "Obscurus Books": { pent: true, tin: true, balcony: 1, bays: [[0.18, 0, 1.8, TEAL]] },
+  "Gambol & Japes · Wizarding Jokes": { big: "star", hung: -0.2, bays: [[0, 0, 2.4, MUSTARD]], frame: 0x7a3a2a, tone: 0xe0c070, tiles: 0x9a4a3a },
+  "Rosa Lee Teabag": { big: "teapot", hung: 0.1, balcony: 0, bays: [[-0.2, 1, 1.7, 0xb0607a]] },
+  "Florean Fortescue’s Ice-Cream Parlour": { big: "cone", hung: 0.34, bays: [[-0.27, 0, 2.2, 0xd88a98], [0.02, 0, 2, 0x8ac0a8]], balcony: 1, turret: -1, tiles: 0xb07a8a },
+  "Wiseacre’s Wizarding Equipment": { pent: true, bays: [[0.1, 1, 1.9, BLUE]], big: "key", hung: -0.3 },
+  Broomstix: { big: "broom", hung: 0, pent: true, floors: 3, frame: WEATHER, balcony: 1 },
+  "Weasleys’ Wizard Wheezes": { bays: [[-0.32, 0, 1.9, 0xd86a10], [0.32, 0, 1.9, 0x6a2a8a]] },
+  "Second-Hand Robes": { pent: true, big: "hat", hung: 0.2, bays: [[-0.2, 1, 1.8, MOSS]], floors: 3 },
+  "The Daily Prophet": { big: "quill", hung: -0.2, balcony: 1, bays: [[0.24, 0, 2.2, 0x2c3a44]] },
+  "Eylander & Sons · Moneychangers": { bays: [[0, 0, 2.2, TEAL]], balcony: 1, big: "key", hung: 0.3 },
+  "Madam Malkin’s Robes for All Occasions": { big: "scissors", hung: -0.1, bays: [[0.22, 0, 2, PLUM]], pent: true, tin: true, floors: 3, frame: 0x5a4048 },
+  "Scribbulus Writing Instruments": { big: "quill", hung: 0.2, balcony: 1, bays: [[-0.2, 0, 1.8, BLUE]] },
+  "Magical Menagerie": { pent: true, floors: 3, bays: [[0.1, 1, 2, MOSS]], tiles: 0x6a8a6a },
+  "Quality Quidditch Supplies": { big: "broom", hung: -0.05, bays: [[-0.28, 0, 2, BLUE], [0.28, 0, 2, BLUE]], balcony: 1, floors: 3, frame: 0x3c4a5a },
+  "Amanuensis Quills": { pent: true, bays: [[0.2, 1, 1.8, TEAL]], turret: 1, floors: 3, tone: 0xb8c4a8 },
+  "Whizz Hard Books": { big: "book", hung: -0.22, bays: [[0.16, 0, 2, CLARET], [0.16, 1, 1.7, CLARET]] },
+  "Junk Shop": { pent: true, tin: true, floors: 3, balcony: 1, big: "key", hung: 0.2 },
+  "Mr Mulpepper’s Apothecary": { big: "bottle", hung: 0.24, bays: [[-0.16, 0, 2.3, TEAL]], frame: WEATHER, tiles: 0x5a8a84, tone: 0xc8dccc },
+  "Sugarplum’s Sweets Shop": { big: "cone", hung: -0.26, balcony: 1, bays: [[0.2, 0, 1.9, 0xd0607c]] },
+  "J. Pippin’s Potions": { big: "bottle", hung: -0.2, pent: true, floors: 3, bays: [[0.2, 1, 1.8, 0x5a3a8a]], frame: 0x4a3a5a },
+  "Eagle Owl Post": { floors: 3, turret: 1, balcony: 1, bays: [[-0.2, 0, 1.9, MUSTARD]] },
+  "Magical Instruments": { big: "star", hung: 0.1, bays: [[-0.28, 0, 2.2, BLUE], [0.28, 1, 2, CLARET]], balcony: 2 },
+  "Gringotts Exchange & Pledges": { balcony: 1, bays: [[0.2, 0, 2.1, 0x2c3a5a]] },
+};
+for (const l of [L, R]) for (const [, , o] of l) if (!o.model) { Object.assign(o, ADDED[o.name] ?? (o.name ? {} : { bays: [[0, 0, 1.8, TEAL]], balcony: 1 })); if (o.colour && o.name !== "Weasleys’ Wizard Wheezes") o.colour = bright(o.colour); o.lean = (o.lean ?? 0.34) * (o.floors > 2 ? 1.12 : 1.4); }
 const DIM = 0x8f8678;
 // Knockturn Alley, by `q`. North of it first, then the south side, then the end.
 const N = [

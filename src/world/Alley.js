@@ -10,12 +10,13 @@ import { roomAt } from "../castle/Frame";
 import { Mason } from "../castle/Mason";
 import { goods } from "../castle/Shops";
 import { creature } from "../creatures";
-import { ALLEY, BEYOND, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, middle, mouth, rise } from "./AlleyLand";
+import { ALLEY, BEYOND, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, kerb, middle, mouth, rise, PATH } from "./AlleyLand";
 import { LOTS } from "./AlleyLots";
 import { BRASS, IRON, SCALE, chance, hanging, house, lamplight, lantern, materials, one, register, reseed } from "./AlleyHouses";
 import { speak } from "../voices";
 import { brickArch } from "./BrickArch";
-import { shoppers } from "./AlleyFolk";
+import { shoppers, summon } from "./AlleyFolk";
+import { wonders } from "./Wonders";
 import { fetchModel } from "../castle/Served";
 import { orrery, towards, watcher } from "../castle/Watcher";
 
@@ -30,7 +31,7 @@ export function cauldron(m, r, metal = 0x3a3836) {
   for (const e of [-1, 1]) m.beam("gilt", metal, [e * r * 0.98, r * 1.42, -0.1 * r], [e * r * 1.14, r * 1.24, 0], 0.07 * r).beam("gilt", metal, [e * r * 1.14, r * 1.24, 0], [e * r * 0.98, r * 1.42, 0.1 * r], 0.07 * r);
 }
 const METALS = [0x3a3836, 0x3a3836, COPPER, BRASS, PEWTER, SILVER];
-const birdcage = (m, r = 0.17) => { m.tube("gilt", BRASS, 0, 0, 0, r, 0.03, 12); for (let i = 0; i < 10; i++) { const a = i * PI / 5, x = sin(a) * r, z = cos(a) * r; m.beam("gilt", BRASS, [x, 0.02, z], [x, r * 1.7, z], 0.008).beam("gilt", BRASS, [x, r * 1.7, z], [0, r * 2.6, 0], 0.008); } m.ball("cloth", one([0xe8e2d4, 0x7a5a3c, 0xa89a86, 0x3c3632]), 0, r * 0.75, 0, r * 0.75, r * 1.2, r * 0.75, 8); m.ball("gilt", BRASS, 0, r * 2.7, 0, 0.03); };
+const birdcage = (m, r = 0.17) => { m.tube("gilt", BRASS, 0, 0, 0, r, 0.03, 12); for (let i = 0; i < 10; i++) { const a = i * PI / 5, x = sin(a) * r, z = cos(a) * r; m.beam("gilt", BRASS, [x, 0.02, z], [x, r * 1.7, z], 0.008).beam("gilt", BRASS, [x, r * 1.7, z], [0, r * 2.6, 0], 0.008); } const c = one([0xe8e2d4, 0x7a5a3c, 0xa89a86, 0x3c3632]); m.ball("cloth", c, 0, r * 0.62, 0, r * 0.72, r * 1.05, r * 0.7, 9).ball("cloth", c, 0, r * 1.18, r * 0.04, r * 0.62, r * 0.55, r * 0.56, 9); for (const e of [-1, 1]) m.ball("cloth", 0xf0c040, e * r * 0.13, r * 1.22, r * 0.29, r * 0.17, r * 0.17, r * 0.06, 6).ball("plain", 0x0c0a08, e * r * 0.13, r * 1.22, r * 0.32, r * 0.08, r * 0.08, r * 0.04, 5).ball("cloth", new T.Color(c).multiplyScalar(0.7).getHex(), e * r * 0.33, r * 0.62, -r * 0.02, r * 0.18, r * 0.8, r * 0.5, 6); m.ball("cloth", 0x8a6a30, 0, r * 1.12, r * 0.33, r * 0.07, r * 0.12, r * 0.08, 5); m.ball("gilt", BRASS, 0, r * 2.7, 0, 0.03); };
 const skull = (m) => m.ball("cloth", 0xcfc4a4, 0, 0.11, 0, 0.17, 0.19, 0.2, 10).box("cloth", 0xc4b896, 0, 0.03, 0.05, 0.1, 0.06, 0.1).ball("plain", 0x14110e, -0.04, 0.1, 0.09, 0.05).ball("plain", 0x14110e, 0.04, 0.1, 0.09, 0.05);
 const spines = (m) => { for (let i = 0; i < 6; i++) { const h = chance(0.2, 0.3); m.box("cloth", one([0x7a1f24, 0x1f4a3a, 0x24366e, 0x6b4420, 0x4a2660, 0x8a7440]), -0.15 + i * 0.058, h / 2, 0, chance(0.035, 0.054), h, 0.2).box("gilt", BRASS, -0.15 + i * 0.058, h * 0.8, 0.101, 0.03, 0.012, 0.004); } };
 const candle = (m, h = chance(0.12, 0.34), c = one([0xd8d0b0, 0x4c5a34, 0x3a2a3c, 0x7a2a24])) => m.tube("cloth", c, 0, 0, 0, 0.035, h, 8).ball("lamp", 0xffc070, 0, h + 0.03, 0, 0.03, 0.06, 0.03, 6);
@@ -66,6 +67,12 @@ const PROPS = {
     m.at(0.18, 0.735, 0.12, 0, () => FILL.ices(m)); m.at(-0.2, 0.735, -0.08, 0, () => FILL.ices(m));
   }],
   "flower-stall": [1.8, 1, 1.2, (m) => { for (let j = 0; j < 3; j++) { m.box("planks", 0xa08a70, 0, 0.16 + j * 0.26, 0.3 - j * 0.3, 1.7, 0.05, 0.32); for (let i = 0; i < 5; i++) m.at(-0.66 + i * 0.33, 0.19 + j * 0.26, 0.3 - j * 0.3, 0, () => { m.lathe("gilt", 0x8a9094, 0, 0, 0, [[0.07, 0], [0.1, 0.2], [0.09, 0.2], [0, 0.16]], 10); const c = one([0xd8607a, 0xe8d8d0, 0xe0b040, 0x8a5ab8, 0xc8402c, 0x5a7ac8]); for (let k = 0; k < 12; k++) { const x = chance(-0.13, 0.13), z = chance(-0.13, 0.13), y = 0.3 + chance(0, 0.14); m.ball("cloth", k % 3 ? c : 0x4c7034, x, y, z, 0.09, 0.08, 0.09, 5); } m.lathe("cloth", 0x3f5e2c, 0, 0.18, 0, [[0.06, 0], [0.15, 0.14], [0.05, 0.2]], 8); }); } }],
+  // Cages on tall iron stands, a rack of brooms, felt hats on a tree, a table of odds and ends, sacks of roots.
+  "cage-stand": [0.8, 0.8, 2.3, (m) => { m.tube("plain", IRON, 0, 0, 0, 0.3, 0.05, 14).beam("plain", IRON, [0, 0, 0], [0, 2.4, 0], 0.05); for (const [y, a, c] of [[0.55, 0.4, 0.3], [1.15, 2.6, 0.34], [1.72, 4.5, 0.28]]) { m.beam("plain", IRON, [0, y + c * 1.95, 0], [0.42 * sin(a), y + c * 1.95, 0.42 * cos(a)], 0.03); m.at(0.42 * sin(a), y, 0.42 * cos(a), a, () => birdcage(m, c * 0.72)); } for (let i = 0; i < 8; i++) { const a = i * PI / 4; m.beam("plain", IRON, [0.12 * sin(a), 2.4 + 0.12 * cos(a), 0], [0.12 * sin(a + PI / 4), 2.4 + 0.12 * cos(a + PI / 4), 0], 0.025); } }],
+  "broom-rack": [1.3, 0.6, 1.7, (m) => { m.box("planks", 0x8a6a4a, 0, 0.12, 0, 1.2, 0.24, 0.5).box("planks", 0x8a6a4a, 0, 1, -0.16, 1.2, 0.1, 0.06); for (const e of [-1, 1]) m.box("planks", 0x8a6a4a, e * 0.58, 0.6, -0.16, 0.07, 1.2, 0.08); for (let i = 0; i < 8; i++) m.at(-0.5 + i * 0.143, 0.22, chance(-0.06, 0.1), chance(-0.4, 0.4), () => m.beam("oak", one([0xb8845a, 0x8a5a34, 0x6a4028]), [0, 0.5, 0], [0, 1.75, 0], 0.032).lathe("cloth", one([0xa8854a, 0xb89a58, 0x8a6a3a]), 0, 0, 0, [[0.05, 0], [0.11, 0.16], [0.09, 0.4], [0.03, 0.56]], 9), 1, chance(-0.14, -0.04), chance(-0.07, 0.07)); }],
+  "hat-tree": [0.8, 0.8, 1.9, (m) => { m.tube("oak", 0x7a5638, 0, 0, 0, 0.28, 0.07, 14).beam("oak", 0x7a5638, [0, 0, 0], [0, 1.95, 0], 0.06); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.6 + i * 0.155, c = [0x4a2a6a, 0x2a5a48, 0x8a2430, 0x2a3a6a, 0xb87a2a, 0x3a3238, 0x7a9a3a][i % 7]; m.beam("oak", 0x7a5638, [0, y, 0], [0.24 * sin(a), y + 0.08, 0.24 * cos(a)], 0.03); m.at(0.27 * sin(a), y + 0.06, 0.27 * cos(a), a, () => m.lathe("cloth", c, 0, 0, 0, [[0, 0], [0.2, 0], [0.205, 0.02], [0.1, 0.04], [0.07, 0.2], [0.02, 0.36], [0, 0.37]], 12), 1, 0.25); } }],
+  curios: [1.5, 0.8, 1.2, (m) => { m.box("cloth", one([0x6a2a4a, 0x2a4a6a, 0x7a5a1a, 0x2a5a4a]), 0, 0.42, 0, 1.5, 0.84, 0.76); m.at(-0.55, 0.84, 0.05, 0, () => goods.armillary(m)).at(-0.2, 0.84, 0.18, 0.4, () => goods.bottle(m)).at(0.05, 0.84, -0.1, 0.3, () => goods.books(m)).at(0.35, 0.84, 0.16, 0, () => goods.jar(m, 0x8a4aa8)).at(0.6, 0.84, -0.05, 0, () => cauldron(m, 0.13, COPPER)).at(0.12, 0.84, 0.24, 0, () => candle(m)); }],
+  sacks: [1.1, 0.7, 0.8, (m) => { for (const [x, z, s, c, f] of [[-0.3, 0, 1, 0xb89a70, 0xb84a2a], [0.27, 0.06, 0.92, 0xa88a60, 0x6a8a3a], [0, -0.3, 1.15, 0xc0a47c, 0xd8b040]]) m.at(x, 0, z, 0, () => m.lathe("cloth", c, 0, 0, 0, [[0, 0], [0.25, 0.02], [0.29, 0.2], [0.24, 0.44], [0.27, 0.52], [0.23, 0.52]], 12).ball("cloth", f, 0, 0.47, 0, 0.44, 0.22, 0.44, 8), s); }],
   dustbin: [0.6, 0.6, 0.9, (m) => { m.lathe("gilt", 0x7a8084, 0, 0, 0, [[0, 0], [0.25, 0], [0.28, 0.72], [0.31, 0.74], [0.3, 0.8], [0.1, 0.88], [0, 0.88]], 16).beam("gilt", 0x6a7074, [-0.07, 0.9, 0], [0.07, 0.9, 0], 0.03); for (const y of [0.2, 0.45]) m.tube("gilt", 0x6a7074, 0, y, 0, 0.275, 0.025, 16); }],
   barrel: [0.7, 0.7, 0.9, (m) => goods.barrel(m)],
 };
@@ -73,9 +80,10 @@ const PROPS = {
 const MADE = new Set(["book-cart", "crates", "barrel-goods", "cafe-set", "spice-stall"]);
 // kind, u from the middle of the street (or `null` for the edge), s, turn. `e`: which side it stands against.
 const OUT = [
-  ["cauldron-stack", -1, 2.4], ["cauldron-stack", -1, 5.4], ["barrel-goods", -1, 9.2], ["owl-cages", -1, 14.6], ["owl-cages", -1, 17.2], ["book-cart", -1, 27.4], ["book-cart", -1, 30.4], ["crates", -1, 37], ["barrel", -1, 47.8], ["flower-stall", 1, 36], ["crates", 1, 10.4], ["owl-cages", 1, 18.6], ["barrel-goods", 1, 45.4], ["crates", 1, 50.6], ["cauldron-stack", 1, 50], ["barrel", 1, 58.4], ["barrel-goods", 1, 70.6], ["crates", 1, 85], ["barrel", 1, 86], ["barrel-goods", -1, 75.4], ["crates", -1, 92.6], ["book-cart", 1, 97], ["barrel", -1, 97.4],
+  ["cauldron-stack", -1, 2.6], ["cauldron-stack", -1, 4.8], ["sacks", -1, 10.5], ["barrel-goods", -1, 12.2], ["cage-stand", -1, 14.2], ["owl-cages", -1, 16.2], ["hat-tree", -1, 22.2], ["curios", -1, 24.6], ["book-cart", -1, 28.6], ["book-cart", -1, 32], ["crates", -1, 36.4], ["curios", -1, 38.1], ["barrel", -1, 44], ["flower-stall", -1, 50], ["curios", -1, 70.4], ["broom-rack", -1, 73.4], ["barrel-goods", -1, 75.1], ["crates", -1, 79], ["hat-tree", -1, 90.2], ["sacks", -1, 93.4], ["crates", -1, 96.8],
+  ["hat-tree", 1, 3], ["curios", 1, 11], ["crates", 1, 13], ["cage-stand", 1, 15.4], ["owl-cages", 1, 17.6], ["broom-rack", 1, 23.9], ["broom-rack", 1, 27.6], ["flower-stall", 1, 36.8], ["sacks", 1, 39.4], ["book-cart", 1, 43], ["curios", 1, 49], ["cauldron-stack", 1, 51.6], ["barrel-goods", 1, 54.6], ["sacks", 1, 57.4], ["flower-stall", 1, 63.6], ["barrel", 1, 69.6], ["curios", 1, 72.4], ["barrel-goods", 1, 75.4], ["crates", 1, 84.6], ["cage-stand", 1, 87], ["curios", 1, 92.4], ["book-cart", 1, 97.4],
 ];
-const FREE = [["cafe-set", -4.6, 57.6, 0.4], ["cafe-set", -5, 61.4, 1.3], ["cafe-set", -3.4, 64.2, 2.2], ["barrow", 2.65, 46.4, 0.25], ["spice-stall", -7.6, 116.6, 1.2], ["flower-stall", 8.2, 126, -1.3], ["barrow", 7.4, 116, -2.1], ["crates", -8.4, 126.4, 1.4], ["dustbin", 2.15, -0.75, 0], ["barrel", -2.3, -1, 0], ["crates", -2.05, -5.2, 1.4], ["barrel", 2.35, -5.9, 0]];
+const FREE = [["cafe-set", -3.4, 57.6, 0.4], ["cafe-set", -3.7, 61.4, 1.3], ["cafe-set", -2.4, 64.6, 2.2], ["spice-stall", -7.6, 116.6, 1.2], ["flower-stall", 8.2, 126, -1.3], ["barrow", 7.4, 116, -2.1], ["barrow", -5.4, 122.4, 1.9], ["curios", 5.4, 121.4, -1.2], ["crates", -8.4, 126.4, 1.4], ["dustbin", 2.15, -0.75, 0], ["barrel", -2.3, -1, 0], ["crates", -2.05, -5.2, 1.4], ["barrel", 2.35, -5.9, 0]];
 
 // ---- The bank ------------------------------------------------------------
 // Snow-white, taller than anything near it, and not one of its storeys quite above the last.
@@ -113,9 +121,31 @@ function motto(root) {
 // ---- The ground ----------------------------------------------------------
 // Setts down the middle, worn flags along the fronts.
 function paving(m, s0, s1) {
-  const N = phone ? 1.6 : 1.1, n = Math.ceil((s1 - s0) / N), strips = [[0, 0.13, "flags"], [0.13, 0.3, "cobbles"], [0.3, 0.5, "cobbles"], [0.5, 0.7, "cobbles"], [0.7, 0.87, "cobbles"], [0.87, 1, "flags"]];
-  const P = (s, k) => { const a = edge(-1, s) - 0.35, b = edge(1, s) + 0.35, u = a + (b - a) * k, mid = abs(k - 0.5) * 2; return V(X(u), ALLEY.y + rise(min(u, u > mouth ? mouth : u), s) - 0.035 * (1 - mid ** 2) - (k > 0.12 && k < 0.88 ? 0.02 : 0), Z(s)); };
-  for (let i = 0; i < n; i++) { const a = s0 + (s1 - s0) * i / n, b = s0 + (s1 - s0) * (i + 1) / n; for (const [j, k, mat] of strips) { const w = 0.82 + 0.16 * sin(a * 1.7 + j * 9) * sin(a * 0.61), c = new T.Color(w * (mat === "flags" ? 1.02 : 1), w * (mat === "flags" ? 0.98 : 0.985), w * (mat === "flags" ? 0.92 : 0.97)).getHex(); m.quad(mat, c, P(a, j), P(a, k), P(b, k), P(b, j)); } }
+  const N = phone ? 1.6 : 1.1, n = Math.ceil((s1 - s0) / N), wide = PATH + 0.35;
+  // `j`: which line along the street, from the left hand houses to the right. The third and the last but two are the kerbs.
+  const P = (s, j) => {
+    const a = edge(-1, s) - 0.35, b = edge(1, s) + 0.35, in_ = [0, wide - 0.2, wide, wide], u = j < 4 ? a + in_[j] : j > 6 ? b - in_[10 - j] : a + wide + (b - a - 2 * wide) * (j - 3) / 4, top = j < 3 || j > 7;
+    const low = ALLEY.y + rise((a + b) / 2, s), k = abs(j - 5) / 2; return V(X(u), low + (top ? kerb(s) : j === 3 || j === 7 ? -0.03 : -0.012 * k), Z(s));
+  };
+  for (let i = 0; i < n; i++) { const a = s0 + (s1 - s0) * i / n, b = s0 + (s1 - s0) * (i + 1) / n; for (let j = 0; j < 10; j++) { const flag = j < 3 || j > 6, edge_ = j === 1 || j === 2 || j === 7 || j === 8, w = (edge_ ? 0.72 : flag ? 0.98 : 0.8) + 0.13 * sin(a * 1.7 + j * 9) * sin(a * 0.61), c = new T.Color(w * (flag ? 1.02 : 1), w * (flag ? 0.98 : 0.97), w * (flag ? 0.9 : 0.92)).getHex(); m.quad(flag ? "flags" : "cobbles", c, P(a, j), P(a, j + 1), P(b, j + 1), P(b, j)); } }
+}
+// ---- Between the houses --------------------------------------------------
+const GAY = [0xc22f3a, 0xe0a832, 0x2f7a5a, 0x3a5fa8, 0x8a3a8e, 0xd86a2a, 0xe8dcc0];
+function overhead(m) {
+  const Y = (s) => ALLEY.y + rise(middle(s), s), across = (s, h, sag, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, S = s + 1.6 * (t - 0.5) * sin(s * 3), a = edge(-1, S) + 0.2, b = edge(1, S) - 0.2; return [X(a + (b - a) * t), Y(S) + h - sag * 4 * t * (1 - t), Z(S)]; });
+  // Flags on strings, one after another up the street.
+  for (const [i, s] of [9, 23.5, 37, 60, 73.5, 91, 104].entries()) { const L = across(s, 5.7 + 0.5 * sin(i * 2), 0.7, 14); for (let k = 0; k < 14; k++) { const [a, b] = [L[k], L[k + 1]]; m.beam("plain", 0x5a4a38, a, b, 0.015); m.poly("cloth", GAY[(k + i) % 7], [V(...a), V((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.42, a[2] + 0.05), V(...b)]); } }
+  // Paper lanterns.
+  for (const [i, s] of [15.5, 30.5, 53, 67, 82].entries()) { const L = across(s, 5.2 + 0.4 * sin(i * 3), 0.55, 8); for (let k = 0; k < 8; k++) { m.beam("plain", 0x3a342c, L[k], L[k + 1], 0.016); if (k) m.lathe("lamp", [0xffc070, 0xff9a70, 0xffe0a0, 0xc8e0a0][(k + i) % 4], L[k][0], L[k][1] - 0.42, L[k][2], [[0.05, 0], [0.16, 0.1], [0.17, 0.24], [0.06, 0.36]], 9); } }
+  // Long banners from the upper floors.
+  for (const [i, [e, s]] of [[1, 12], [-1, 19.6], [1, 27.5], [-1, 40.6], [1, 60.5], [-1, 72], [1, 81.6], [-1, 87.6], [1, 98]].entries()) { const u = edge(e, s) - e * 1.35, y = Y(s) + 5.3, x = X(u), z = Z(s), c = GAY[i % 6], w = 0.44; m.beam("plain", IRON, [X(edge(e, s) + e * 0.2), y + 2.02, z], [X(u - e * w * 1.1), y + 2.02, z], 0.05); m.box("cloth", c, x, y + 1.05, z, w * 2, 1.9, 0.02).poly("cloth", c, [V(x - w, y + 0.1, z), V(x, y - 0.35, z), V(x + w, y + 0.1, z)]); for (const f of [-1, 1]) { m.box("gilt", BRASS, x + f * (w - 0.05), y + 1.05, z, 0.04, 1.9, 0.03); m.lathe("gilt", 0xe8c060, x, y + 1.0, z, [[0, 0]], 6); m.at(x, y + 1.1, z + f * 0.02, f > 0 ? 0 : PI, () => m.poly("gilt", 0xe8c060, [V(0, -0.34, 0), V(0.24, 0, 0), V(0, 0.34, 0), V(-0.24, 0, 0)])); } }
+  // A room that somebody built from one side to the other when there was no more space on either.
+  const s = 45.4, a = edge(-1, s) - 0.8, b = edge(1, s) + 0.8, w = b - a, y = Y(s) + 5.1; m.at(X((a + b) / 2), y, Z(s), 0, () => {
+    m.crooked(null, () => {
+      const D = 1.5; for (const f of [0, PI]) m.at(0, 0, 0, f, () => { m.box("plaster", 0xc8a878, 0, 1.35, D - 0.05, w, 2.5, 0.1); for (const q of [0.12, 0.85, 2.6]) m.box("timber", 0x5a4638, 0, q, D + 0.02, w, 0.2, 0.12); const n = 5; for (let i = 0; i <= n; i++) m.box("timber", 0x5a4638, -w / 2 + i * w / n, 1.35, D + 0.02, 0.17, 2.6, 0.12); for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n; if (i % 2) { m.quad("pane", 0xffffff, V(x - 0.52, 1, D + 0.03), V(x + 0.52, 1, D + 0.03), V(x + 0.52, 2.45, D + 0.03), V(x - 0.52, 2.45, D + 0.03), [[0, 0.25], [0.5, 0.25], [0.5, 0.5], [0, 0.5]]); for (const e of [-1, 0, 1]) m.box("paint", 0x8a2226, x + e * 0.52, 1.72, D + 0.06, 0.07, 1.5, 0.06); m.box("planks", 0x8a2226, x, 0.92, D + 0.2, 1.2, 0.22, 0.24); for (let k = 0; k < 12; k++) m.ball("cloth", k % 3 ? 0x4a6e30 : GAY[k % 5], x + chance(-0.55, 0.55), 1.06 + chance(0, 0.2), D + 0.24, 0.18, 0.16, 0.16, 5); } else m.beam("timber", 0x5a4638, [x - w / n / 2 + 0.1, 0.95, D + 0.02], [x + w / n / 2 - 0.1, 2.5, D + 0.02], 0.13, 0.1); } m.quad("tiles", 0xa8785c, V(-w / 2, 2.55, D + 0.4), V(w / 2, 2.55, D + 0.4), V(w / 2, 3.9, 0), V(-w / 2, 3.9, 0)); });
+      m.box("planks", 0x6a5a4a, 0, 0, 0, w, 0.12, 3).beam("timber", 0x4a3a30, [-w / 2, 3.92, 0], [w / 2, 3.92, 0], 0.2); for (let i = 0; i < 9; i++) m.box("timber", 0x4a3a30, -w / 2 + (i + 0.5) * w / 9, -0.12, 0, 0.16, 0.2, 3.1); for (const e of [-1, 1]) for (const k of [-1, 1]) m.beam("timber", 0x4a3a30, [e * (w / 2 - 0.75), -1.5, k * 1.1], [e * (w / 2 - 2), -0.1, k * 1.1], 0.18);
+    });
+  });
 }
 function yard(m) {
   const { half, deep } = YARD, y = ALLEY.y, z0 = Z(0), z1 = Z(-deep);
@@ -148,11 +178,16 @@ export function alley(audioCalls) {
   for (const o of LOTS) if (o.name) register(o);
   const INN = { name: "The Leaky Cauldron", colour: 0x1d1a18, ink: "#c9a04c", goods: "bottles", sign: "cauldron", model: "pub-front", board: 3.35, hang: -2.3, door: 0 }; register(INN);
   const updates = [], calls = [], pools = [];
-  let wall, folk, ready = false, was = false, said = 0;
+  let flourish = false, wall, folk, ready = false, was = false, said = 0;
   // Wares behind glass: no shadows of their own, and nothing to see from down the street.
   const FINE = new Set(["cloth", "gilt", "oak", "plain", "crystal", "sign", "inside", "glass", "board"]), small = [], SEEN = phone ? 42 : 75;
-  const piece = (draw, houses) => () => { const m = new Mason(SCALE); draw(m); const g = m.build(materials(), (o, k) => { const thin = ["glass", "crystal"].includes(k); o.castShadow = !thin && k !== "lamp" && k !== "inside" && k !== "board" && !(houses && FINE.has(k)) && !(phone && ["cobbles", "flags", "gilt", "cloth", "planks", "sign", "paint"].includes(k)); o.receiveShadow = k !== "lamp"; o.geometry.computeBoundingSphere(); if (houses && ["cloth", "gilt", "oak", "crystal"].includes(k)) small.push(o); if (thin) o.renderOrder = 4; }); root.add(g); };
-  const build = (m, o, i) => { reseed(1000 + i * 37); m.at(o.x, o.y, o.z, o.yaw, () => house(m, o.w, { ...o, goods: o.goods && FILL[o.goods] }), 1, 0, (chance() - 0.5) * 0.012); };
+  const piece = (draw, houses) => () => { const m = new Mason(SCALE); draw(m); const g = m.build(materials(), (o, k) => { const thin = ["glass", "crystal"].includes(k); o.castShadow = !thin && k !== "lamp" && k !== "inside" && k !== "board" && !(houses && FINE.has(k)) && !(phone && ["cobbles", "flags", "gilt", "cloth", "planks", "sign", "paint", "timber", "plain"].includes(k)); o.receiveShadow = k !== "lamp"; o.geometry.computeBoundingSphere(); if (houses && ["cloth", "gilt", "oak", "crystal"].includes(k)) small.push(o); if (thin) o.renderOrder = 4; }); root.add(g); };
+  const build = (m, o, i) => { reseed(1000 + i * 37); const draw = () => m.at(o.x, o.y, o.z, o.yaw, () => house(m, o.w, { ...o, goods: o.goods && FILL[o.goods] }), 1, 0, (chance() - 0.5) * 0.012); m.crooked(o.model ? null : settled(o, i), draw); };
+  // Above its shop no house is straight: it has slid, bellied and leant out over the street, each in its own way.
+  const settled = (o, i) => {
+    const a = ((i * 0.618) % 1 - 0.5) * 2, b = ((i * 0.377 + 0.2) % 1 - 0.5) * 2, c = (i * 0.731) % 1, sx = cos(o.yaw), sz = -sin(o.yaw), fx = sin(o.yaw), fz = cos(o.yaw);
+    return (q) => { const h = q.y - o.y - 4; if (h <= 0) return; const u = (q.x - o.x) * sx + (q.z - o.z) * sz, k = min(1, h / 2), side = k * (0.034 * a * h + 0.13 * b * sin(h * 0.55 + i)), out = (0.022 + 0.03 * c) * h + 0.1 * k * sin(h * 0.7 + i * 2); q.x += sx * side + fx * out; q.z += sz * side + fz * out; q.y += k * (0.035 * b * u - 0.09 * (1 - (2 * u / o.w) ** 2)); };
+  };
   const prop = (m, kind, x, z, yaw) => { const [w, d, h, draw, size = 1] = PROPS[kind], y = alleyGround(x, z); if (MADE.has(kind)) models.place(kind, x, y - 0.01, z, yaw, size); if (draw) m.at(x, y, z, yaw, () => draw(m)); block(x, z, w * 0.86, d * 0.86, y - 0.3, h, yaw); };
   const CHUNKS = phone ? [[-9, 41], [41, 89], [89, 140]] : [[-9, 20], [20, 41], [41, 66], [66, 89], [89, 107], [107, 140]];
   const street = LOTS.filter((o) => !o.dark), dark = LOTS.filter((o) => o.dark);
@@ -160,7 +195,7 @@ export function alley(audioCalls) {
   const STEPS = [
     piece((m) => { reseed(3); yard(m); }), () => { wall = brickArch(root); },
     ...CHUNKS.flatMap(([a, b], n) => [-1, 1].map((side) => piece((m) => { street.forEach((o, i) => { if (o.side === side && o.at >= a && o.at < b) build(m, o, i); }); if (side < 0) paving(m, max(0.6, a), min(b, TOP + 1)); }, true))),
-    ...CHUNKS.map(([a, b], n) => piece((m) => { reseed(50 + n); for (const [kind, e, s] of OUT) if (s >= a && s < b) { const u = edge(e, s) - e * 1.15; prop(m, kind, X(u), Z(s), e < 0 ? PI / 2 + chance(-0.15, 0.15) : -PI / 2 + chance(-0.15, 0.15)); } for (const [kind, u, s, yaw] of FREE) if (s >= a && s < b) prop(m, kind, X(u), Z(s), yaw); })),
+    ...CHUNKS.map(([a, b], n) => piece((m) => { reseed(50 + n); for (const [kind, e, s] of OUT) if (s >= a && s < b) { const u = edge(e, s) - e * 0.92; prop(m, kind, X(u), Z(s), e < 0 ? PI / 2 + chance(-0.15, 0.15) : -PI / 2 + chance(-0.15, 0.15)); } for (const [kind, u, s, yaw] of FREE) if (s >= a && s < b) prop(m, kind, X(u), Z(s), yaw); })), piece((m) => { reseed(31); overhead(m); }),
     piece((m) => { reseed(9); knockturn(m); dark.forEach((o, i) => { if (i % 2) build(m, o, 60 + i); }); }, true), piece((m) => { dark.forEach((o, i) => { if (!(i % 2)) build(m, o, 60 + i); }); }, true),
     piece((m) => { reseed(12); bank(m); motto(root); }),
     () => { lamps(); charms(); folk = shoppers(root); },
@@ -190,6 +225,7 @@ export function alley(audioCalls) {
     { const q = 20.5, x = X(mouth + q), z = Z(crook(q) - 1.2), y = alleyGround(x, z), yaw = PI + 0.25; let word = 0; block(x, z, 0.75, 0.6, y - 0.2, 1.7, yaw); alone("hag", x, z, phone ? 40 : 60, (mesh) => { mesh.position.set(x, y - 0.01, z); mesh.rotation.y = yaw; mesh.material.color.setScalar(1.25); const watch = watcher(mesh, { neck: [1.2, 1.36, 0.1], turn: 0.85, sway: 0.022, rest: 0.25 }); return { object: mesh, update(dt, p, d) { watch(dt, towards({ x, z }, yaw, p, 12)); const t = clock.value; if (d < 4 && (t > word || word - t > 60)) word = t + (speak("granny", "chat", { x, y: y + 1.4, z }, 0.8)?.long ?? 2) + 9; } }; }); }
     // An orrery outside the instrument shop, whose planets have let go of their arms.
     { const o = LOTS.find((o) => o.name === "Magical Instruments"), [x, z] = o.out(o.dx * 0.25, 1.35), y = alleyGround(x, z), stand = thing((m) => m.tube("plain", 0x3a2a24, 0, 0, 0, 0.42, 0.06, 20).tube("oak", 0x8a6448, 0, 0.06, 0, 0.2, 0.62, 14).tube("oak", 0x9a7050, 0, 0.68, 0, 0.46, 0.06, 24).tube("gilt", BRASS, 0, 0.695, 0, 0.475, 0.03, 24)); stand.position.set(x, y, z); block(x, z, 0.8, 0.8, y - 0.2, 1.9); alone("orrery", x, z, phone ? 30 : 50, (mesh) => { mesh.material.roughness = 0.4; mesh.material.color.setScalar(1.35); const { group, update } = orrery(mesh); group.position.set(x, y + 0.735, z); return { object: group, update }; }); }
+    updates.push(wonders(root, calls, thing, LOTS));
     const owls = []; for (let i = 0; i < (phone ? 2 : 4); i++) { const a = creature(root, "owl", 0.9, i * 1.7); a.range = 60; owls.push(a); }
     updates.push((dt, p, t) => owls.forEach((a, i) => { const lap = 34 + i * 7, k = ((t + i * 13) % lap) / lap, s = i % 2 ? 128 - k * 126 : 2 + k * 126, w = 1.6 * sin(t * 0.4 + i * 2); a.root.position.set(X(middle(s) + w), ALLEY.y + rise(0, s) + 6.6 + i * 0.8 + 0.7 * sin(t * 0.7 + i), Z(s)); a.root.rotation.y = i % 2 ? 0 : PI; a.pose("Fly", 1); }));
   }
@@ -202,7 +238,7 @@ export function alley(audioCalls) {
   let made = 0;
   function next() { if (made === STEPS.length) return false; STEPS[made++](); ready = made === STEPS.length; return true; }
   return {
-    root, calls, get wall() { return wall; }, get ready() { return ready; }, all() { while (next()); },
+    root, calls, get wall() { return wall; }, get folk() { return folk; }, get ready() { return ready; }, all() { while (next()); },
     // A tap at a place on the screen. True if it struck the wall.
     tap(ray, p) {
       if (!wall || p.z < BEYOND || abs(p.z - ALLEY.z) > 7.6 || wall.state) return false;
@@ -211,12 +247,13 @@ export function alley(audioCalls) {
     },
     strike: (p) => p.z > BEYOND && p.z > ALLEY.z && !!wall?.strike(1, 1.46),
     update(dt, p, say) {
-      const here = p.z > BEYOND; inn(p); const pub = roomAt(p.x, p.y, p.z)?.diagon;
+      const here = p.z > BEYOND; inn(p); const pub = roomAt(p.x, p.y, p.z)?.diagon; if (pub || here || (p.z > LINE_END && p.z < BEYOND && hypot(p.x - PUB.x, p.z - PUB.z) < 45)) summon(); if (pub) folk?.warm();
       // The first of it is made while the visitor is still in the pub. Whoever is in the yard already waits for nothing.
       if (!ready && (here || pub)) { if (here) { while (made < 2) next(); } next(); }
       root.visible = here; if (!here) { if (wall?.state === 2) wall.update(dt, 99, false); else if (wall?.state === 3) wall.update(dt, 99, false); was = false; return; }
       lampPower.value = burning(); lamplight(); const t = clock.value, back = p.z > ALLEY.z;
-      if (wall) { const d = hypot(p.x - ALLEY.x, p.z - ALLEY.z); wall.update(dt, d, back && d < 6.5); calls.push(...wall.calls.splice(0)); if (back && !wall.state && !was) { was = true; say(phone ? "Three up, two across  ·  Tap the brick" : "Three up, two across  ·  Click the brick, or press Q"); } if (wall.state === 2 && !said) { said = 1; say("Welcome to Diagon Alley"); } if (!wall.state) said = 0; }
+      if (wall) { const d = hypot(p.x - ALLEY.x, p.z - ALLEY.z); wall.update(dt, d, back && d < 6.5); calls.push(...wall.calls.splice(0)); if (back && !wall.state && !was) { was = true; say(phone ? "Three up, two across  ·  Tap the brick" : "Three up, two across  ·  Click the brick, or press Q"); } if (wall.state === 2 && !said) { said = 1; say("Welcome to Diagon Alley"); }
+      if (wall?.state === 1 && arch.open > 0.3 && !flourish) { flourish = true; calls.push({ kind: "wonder", x: p.x, y: p.y, z: p.z - 3 }); } else if (!wall?.state) flourish = false; if (!wall.state) said = 0; }
       for (const o of small) { const c = o.geometry.boundingSphere; o.visible = hypot(c.center.x - p.x, c.center.z - p.z) < c.radius + SEEN; }
       models.update(); for (const f of updates) f(dt, p, t);
       folk?.update(dt, p, say);
