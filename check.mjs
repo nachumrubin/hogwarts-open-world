@@ -351,9 +351,9 @@ async function check() {
         await walk(-298.2, -227.4); for (let k = 0; k <= 72; k++) { const a = 0.25 + k * Math.PI / 12; await walk(cx + Math.sin(a) * 1.65, cz + Math.cos(a) * 1.65); if (k === 24) out.nook = p.y > 484.8 && p.y < 485.6; } out.attic = p.y > 491.5; await walk(-298.4, -227); await walk(-298.5, -226.5); out.top = p.y > 491.5;
         Object.assign(p, { x: -296, z: -230.5, y: 481.72 }); await rest(3); await walk(-295.9, -234.2); await rest(8); out.pub = p.y < 40 && p.z < 0;
         await walk(-413.5, -214.4); await rest(3); await walk(-409.5, -214.4); await rest(5); out.back = p.y > 400;
-        Object.assign(p, { x: -701, z: 6630, y: 29 }); await rest(4); debug.fly(); await rest(4); out.broom = !!p.fly;
+        Object.assign(p, { x: -701, z: 6630, y: 29 }); await rest(4); debug.fly(); await rest(4); out.broom = !!p.fly; p.fly = false;
         } else {
-        Object.assign(p, { x: -400, z: -150, y: 31.72 }); await walk(-400, -160); await walk(-400, -163); await rest(200, () => school.all.find((r) => r.shop === "vaults").group); await rest(20);
+        Object.assign(p, { x: -400, z: -150, y: 31.72, fly: false }); await walk(-400, -160); await walk(-400, -163); await rest(200, () => school.all.find((r) => r.shop === "vaults").group); await rest(20);
         // Down: a long way, to a sudden stop. The door is shut until the goblin has been to it.
         const cave = school.all.find((r) => r.shop === "vaults"); await walk(-314, -109.3); await rest(2); out.cart = !!p.cart; await rest(160); cave.ride.k = 0.6; await rest(1200, () => !p.cart); out.vault = Math.abs(p.y - 315.7) < 0.6 && p.x < -400;
         await walk(-409, -201.5); await walk(-412, -200); out.shut = p.x > -414; await rest(700, () => cave.ride.melted); await rest(10); await walk(-417, -200); out.gold = p.x < -415.8;
