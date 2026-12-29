@@ -16,7 +16,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => min(
 const between = (a, b) => a + (b - a) * random(), angle = (a) => atan2(sin(a), cos(a));
 // Hinges of the jaw and neck in the model's rest pose.
 const JAW = [3.66, 5.98], NECK = [3.3, 5.41];
-const turnHead = `
+export const turnHead = `
   // The tail follows the body round a bend.
   {float s=max(0.,1.8-place.z);place.x+=bow*s*s*.5;}
   {float j=jaw*regard.z,c=cos(j),s=sin(j);vec2 q=place.yz-vec2(${JAW});place.yz=vec2(q.x*c-q.y*s,q.x*s+q.y*c)+vec2(${JAW});}
@@ -25,7 +25,7 @@ const turnHead = `
   }`;
 
 // Sprites that drift, grow and fade: fire, smoke and sparks.
-function wisp() {
+export function wisp() {
   // Ragged on purpose: round sprites read as balls of light, never as flame.
   return paint(128, 128, (g) => {
     seeded(515, () => {
@@ -39,7 +39,7 @@ function wisp() {
     });
   });
 }
-function puffs(root, count, additive, map = glowTexture(), alpha = "r") {
+export function puffs(root, count, additive, map = glowTexture(), alpha = "r") {
   const g = new T.BufferGeometry(), at = new Float32Array(count * 3), tone = new Float32Array(count * 4), size = new Float32Array(count);
   g.setAttribute("position", new T.BufferAttribute(at, 3));
   g.setAttribute("tone", new T.BufferAttribute(tone, 4));

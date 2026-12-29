@@ -600,6 +600,14 @@ export function ambience() {
       const w = pos.far ? 0.42 * smooth(260, 60, d) : (pos.soft ? 0.4 : 1) * v, n = pos.soft ? 1 : 2 + Math.floor(Math.random() * 3);
       for (let j = 0; j < n; j++) { const f = 300 + Math.random() * 90; rasp(f, 0.13, 0.5 * w, pan, j * 0.31); rasp(f * 1.42, 0.17, 0.62 * w, pan, j * 0.31 + 0.11); }
       if (!pos.far && !pos.soft) for (let j = 0; j < 12; j++) puff(360 + Math.random() * 200, 0.16, 0.42 * v, pan, 0.2 + j * 0.12, 0.8, 0.03);
+    } else if (kind === "rail") {
+      rasp(190 + Math.random() * 60, 0.05, 0.1 * v, pan, 0); puff(420, 0.09, 0.34 * v, pan, 0, 1.4, 0.004); note(1250 + Math.random() * 240, 0.12, 0.012 * v, 0.6, 0.01, pan, 0.003);
+    } else if (kind === "stones") {
+      // Three hundred bricks, each finding its place.
+      for (let j = 0; j < 46; j++) { const at = 0.25 + 2.7 * (j / 46) ** 0.85 + Math.random() * 0.06, g = Math.sin(Math.min(1, (j + 4) / 46) * 3.1); puff(620 + Math.random() * 900, 0.05, 0.34 * v * (0.3 + g), pan, at, 2.4, 0.003); if (j % 3 === 0) { rasp(130 + Math.random() * 90, 0.16, 0.16 * v * (0.3 + g), pan, at); note(150 + Math.random() * 60, 0.1, 0.1 * v, 0.5, at, pan, 0.004); } }
+      puff(150, 2.6, 0.5 * v, pan, 0.4, 0.9, 0.5);
+    } else if (kind === "splash") {
+      puff(1400, 1.1, 0.9 * v, pan, 0, 0.7, 0.05); puff(420, 1.4, 0.7 * v, pan, 0.05, 0.8, 0.06);
     } else if (kind === "growl") {
       for (let j = 0; j < 7; j++) puff(74 + Math.random() * 26, 0.6, 0.9 * v, pan, j * 0.3, 3, 0.2);
       for (let j = 0; j < 26; j++) puff(150 + Math.random() * 60, 0.07, 0.6 * v * sin((j / 26) * 3.14), pan, j * 0.082, 4, 0.01);

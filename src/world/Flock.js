@@ -62,8 +62,8 @@ const head = `attribute vec4 joint;attribute vec4 weight;attribute float part;at
 // Those too big to step over. There is one of each.
 const GIRTH = { hound: 0.35, werewolf: 0.5, dragon: 2.2 };
 const object = new T.Object3D();
-// options: room, key (for a second look), near (metres for each step in detail), far, shadow, material, bend (GLSL).
-export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow = false, material, vertex = "", rest = "", bend = "", fragment = "", fragmentHead = "", glow = "", prepare, uniforms = {}, dark = 0.6 } = {}) {
+// options: room, key (for a second look), own (a second lot of the same animal elsewhere), near (metres for each step in detail), far, shadow, material, bend (GLSL).
+export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow = false, material, vertex = "", rest = "", bend = "", fragment = "", fragmentHead = "", glow = "", prepare, uniforms = {}, dark = 0.6, own = false } = {}) {
   const root = new T.Group(), drawn = [];
   root.name = id + " flock";
   scene.add(root);
@@ -115,6 +115,7 @@ export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow =
     out[at + 3] = blend;
   }
   function dress(data) {
+    if (own) data = { ...data, shapes: data.shapes.map((g) => { const c = new T.BufferGeometry(); c.setIndex(g.index); for (const n of ["position", "normal", "uv", "weight", "part", "joint"]) c.setAttribute(n, g.attributes[n]); return c; }) };
     const { map, normalMap, emissiveMap, bones, shapes, meta } = data;
     const look = new T.MeshStandardMaterial({ map, normalMap, roughness: 0.82, metalness: 0, alphaTest: meta.cut ? 0.42 : 0, side: meta.cut ? T.DoubleSide : T.FrontSide,
       ...(emissiveMap ? { emissiveMap, emissive: 0xffffff } : {}), ...material });

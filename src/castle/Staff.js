@@ -32,6 +32,23 @@ export const STAFF = {
   puddifoot: { name: "Madam Puddifoot", file: "granny", scale: 1, coat: 0xb0527a, eyes: "blue", says: ["“Come in, my dears! A table for two?”"] },
   aberforth: { name: "Aberforth", file: "aberforth", scale: 1, eyes: "blue", says: ["“What?”"] },
   inkpen: { name: "Miss Dorothea Inkpen, the librarian", file: "villager", scale: 0.98, coat: 0x3a4a3c, eyes: "blue", says: ["“Whisper. Some of the books are asleep.”", "“Due back on Thursday. Which Thursday is on the card.”"] },
+  // Diagon Alley.
+  tom: { name: "Tom, the landlord", file: "aberforth", scale: 0.97, coat: 0x4a3626, eyes: "brown", says: ["“Welcome to the Leaky Cauldron.”"] },
+  ollivander: { name: "Mr Ollivander", file: "stargazer", scale: 0.97, coat: 0x4a4438, eyes: "grey", says: ["“I wondered when I should be seeing you.”"] },
+  blotts: { name: "The bookseller", file: "monk", scale: 0.97, coat: 0x5a2a20, eyes: "brown", says: ["“Welcome to Flourish and Blotts!”"] },
+  malkin: { name: "Madam Malkin", file: "rosmerta", scale: 0.94, coat: 0x7a5a9a, eyes: "blue", says: ["“Hogwarts, dear?”"] },
+  eeylop: { name: "The owl keeper", file: "herbwife", scale: 1, coat: 0x4a4a44, eyes: "hazel", says: ["“Softly, please.”"] },
+  scales: { name: "The witch at the Menagerie", file: "witchmother", scale: 1, coat: 0x2a2a2c, eyes: "brown", says: ["“If it’s humming, it’s happy.”"] },
+  keen: { name: "The broom seller", file: "player1", scale: 1, eyes: "blue", says: ["“Yes. That’s the one.”"] },
+  slug: { name: "Mr Jiggers", file: "potioneer", scale: 0.97, coat: 0x3f4a2c, eyes: "hazel", says: ["“What are you brewing?”"] },
+  potage: { name: "Madam Potage’s nephew", file: "shopkeeper", scale: 1.02, coat: 0x6a4028, eyes: "brown", says: ["“Self-stirring, or do you like the exercise?”"] },
+  fortescue: { name: "Florean Fortescue", file: "shopkeeper", scale: 1, coat: 0xb8a088, eyes: "green", says: ["“Good day! Sit in the sun.”"] },
+  japes: { name: "Mr Japes", file: "charmwright", scale: 0.97, coat: 0xa8701c, eyes: "blue", says: ["“Stand back a bit. A bit more.”"] },
+  fred: { name: "Fred", file: "duellist", scale: 1, coat: 0x8a3a9a, eyes: "brown", says: ["“Touch everything!”"] },
+  george: { name: "George", file: "duellist", scale: 1, coat: 0xc8601c, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
+  borgin: { name: "Mr Borgin", file: "aberforth", scale: 0.94, coat: 0x23261f, eyes: "grey", says: ["“Can I help you? No? Then do not touch.”"] },
+  griphook: { name: "Griphook", file: "stargazer", scale: 0.62, coat: 0x6a1c1c, eyes: "brown", says: ["“You have your key, I suppose?”"] },
+  teller: { name: "The goblin at the counter", file: "monk", scale: 0.62, coat: 0x23262c, eyes: "brown", says: ["“Next.”"] },
 };
 
 const dressed = new Map();

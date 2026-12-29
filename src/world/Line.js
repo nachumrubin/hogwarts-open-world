@@ -2,6 +2,7 @@
 // piece at a time while the train is still in the first tunnel, and only drawn from there on.
 import * as T from "three";
 import { burning } from "../air";
+import { BEYOND } from "./AlleyLand";
 import { scene, camera, clock, day, lampPower, artPath, flush, rock, slate, stone, brick, ball, cyl, box, rod, plane, plain, lit } from "../kit";
 import { seeded, rand, range, pick } from "../land";
 import { firCrown, oakCrown, heath, meadowGrass, boulder } from "../nature";
@@ -270,7 +271,7 @@ export function line() {
     build(all) { if (whole) return; do if (!next()) { whole = true; break; } while (all); },
     update(dt, p) {
       const z = camera.position.z;
-      root.visible = z > 1232;
+      root.visible = z > 1232 && z < BEYOND;
       if (!root.visible) return;
       lampPower.value = burning(); lightUp();
       for (const { g, from, to } of made) g.visible = z > from - 1150 && z < to + 1150;

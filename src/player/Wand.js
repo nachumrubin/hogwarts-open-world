@@ -151,7 +151,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
   const self = {
     state, dust,
     light(on = !state.lit) {
-      if (p.ride || p.watch) return;
+      if (p.aboard || p.watch) return;
       state.lit = on;
       audio.event(on ? "lumos" : "nox");
       say(on ? "Lumos" : "Nox");
@@ -159,7 +159,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
     },
     choose(i = state.spell + 1) { state.spell = ((i % SPELLS.length) + SPELLS.length) % SPELLS.length; say(SPELLS[state.spell].name); return SPELLS[state.spell]; },
     cast() {
-      if (p.ride || p.watch || clock.value - state.cast < 0.75) return;
+      if (p.aboard || p.watch || clock.value - state.cast < 0.75) return;
       state.cast = clock.value; pending = 0.24;
       const s = SPELLS[state.spell];
       audio.event("cast " + s.name);
@@ -197,7 +197,7 @@ float w=.5+.5*sin(r.y*9.+r.z*7.-clock*4.+sin(r.x*11.+clock));gl_FragColor=vec4(v
     },
     update(dt) {
       const t = clock.value;
-      if (p.ride || p.watch) state.lit = false;
+      if (p.aboard || p.watch) state.lit = false;
       if (state.raise < 0.02 || !stick.visible) state.tip.set(p.x + 0.3 * cos(p.yaw), p.y - 0.3, p.z + 0.3 * sin(p.yaw));
       if (pending !== null && (pending -= dt) <= 0) { pending = null; release(); }
       const L = glim.value[0], S = glim.value[1], shine = state.lit ? 1 : 0;

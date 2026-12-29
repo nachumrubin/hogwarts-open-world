@@ -214,7 +214,7 @@ export function broom() {
   const upright = new T.Quaternion(), away = new T.Quaternion(), probeArm = new T.Vector3(), glide = new T.Vector3();
   let last = new T.Vector3(1e9, 0, 0);
   return (p, side, speed, dt, wand, saddled) => {
-    const active = !p.watch && !p.ride, t = clock.value;
+    const active = !p.watch && !p.aboard, t = clock.value;
     if (!player && !loading && t >= retry) load();
     // Travel by map should not glide, fade or finish a half-made dismount.
     const jumped = Math.hypot(p.x - last.x, p.z - last.z) > 12 + Math.abs(speed) * dt * 2;

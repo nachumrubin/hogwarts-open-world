@@ -1,3 +1,4 @@
+import { ALLEY, BEYOND, KNOCK, TOP, YARD, crook, edge, mouth } from "./world/AlleyLand";
 import { END, TRACK, south } from "./world/LineLand";
 import { season } from "./season";
 import "./style.css";
@@ -153,6 +154,8 @@ function mapDraw(g, x, z, r, p) {
     const k = w / (2 * r), to = (u, v) => [(TRACK + u - x + r) * k, (END + v - z + r) * k];
     const slab = (c, a, b, t, d) => { g.fillStyle = c; g.fillRect(...to(a, t), (b - a) * k, (d - t) * k); };
     slab("#6b6559", 24, 100, 34, 50); slab("#b9ab87", 38, 82, -112, 34); slab("#b9ab87", -14, 8, -112, 16); slab("#8a7f68", 59.2, 60.8, -106, -12);
+    // The Alley is on no Muggle map, but it is on this one.
+    if (z > BEYOND) { const at = (u, s) => [(ALLEY.x + u - x + r) * k, (ALLEY.z - s - z + r) * k], line = (list) => list.forEach(([u, s], i) => g[i ? "lineTo" : "moveTo"](...at(u, s))), run = Array.from({ length: 45 }, (_, i) => i * 3); g.fillStyle = "#b9ab87"; g.beginPath(); line([...run.map((s) => [edge(-1, s), s]), ...run.reverse().map((s) => [edge(1, s), s])]); g.fill(); g.lineJoin = "round"; g.strokeStyle = "#7f7665"; g.lineWidth = KNOCK.half * 2 * k; g.beginPath(); line(Array.from({ length: 12 }, (_, i) => [mouth + i * 4, crook(i * 4)])); g.stroke(); g.fillStyle = "#8a7f68"; g.fillRect(...at(-YARD.half, 0), YARD.half * 2 * k, YARD.deep * k); g.fillStyle = "#f0eadc"; g.fillRect(...at(-9, TOP + 14), 18 * k, 13 * k); }
     g.strokeStyle = "#332e27"; g.lineWidth = 7; g.setLineDash([9, 6]); for (const [u, a, b] of [[0, -4000, 0], [52, -360, 0], [68, -360, 0]]) { g.beginPath(); g.moveTo(...to(u, a)); g.lineTo(...to(u, b)); g.stroke(); } g.setLineDash([]);
   }
   g.drawImage(full, 1250+x-r,1250+z-r, r * 2, r * 2, 0, 0, w, w);
@@ -386,7 +389,7 @@ export function hud(p, travel, fly, sound, quality) {
         ? "Night"
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
-    tell("#boost", "hidden", p.ride || p.watch);
+    tell("#boost", "hidden", p.aboard || p.watch);
     tell("#boostName", "textContent", p.fly ? "Boost" : p.beak ? "Gallop" : p.swimming ? "Swim" : "Run");
     tell("#rise", "show", p.fly || p.swimming || p.beak ? "" : "none");
     tell("#sink", "show", p.fly || p.swimming ? "" : "none");

@@ -22,7 +22,7 @@ const BRIGHT = [0xc8283c, 0xe0a020, 0x2f9a4c, 0x2f6cc4, 0xd0589c, 0xdc6a1c, 0x80
 const MODELS = new Set("jar lollipops frog fudge bottle butterbeer cask stool round teatable teapot teacup quill ink scrolls robe cloth parcel letters perch armillary top radio gadget box_ rocket bombs till scales books".split(" "));
 // How wide a place a model needs on a shelf, where that is not what its drawing needed.
 const WIDE = { lollipops: 0.42, bottle: 0.4, cloth: 0.5, parcel: 0.62, radio: 0.36, gadget: 0.64, armillary: 0.42, top: 0.21, box_: 0.32, rocket: 0.42, bombs: 0.17, books: 0.38, scales: 0.52, teacup: 0.16, quill: 0.28, letters: 0.22, hat: 0.46 };
-const goods = {
+export const goods = {
   jar(m, c = one(BRIGHT)) { m.tube("cloth", c, 0, 0.01, 0, 0.07, 0.17, 9).lathe("crystal", 0xffffff, 0, 0, 0, [[0.08, 0], [0.086, 0.03], [0.086, 0.18], [0.06, 0.215]], 10).tube("gilt", BRASS, 0, 0.215, 0, 0.066, 0.03, 10); for (let i = 0; i < 7; i++) m.ball("cloth", c, 0.045 * sin(i * 2.4), 0.18, 0.045 * cos(i * 2.4), 0.045, 0.045, 0.045, 5); },
   lollipops(m) { m.tube("cloth", 0xe8dcc8, 0, 0, 0, 0.09, 0.2, 10, 0.11); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = i ? 0.09 : 0, x = sin(a) * r, z = cos(a) * r; m.beam("cloth", 0xf2ead8, [x * 0.5, 0.1, z * 0.5], [x * 1.5, 0.46, z * 1.5], 0.012); m.at(x * 1.5, 0.5, z * 1.5, a * 0.3, () => m.ball("cloth", BRIGHT[i], 0, 0, 0, 0.12, 0.12, 0.035, 10).ball("cloth", 0xf6ead8, 0, 0, 0, 0.06, 0.06, 0.042, 8)); } },
   frog(m) { const c = 0x5a2d14; m.ball("gilt", c, 0, 0.045, 0, 0.08, 0.075, 0.11).ball("gilt", c, 0, 0.075, 0.045, 0.07, 0.055, 0.07); for (const e of [-1, 1]) m.ball("gilt", c, e * 0.022, 0.1, 0.05, 0.024).ball("gilt", c, e * 0.045, 0.03, -0.03, 0.035, 0.05, 0.085); },
@@ -58,7 +58,7 @@ const goods = {
   scales(m) { m.lathe("gilt", BRASS, 0, 0, 0, [[0.1, 0], [0.09, 0.03], [0.015, 0.05], [0.012, 0.36]], 10).beam("gilt", BRASS, [-0.2, 0.36, 0], [0.2, 0.33, 0], 0.014); for (const [x, y] of [[-0.2, 0.36], [0.2, 0.33]]) { m.lathe("gilt", BRASS, x, y - 0.24, 0, [[0, 0], [0.05, 0.004], [0.08, 0.03]], 10); for (const e of [-1, 1]) m.beam("gilt", BRASS, [x, y, 0], [x + e * 0.075, y - 0.21, 0], 0.005); } },
   books(m) { let y = 0; for (let i = 0; i < 5; i++) { const h = chance(0.03, 0.06); m.at(0, y + h / 2, 0, chance(-0.3, 0.3), () => m.box("cloth", one([0x7a1f24, 0x1f4a3a, 0x24366e, 0x6b4420, 0x4a2660]), 0, 0, 0, 0.26, h, 0.19).box("cloth", 0xe0d2ac, 0.005, 0, 0.004, 0.255, h * 0.7, 0.19)); y += h; } },
 };
-const put = (m, kind, ...more) => {
+export const put = (m, kind, ...more) => {
   if (!goods[kind]) return m.stand(kind);
   if (!MODELS.has(kind) || (kind === "jar" && more[0])) return goods[kind](m, ...more);
   if (kind === "round") { const k = (more[0] ?? 0.62) / 0.47; return m.at(0, 0, 0, 0, () => m.stand(kind), V(k, 0.99, k)); }
@@ -122,30 +122,32 @@ function framed(m, w, h, back, draw) { m.box("gilt", 0x8a6428, 0, 0, 0, w + 0.12
 // ---- A room --------------------------------------------------------------
 // The door is in the south wall at `door`, the shop window beside it at `win`.
 const all = [];
-function premises(id, place, W, D, H, { door = -1, win = 1.5, wide = 2.4, walls = ["plain", 0xe0cca8], studs = true, painted = false, dado, floor = ["planks", 0xfff0e0], beams = 0xe8d0b8, ceiling = 0xf0dcc4, gloom = [0.17, 0.125, 0.085], light = 7 } = {}) {
-  const X = -415 + 24 * all.length, Z = -238, x0 = X - W, x1 = X + W, z0 = Z - D, z1 = Z + D;
-  const room = new Room(SHOPS[id].title, { place, lo: [x0, Y, z0], hi: [x1, Y + H, z1], sees: [], open: () => false, gloom });
+function premises(id, place, W, D, H, { door = -1, win = 1.5, wide = 2.4, walls = ["plain", 0xe0cca8], studs = true, painted = false, dado, floor = ["planks", 0xfff0e0], beams = 0xe8d0b8, ceiling = 0xf0dcc4, gloom = [0.17, 0.125, 0.085], light = 7, title = SHOPS[id].title, at = [-415 + 24 * all.length, -238], north = null, list = all } = {}) {
+  const [X, Z] = at, x0 = X - W, x1 = X + W, z0 = Z - D, z1 = Z + D;
+  const room = new Room(title, { place, lo: [x0, Y, z0], hi: [x1, Y + H, z1], sees: [], open: () => false, gloom });
   Object.assign(room, { free: true, shop: id, X, Z, W, D, H, x0, x1, z0, z1, u: (a) => X + a, v: (a) => Z + a, door: [X + door, z1 - 0.62] });
   const { m } = room, sill = 0.85, tall = 1.55, holes = [{ at: X + door, y: Y, w: 1.16, h: 2.2, deep: 0.3, arch: false }];
   if (wide) holes.push({ at: X + win, y: Y + sill, w: wide, h: tall, deep: 0.45, arch: false });
-  m.chamber(...walls, x0, x1, z0, z1, Y, Y + H, { s: holes });
+  m.chamber(...walls, x0, x1, z0, z1, Y, Y + H, { s: holes, ...(north !== null && { n: [{ at: X + north, y: Y, w: 1.16, h: 2.2, deep: 0.3, arch: false }] }) });
   m.slab(...floor, x0 - 0.5, x1 + 0.5, Y - 0.2, Y, z0 - 0.3, z1 + 0.5, "dlrbf").slab("planks", ceiling, x0, x1, Y + H, Y + H + 0.1, z0, z1, "ulrbf");
   if (beams) { const n = Math.round(W * 2 / 1.5); for (let i = 0; i <= n; i++) m.beam("timber", beams, [x0 + 0.1 + (i / n) * (W * 2 - 0.2), Y + H - 0.12, z0], [x0 + 0.1 + (i / n) * (W * 2 - 0.2), Y + H - 0.12, z1], 0.19, 0.24); m.beam("timber", beams, [x0, Y + H - 0.3, Z], [x1, Y + H - 0.3, Z], 0.24, 0.26); }
   // Posts in the plaster, clear of the door and window.
   if (studs) {
     const post = (x, z, nx, nz) => m.box(beams === false ? "oak" : "timber", beams, x + nx * 0.03, Y + H / 2, z + nz * 0.03, nx ? 0.1 : 0.17, H, nx ? 0.17 : 0.1, "du");
     const a = Math.round(W * 2 / 2.1), b = Math.round(D * 2 / 2.1);
-    for (let i = 0; i <= a; i++) { const x = -W + (i / a) * W * 2; post(X + x, z0, 0, 1); if (abs(x - door) > 0.9 && (!wide || abs(x - win) > wide / 2 + 0.2)) post(X + x, z1, 0, -1); }
+    for (let i = 0; i <= a; i++) { const x = -W + (i / a) * W * 2; if (north === null || abs(x - north) > 0.9) post(X + x, z0, 0, 1); if (abs(x - door) > 0.9 && (!wide || abs(x - win) > wide / 2 + 0.2)) post(X + x, z1, 0, -1); }
     for (let i = 0; i <= b; i++) for (const e of [-1, 1]) post(X + e * W, z0 + (i / b) * D * 2, -e, 0);
     for (const y of [H * 0.62]) for (const e of [-1, 1]) m.box("timber", beams, X + e * (W - 0.02), Y + y, Z, 0.09, 0.14, D * 2).box("timber", beams, X, Y + y, z0 + 0.02, e > 0 ? W * 2 : 0.01, 0.14, 0.09);
   }
   // Panels to the elbow.
   if (dado) {
     const strip = (ax, az, bx, bz, nx, nz) => m.slab(painted ? "plain" : "panel", dado, min(ax, bx) - 0.03 * abs(nx), max(ax, bx) + 0.03 * abs(nx), Y, Y + 0.95, min(az, bz) - 0.03 * abs(nz), max(az, bz) + 0.03 * abs(nz), "d").beam(painted ? "plain" : "oak", dado, [ax + nx * 0.03, Y + 0.97, az + nz * 0.03], [bx + nx * 0.03, Y + 0.97, bz + nz * 0.03], 0.1, 0.06);
-    strip(x0, z0, x1, z0, 0, 1); strip(x0, z0, x0, z1, 1, 0); strip(x1, z0, x1, z1, -1, 0);
+    if (north === null) strip(x0, z0, x1, z0, 0, 1); else { strip(x0, z0, X + north - 0.7, z0, 0, 1); strip(X + north + 0.7, z0, x1, z0, 0, 1); } strip(x0, z0, x0, z1, 1, 0); strip(x1, z0, x1, z1, -1, 0);
   }
-  m.at(X + door, Y, z1 + 0.22, PI, () => { for (let i = 0; i < 4; i++) m.box("planks", 0xa07c60, -0.435 + i * 0.29, 1.1, 0, 0.28, 2.2, 0.06); for (const y of [0.4, 1.75]) m.box("plain", IRON, 0, y, 0.04, 1, 0.07, 0.02); m.ball("gilt", BRASS, 0.44, 1.05, 0.07, 0.07); });
-  for (const e of [-1, 1]) m.box("timber", beams || OAK, X + door + e * 0.66, Y + 1.1, z1 - 0.02, 0.16, 2.2, 0.12); m.box("timber", beams || OAK, X + door, Y + 2.29, z1 - 0.02, 1.5, 0.2, 0.14);
+  for (const [dx, z, yaw] of [[door, z1, PI], ...(north === null ? [] : [[north, z0, 0]])]) m.at(X + dx, Y, z, yaw, () => {
+    m.at(0, 0, -0.22, 0, () => { for (let i = 0; i < 4; i++) m.box("planks", 0xa07c60, -0.435 + i * 0.29, 1.1, 0, 0.28, 2.2, 0.06); for (const y of [0.4, 1.75]) m.box("plain", IRON, 0, y, 0.04, 1, 0.07, 0.02); m.ball("gilt", BRASS, 0.44, 1.05, 0.07, 0.07); });
+    for (const e of [-1, 1]) m.box("timber", beams || OAK, e * 0.66, 1.1, 0.02, 0.16, 2.2, 0.12); m.box("timber", beams || OAK, 0, 2.29, 0.02, 1.5, 0.2, 0.14);
+  });
   m.at(X + door, Y, z1 - 0.8, 0, () => rug(m, 1.1, 0.7, 0x5a4630, 0x3a2c1e));
   if (wide) m.at(X + win, Y + sill, z1 + 0.4, PI, () => {
     // The bay: panes between bars, and a deep sill.
@@ -161,7 +163,7 @@ function premises(id, place, W, D, H, { door = -1, win = 1.5, wide = 2.4, walls 
   // Someone on a chair beside a table at (x, z), `a` round it.
   room.guest = (id, x, z, a, r = 0.86, house = "Gryffindor") => { const X = x + sin(a) * r, Z = z + cos(a) * r; m.at(X, Y, Z, a + PI, () => chair(m, 1.05, r_.seats)); solidAt(X, Y, Z, 0.45, 0.9, 0.45, a + PI); if (id !== null) room.sit.push({ id, house, x: X, y: Y - 0.01, z: Z, yaw: a + PI }); };
   room.shopper = (id, x, z, yaw, house = "Hufflepuff") => room.sit.push({ id, house, x, y: Y, z, yaw, stand: true });
-  all.push(room);
+  list.push(room);
   return room;
 }
 
@@ -438,3 +440,4 @@ export function shopDoors() {
     warp([x, height(x, z), z, lot.yaw], [r.door[0], Y, r.door[1], PI], `${title}  ·  ${LINES[r.shop]}`, "Hogsmeade");
   }
 }
+export { Y, one, chance, tone, shelves, stock, counter, lantern, hearth, framed, premises, frogs, floating, writing, tape };

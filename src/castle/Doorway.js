@@ -30,7 +30,8 @@ export function doorway(room, beyond, x, y, z, yaw, w = 2.4, h = 4, colour) {
   room.updates.push(update); beyond.updates.push(update);
 }
 
-// Steps from one place to another. Each end is [x, y, z, yaw]: where you walk in, and which way you face on coming out there.
+// Steps from one place to another. Each end is [x, y, z, yaw]: where you walk in, and which way you face on coming out there,
+// and, if it is not the usual, how far out.
 const warps = [];
 // `may(end)`: whether the way is open from that end just now.
 export function warp(a, b, there, back, may) { warps.push({ ends: [a, b], says: [there, back], armed: true, may }); }
@@ -38,10 +39,10 @@ export function stepThrough(p) {
   for (const w of warps) {
     const near = w.ends.findIndex(([x, y, z]) => abs(p.y - EYE - y) < 1.5 && hypot(p.x - x, p.z - z) < 1.15);
     if (near < 0) { if (!w.ends.some(([x, y, z]) => abs(p.y - EYE - y) < 2 && hypot(p.x - x, p.z - z) < 1.27)) w.armed = true; continue; }
-    if (!w.armed || p.fly || (w.may && !w.may(near))) continue;
+    if (!w.armed || p.fly || (w.may && !w.may(near, p))) continue;
     w.armed = false;
-    const [x, y, z, yaw] = w.ends[1 - near];
-    p.x = x + sin(yaw) * 1.3; p.z = z + cos(yaw) * 1.3; p.y = y + EYE; p.yaw = PI - yaw;
+    const [x, y, z, yaw, out = 1.3] = w.ends[1 - near];
+    p.x = x + sin(yaw) * out; p.z = z + cos(yaw) * out; p.y = y + EYE; p.yaw = PI - yaw;
     return w.says[near];
   }
 }
