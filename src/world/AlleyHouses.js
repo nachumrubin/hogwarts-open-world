@@ -88,7 +88,7 @@ export function materials() {
   if (made) return made;
   const pic = (k) => { const t = texture(k); t.anisotropy = 6; return t; };
   const bump = (k) => { const t = new T.TextureLoader().load(import.meta.env.BASE_URL + "art/alley/" + k + ".jpg"); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t; };
-  const of = (map, gain, normalMap, strength = 1) => deep(new T.MeshLambertMaterial({ map: pic(map), normalMap, normalScale: normalMap && new T.Vector2(strength, strength), vertexColors: true, color: new T.Color(gain, gain, gain) }), { key: normalMap ? "n" : "" });
+  const of = (map, gain, normalMap, strength = 1) => deep(new T.MeshLambertMaterial({ map: pic(map), ...(normalMap && { normalMap, normalScale: new T.Vector2(strength, strength) }), vertexColors: true, color: new T.Color(gain, gain, gain) }), { key: normalMap ? "n" : "" });
   const board = drawBoards(), panes = [drawPanes(false), drawPanes(true)], sign = drawPictures(); board.anisotropy = sign.anisotropy = 8;
   // White marble: the same stone with the honey taken out of it.
   const snow = deep(new T.MeshLambertMaterial({ map: pic("castle/marble"), normalMap: relief("marble"), normalScale: new T.Vector2(0.3, 0.3), vertexColors: true }), { key: "n" }); snow.color.setRGB(1.75, 2.24, 3.7);

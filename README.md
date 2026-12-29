@@ -28,6 +28,7 @@ So that is what this is. Nobody tells you where to go. Pick a direction and see 
 | **The Quidditch pitch** | Watch a house match from the grass, or fly beside the players |
 | **Hagrid's hut** | Hagrid and Fang are at home, and the pumpkins are doing well |
 | **King's Cross** | Take the Hogwarts Express between London and Hogsmeade |
+| **Diagon Alley** | Find the Leaky Cauldron in the street outside King's Cross, go through to the yard, and tap the right brick. Twelve shops to walk into, Knockturn Alley, and a goblin's cart down to the vaults under Gringotts |
 
 Fly a broom, bow to Buckbeak and ride him if he lets you, cast spells, and stay for the seasons, the weather and the night.
 

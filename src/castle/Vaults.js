@@ -126,7 +126,7 @@ function crystals(m, r) { for (const [x, z] of [[-342, -184], [-378, -196], [-35
 function machinery(r) {
   const extra = (o) => (r.extras.push(o), o), solid = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: 0.6, ...o });
   // The cart, built by goblins for goblins.
-  cart = extra(new T.Group()); { const iron = solid(0x4a4642, { metalness: 0.35 }), wood = solid(0x6a4630), brass = solid(0xb98a34, { metalness: 0.6, roughness: 0.35 }), box = (mat, x, y, z, w, h, d, rx = 0, rz = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); cart.add(o); return o; };
+  cart = extra(new T.Group()); cart.name = "Goblin cart"; { const iron = solid(0x4a4642, { metalness: 0.35 }), wood = solid(0x6a4630), brass = solid(0xb98a34, { metalness: 0.6, roughness: 0.35 }), box = (mat, x, y, z, w, h, d, rx = 0, rz = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); cart.add(o); return o; };
     box(wood, 0, 0.3, 0, 0.92, 0.07, 1.9); for (const e of [-1, 1]) { for (let j = 0; j < 3; j++) box(wood, e * (0.47 + j * 0.03), 0.42 + j * 0.17, 0, 0.05, 0.16, 1.9, 0, -e * 0.16); box(iron, e * 0.55, 0.88, 0, 0.06, 0.05, 1.98); for (const z of [-0.8, 0, 0.8]) box(iron, e * 0.53, 0.58, z, 0.05, 0.6, 0.08, 0, -e * 0.16); }
     for (const e of [-1, 1]) { for (let j = 0; j < 3; j++) box(wood, 0, 0.42 + j * 0.17, e * (0.95 + j * 0.03), 0.98 + j * 0.05, 0.16, 0.05, e * 0.16); box(iron, 0, 0.88, e * 1.03, 1.14, 0.05, 0.06); } box(wood, 0, 0.55, -0.35, 0.86, 0.06, 0.34); box(wood, 0, 0.5, 0.55, 0.8, 0.06, 0.3); box(brass, 0, 0.72, 1.08, 0.24, 0.24, 0.05);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { const w = new T.Mesh(new T.CylinderGeometry(0.17, 0.17, 0.08, 16).rotateZ(PI / 2), iron); w.position.set(a * 0.36, 0.15, b * 0.62); cart.add(w); (cart.wheels ??= []).push(w); }
@@ -134,12 +134,12 @@ function machinery(r) {
   let driver, asked = false;
   // The door of the vault: it swings when a goblin has stroked it, or near enough.
   const leaf = extra(new T.Group()), bar = gate(wall(-414.6, VAULT.z, 0.5, 2.6, VAULT.y - 1, VAULT.y + 3, 0)); { const a = solid(0x4a4744, { metalness: 0.4 }), b = solid(0xa88a50, { metalness: 0.6, roughness: 0.35 }), disc = new T.Mesh(new T.CylinderGeometry(1.36, 1.36, 0.2, 40).rotateZ(PI / 2), a), ring = new T.Mesh(new T.TorusGeometry(1.1, 0.07, 8, 40).rotateY(PI / 2), b), hub = new T.Mesh(new T.CylinderGeometry(0.3, 0.36, 0.2, 20).rotateZ(PI / 2), b); disc.position.set(0, 1.42, 1.3); ring.position.set(0.12, 1.42, 1.3); hub.position.set(0.16, 1.42, 1.3); leaf.add(disc, ring, hub); for (let i = 0; i < 6; i++) { const o = new T.Mesh(new T.BoxGeometry(0.08, 1.9, 0.09), b); o.position.set(0.12, 1.42, 1.3); o.rotation.x = i * PI / 6; leaf.add(o); } leaf.position.set(-414.15, VAULT.y, VAULT.z - 1.3); }
-  let swing = 0;
+  leaf.name = "Vault leaf"; let swing = 0;
   // Water that comes down across the line and washes away every enchantment.
   const f = rail.getPointAt(FALL), t = rail.getTangentAt(FALL), fall = extra(new T.Mesh(new T.CylinderGeometry(3.2, 3.6, 20, 24, 1, true, -0.9, 1.8), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { clock }, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `uniform float clock;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     void main(){float a=n(vec2(u.x*46.,u.y*5.+clock*3.2)),b=n(vec2(u.x*17.+3.,u.y*3.+clock*2.4));float k=smoothstep(.35,.95,a*.6+b*.55);float e=smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x);gl_FragColor=vec4(mix(vec3(.12,.24,.34),vec3(.72,.86,.95),k),(.3+.55*k)*e);
     #include <colorspace_fragment>
-    }` }))); fall.position.set(f.x + t.x * 3.2, 14, f.z + t.z * 3.2); fall.rotation.y = atan2(-t.x, -t.z); fall.renderOrder = 6;
+    }` }))); fall.position.set(f.x + t.x * 3.2, 14, f.z + t.z * 3.2); fall.rotation.y = atan2(-t.x, -t.z); fall.renderOrder = 6; fall.name = "Thief’s Downfall";
   // Still water in the low places.
   const pool = extra(new T.Mesh(new T.PlaneGeometry(C.x1 - C.x0, C.z1 - C.z0).rotateX(-PI / 2), new T.ShaderMaterial({ uniforms: { clock }, vertexShader: "varying vec3 w;void main(){w=position+vec3(-363.,0.,-212.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `uniform float clock;varying vec3 w;void main(){vec3 v=normalize(cameraPosition-vec3(w.x,4.1,w.z));vec2 q=w.xz;float a=sin(q.x*3.1+clock*1.1)+sin(q.y*4.3-clock*.9)+sin((q.x+q.y)*2.2+clock*.7);float g=pow(max(0.,a*.33),6.);float f=pow(1.-max(0.,v.y),3.);gl_FragColor=vec4(vec3(.002,.006,.009)+vec3(.014,.034,.048)*f+vec3(.3,.42,.45)*g*(.06+.5*f),1.);
     #include <colorspace_fragment>
@@ -179,10 +179,10 @@ function place() {
 export function cartRide(dt, p) {
   if (!room?.group || p.y > 29) { if (p.cart && p.y > 29) p.cart = false; return; }
   const end = ride.k > 0.5; if (!ride.on) {
-    const out = hypot(p.x - cart.position.x, p.z - cart.position.z); if (out > 3) ride.armed = true;
+    const out = hypot(p.x - cart.position.x, p.z - cart.position.z); if (out > 3.2) ride.armed = true;
     // It comes round to wherever somebody is waiting.
     const wantEnd = p.y < 12; if (wantEnd !== end && !p.cart) { ride.k = wantEnd ? 1 : 0; ride.back = wantEnd; place(); ride.armed = false; }
-    if (ride.armed && out < 2 && !p.fly) { ride.on = 1; ride.v = 0; ride.back = end; ride.wait = 1.4; ride.fell = ride.k; p.cart = true; place(); p.yaw = PI - cart.rotation.y; p.pitch = -0.04; ride.yaw = cart.rotation.y; room.say = end ? "Hold tight  ·  Back to the surface" : "“Sit down. Keep your arms in.”  ·  Look about you as you go"; speak("griphook", "talk", cart.position, 1, 0); }
+    if (ride.armed && out < 2.35 && !p.fly) { ride.on = 1; ride.v = 0; ride.back = end; ride.wait = 1.4; ride.fell = ride.k; p.cart = true; place(); p.yaw = PI - cart.rotation.y; p.pitch = -0.04; ride.yaw = cart.rotation.y; room.say = end ? "Hold tight  ·  Back to the surface" : "“Sit down. Keep your arms in.”  ·  Look about you as you go"; speak("griphook", "talk", cart.position, 1, 0); }
   }
   if (!ride.on) return;
   if ((ride.wait -= dt) < 0) {

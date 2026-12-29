@@ -48,7 +48,7 @@ export function brickArch(root) {
   wall.castShadow = wall.receiveShadow = plug.receiveShadow = true;
   const g = new T.Group(); g.position.set(ALLEY.x, ALLEY.y, ALLEY.z); g.add(mesh, wall, plug); root.add(g);
 
-  let state = 0, t = 0, glowing = 0; const TIME = 3.4, calls = [];
+  plug.name = "Brick plug"; let state = 0, t = 0, glowing = 0; const TIME = 3.4, calls = [];
   function strike(u, y) {
     if (state) return false;
     let far = 0; for (const b of movers) { b.d = hypot(b.u - u, b.y - y); far = max(far, b.d); } for (const b of movers) b.wait = 0.35 + 1.75 * (b.d / far) ** 0.8;

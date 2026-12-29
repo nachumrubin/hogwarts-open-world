@@ -82,6 +82,8 @@ function bank(m) {
     const front = (w, h, z, holes, y = 0) => m.wall("snow", W, [w / 2, z], [-w / 2, z], y, y + h, holes);
     front(16.6, 9.6, 0, [{ at: 8.3, y: 0, w: 3.6, h: 5.4, deep: 0.9, arch: false }, ...[-5.8, 5.8].map((x) => ({ at: 8.3 - x, y: 1.6, w: 1.5, h: 4.6, deep: 0.5, arch: false }))]);
     for (const x of [-5.8, 5.8]) { m.quad("pane", 0xffffff, V(x - 0.75, 1.6, -0.45), V(x + 0.75, 1.6, -0.45), V(x + 0.75, 6.2, -0.45), V(x - 0.75, 6.2, -0.45), [[0, 0], [1, 0], [1, 1], [0, 1]]); for (let i = 0; i < 5; i++) m.beam("plain", 0x5a4a2c, [x - 0.6 + i * 0.3, 1.6, -0.3], [x - 0.6 + i * 0.3, 6.2, -0.3], 0.05); }
+    // The Alley ends on either hand in old garden walls, with roofs behind.
+    for (const e of [-1, 1]) { m.box("brick", 0xd8ccc4, e * 12, 2.4, 1.2, 7, 7.2, 0.6).box("snow", D, e * 12, 6.1, 1.2, 7.2, 0.24, 0.9); m.at(e * 13.2, 0, -7, e * 0.05, () => m.box("brick", 0xc8b4a8, 0, 4, 0, 10.5, 10, 7).quad("tiles", 0xd8c8bc, V(-5.6, 8.7, 4), V(5.6, 8.7, 4), V(5.6, 12.8, 0), V(-5.6, 12.8, 0)).box("brick", 0xb8a498, e * 3, 12.6, -0.4, 1.1, 3, 0.8)); }
     // Burnished bronze doors.
     for (const e of [-1, 1]) { m.box("gilt", 0xa87434, e * 0.9, 2.7, -0.86, 1.76, 5.4, 0.12); for (let j = 0; j < 4; j++) { m.box("gilt", 0xc89048, e * 0.9, 0.75 + j * 1.3, -0.78, 1.3, 1.02, 0.05).box("gilt", 0x8c5c28, e * 0.9, 0.75 + j * 1.3, -0.75, 1.06, 0.8, 0.05); m.ball("gilt", 0xd8a858, e * 0.9, 0.75 + j * 1.3, -0.72, 0.36, 0.36, 0.1, 10); } m.ball("gilt", 0xe0b868, e * 0.2, 2.2, -0.72, 0.18); }
     // Columns, in three tiers that lean this way and that.
@@ -143,10 +145,10 @@ export function alley(audioCalls) {
   let wall, folk, ready = false, was = false, said = 0;
   // Wares behind glass: no shadows of their own, and nothing to see from down the street.
   const FINE = new Set(["cloth", "gilt", "oak", "plain", "crystal", "sign", "inside", "glass", "board"]), small = [], SEEN = phone ? 42 : 75;
-  const piece = (draw, houses) => () => { const m = new Mason(SCALE); draw(m); const g = m.build(materials(), (o, k) => { const thin = ["glass", "crystal"].includes(k); o.castShadow = !thin && k !== "lamp" && k !== "inside" && k !== "board" && !(houses && FINE.has(k)); o.receiveShadow = k !== "lamp"; o.geometry.computeBoundingSphere(); if (houses && ["cloth", "gilt", "oak", "crystal"].includes(k)) small.push(o); if (thin) o.renderOrder = 4; }); root.add(g); };
+  const piece = (draw, houses) => () => { const m = new Mason(SCALE); draw(m); const g = m.build(materials(), (o, k) => { const thin = ["glass", "crystal"].includes(k); o.castShadow = !thin && k !== "lamp" && k !== "inside" && k !== "board" && !(houses && FINE.has(k)) && !(phone && ["cobbles", "flags", "gilt", "cloth", "planks", "sign", "paint"].includes(k)); o.receiveShadow = k !== "lamp"; o.geometry.computeBoundingSphere(); if (houses && ["cloth", "gilt", "oak", "crystal"].includes(k)) small.push(o); if (thin) o.renderOrder = 4; }); root.add(g); };
   const build = (m, o, i) => { reseed(1000 + i * 37); m.at(o.x, o.y, o.z, o.yaw, () => house(m, o.w, { ...o, goods: o.goods && FILL[o.goods] }), 1, 0, (chance() - 0.5) * 0.012); };
   const prop = (m, kind, x, z, yaw) => { const [w, d, h, draw] = PROPS[kind], y = alleyGround(x, z); m.at(x, y, z, yaw, () => draw(m)); block(x, z, w * 0.86, d * 0.86, y - 0.3, h, yaw); };
-  const CHUNKS = [[-9, 20], [20, 41], [41, 66], [66, 89], [89, 107], [107, 140]];
+  const CHUNKS = phone ? [[-9, 41], [41, 89], [89, 140]] : [[-9, 20], [20, 41], [41, 66], [66, 89], [89, 107], [107, 140]];
   const street = LOTS.filter((o) => !o.dark), dark = LOTS.filter((o) => o.dark);
   const STEPS = [
     piece((m) => { reseed(3); yard(m); }), () => { wall = brickArch(root); },
