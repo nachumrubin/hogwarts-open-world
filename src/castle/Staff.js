@@ -33,7 +33,7 @@ export const STAFF = {
   aberforth: { name: "Aberforth", file: "aberforth", scale: 1, eyes: "blue", says: ["“What?”"] },
   inkpen: { name: "Miss Dorothea Inkpen, the librarian", file: "villager", scale: 0.98, coat: 0x3a4a3c, eyes: "blue", says: ["“Whisper. Some of the books are asleep.”", "“Due back on Thursday. Which Thursday is on the card.”"] },
   // Diagon Alley.
-  tom: { name: "Tom, the landlord", file: "aberforth", scale: 0.97, coat: 0x4a3626, eyes: "brown", says: ["“Welcome to the Leaky Cauldron.”"] },
+  tom: { name: "Tom, the landlord", file: "landlord", scale: 1, eyes: "hazel", says: ["“Welcome to the Leaky Cauldron.”"] },
   ollivander: { name: "Mr Ollivander", file: "wandmaker", scale: 0.98, eyes: "grey", says: ["“I wondered when I should be seeing you.”"] },
   blotts: { name: "The bookseller", file: "clerk", scale: 0.98, eyes: "brown", says: ["“Welcome to Flourish and Blotts!”"] },
   malkin: { name: "Madam Malkin", file: "seamstress", scale: 0.97, eyes: "green", says: ["“Hogwarts, dear?”"] },

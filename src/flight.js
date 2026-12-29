@@ -135,7 +135,7 @@ export function broom() {
     for (let i = 1; i <= n; i++) {
       probe.copy(eye).addScaledVector(boom, i / n);
       const { x, z } = probe;
-      if (indoors && deckUnder(x, z, p.y) === -Infinity) break;
+      if (indoors && (deckUnder(x, z, p.y) === -Infinity || (indoors.shop && probe.y > indoors.hi.y - 0.45))) break;
       let low = (p.fly ? Math.max(floorAt(x, z, p.y), waterLevelAt(x, z)) : floorAt(x, z, p.y)) + 0.28;
       if (wet) low = floorAt(x, z, p.y) + 0.28;
       if (probe.y < low) {
@@ -145,23 +145,24 @@ export function broom() {
       }
       // The view stays on the same side of the water as the swimmer.
       if (wet) probe.y = depth < 0.5 ? Math.max(probe.y, 0.3) : Math.min(probe.y, -0.22);
-      if (hit(x, probe.y, z, 0.23)) break;
+      if (hit(x, probe.y, z, 0.23, indoors?.shop ? 0.2 : 1.6)) break;     // in a shop it looks over tables and chairs
       // Nor does it look out from inside a buttress. Over the benches of the greenhouses it may pass.
       if (!indoors && !p.fly && p.y > 74 && !(x > -307 && x < -271 && z < -224) && solidAt(x, p.y - 1.72, z)) break;
       // In the air a trunk is past before the view could dodge it.
-      if (!p.fly && nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
+      // The shops lie under open country, and its trees are nothing to them.
+      if (!p.fly && !indoors && nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
       t = i / n;
       if (move) contact.copy(probe);
     }
     return t;
   }
   // Whatever moved the view, it never ends up inside a wall, where the wall could not be seen.
-  function clear() {
+  function clear(inside) {
     boom.copy(contact).sub(eye);
     const n = Math.ceil(boom.length() / 0.12);
     for (let i = 1; i <= n; i++) {
       probe.copy(eye).addScaledVector(boom, i / n);
-      if (hit(probe.x, probe.y, probe.z, 0.2)) { contact.copy(eye).addScaledVector(boom, Math.max(0.05, (i - 1) / n)); shift = 0; return; }
+      if (hit(probe.x, probe.y, probe.z, 0.2, inside ? 0.2 : 1.6)) { contact.copy(eye).addScaledVector(boom, Math.max(0.05, (i - 1) / n)); shift = 0; return; }
     }
   }
   const arms = [0, 1, 2, 3, 4].map(() => new T.Vector3());
@@ -200,7 +201,7 @@ export function broom() {
       shift = Math.max(0, shift - dt * 2.4);
       const k = smooth(0, 1, shift);
       glide.lerp(contact, 1 - k);
-      if (glide.distanceTo(eye) < 8) { contact.copy(glide); clear(); }
+      if (glide.distanceTo(eye) < 8) { contact.copy(glide); clear(roomAt(p.x, p.y, p.z)?.shop); }
     }
     glide.copy(contact);
     camera.position.copy(contact);

@@ -211,22 +211,23 @@ function sort() {
   sorted = solid.length;
 }
 const nobody = [];
-export function hit(x, y, z, r = 0.29) {
+// `over`: how far above the top of a thing `y` still counts, for a body whose eyes are at y.
+export function hit(x, y, z, r = 0.29, over = 1.6) {
   if (sorted !== solid.length) sort();
   // Anything wider than the margin has to look at every wall.
   const list = r > 0.6 ? solid : squares.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || nobody;
   for (const o of list)
     if (o.r) {
       const u = x - o.x, v = z - o.z;
-      if (y > o.y && y < o.top + 1.6 && abs(u) < o.r + r && abs(v) < o.r + r && abs(u * o.c - v * o.s) < o.a + r && abs(u * o.s + v * o.c) < o.b + r) return true;
+      if (y > o.y && y < o.top + over && abs(u) < o.r + r && abs(v) < o.r + r && abs(u * o.c - v * o.s) < o.a + r && abs(u * o.s + v * o.c) < o.b + r) return true;
     } else if (
       abs(o.x - x) < o.a + r &&
       abs(o.z - z) < o.b + r &&
       y > o.y &&
-      y < o.top + 1.6
+      y < o.top + over
     )
       return true;
-  for (const f of barriers) if (f(x, y, z, r)) return true;
+  for (const f of barriers) if (f(x, y, z, r, over)) return true;
   return false;
 }
 export function glowTexture() {

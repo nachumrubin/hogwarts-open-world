@@ -24,8 +24,6 @@ function birds(r, spots) {
   spots.forEach(([x, y, z, yaw, s], i) => { const o = creature(box, "owl", s, i * 1.9); o.range = 30; o.root.position.set(x, y, z); o.root.rotation.y = yaw; });
   r.updates.push((dt, p, t) => { if (t % 1 < dt) box.traverse((o) => o.layers.enable(1)); });
 }
-// What the bar has to be stretched by for its top to be at elbow height.
-const BAR = 1.34;
 const loose = (r, draw) => { const g = new T.Group(); draw(g); r.extras.push(g); return g; };
 const lit = (colour, extra) => new T.MeshStandardMaterial({ color: colour, roughness: 0.5, ...extra });
 const cauldron = (m, s = 1) => m.at(0, 0, 0, 0, () => m.stand("cauldron"), s);
@@ -40,21 +38,20 @@ let hung = 0; const cage = (m, s = 1) => (hung % 5 === 3 ? (hung++, m.at(0, 0, 0
 // Dark, low and shabby. In from London at the south, out to the yard at the north.
 function pub() {
   const r = shop("pub", "The Leaky Cauldron", "The Leaky Cauldron", 6.6, 5.8, 3.5, { door: -2.6, win: 2.6, wide: 2.6, north: -2, walls: ["plain", 0xc8a878], dado: 0xb08a6c, beams: 0x7a5f4a, ceiling: 0xa88a68, floor: ["planks", 0xb09a88], gloom: [0.15, 0.108, 0.066], light: 5 }), { m, u, v } = r;
-  for (const z of [-3.1, -0.5]) m.at(u(-4.1), Y, v(z), PI / 2, () => m.stand("pub-bar"), V(1, BAR, 0.9)); solidAt(u(-4.1), Y, v(-1.8), 5.2, 1.1, 0.86, PI / 2);
+  // The bar, bottles and mirrors behind it, curving out into the room, with room inside for the landlord.
+  r.chairs = true; m.at(u(-5.2), Y, v(-1.8), PI / 2, () => m.stand("great-bar")); solidAt(u(-5.72), Y, v(-1.8), 4.6, 2.9, 1.76, PI / 2); solidAt(u(-5.2), Y, v(-1.8), 3.3, 1.15, 2.76, PI / 2);
   // A larder of pickles, for whoever dares to order food.
   m.at(u(-4.5), Y, v(-5.52), 0, () => m.stand("pantry")); solidAt(u(-4.5), Y, v(-5.52), 1.44, 2.2, 0.5);
-  m.at(u(-6.38), Y + 0.9, v(-1.8), PI / 2, () => shelves(m, 5.2, 2.1, 5, stock(["bottle", 0.13], [["bottle", 0.13], ["butterbeer", 0.17]], ["bottle", 0.12], [["jar", 0.22, 0x5a4030], ["bottle", 0.13]], ["bottle", 0.13]), { d: 0.32 }));
-  m.at(u(-6.3), Y, v(-1.8), PI / 2, () => m.box("panel", 0xb08a6c, 0, 0.45, 0, 5.2, 0.9, 0.55));
-  for (const z of [-3.9, -3.1]) m.at(u(-4.15), Y + 1.07, v(z), PI / 2, () => put(m, "cask"), 0.82);
-  for (const [z, k] of [[-2.3, "butterbeer"], [-2.05, "butterbeer"], [-1.2, "till"], [-0.4, "bottle"], [-0.2, "bottle"], [0.4, "jug"]]) m.at(u(-4.05), Y + 1.07, v(z), PI / 2, () => put(m, k));
-  for (const z of [-3.2, -2.2, -1.1, 0]) { m.at(u(-3.2), Y, v(z), z, () => put(m, "stool")); drum(u(-3.2), v(z), 0.2, Y, Y + 0.6); }
+  m.at(u(-4.5), Y + 1.14, v(-3.05), 1.1, () => put(m, "cask"), 0.72);
+  for (const [x, z, k] of [[-4.12, -2.75, "butterbeer"], [-4.2, -2.6, "butterbeer"], [-4.15, -0.95, "jug"], [-4.3, -0.7, "goblet"], [-4.5, -0.45, "bottle"]]) m.at(u(x), Y + 1.14, v(z), PI / 2, () => put(m, k));
+  for (const [x, z] of [[-3.9, -3.65], [-3.45, -2.85], [-3.45, -0.75], [-3.9, 0.05]]) { m.at(u(x), Y, v(z), z, () => put(m, "stool")); drum(u(x), v(z), 0.2, Y, Y + 0.6); }
   hearth(r, u(6), v(-0.4), -PI / 2, 0.68);
   for (const [z, a] of [[1.1, -2.2], [-2, -1]]) { m.at(u(4.3), Y, v(z), a, () => armchair(m, 0.92, 0x5a2a20)); solidAt(u(4.3), Y, v(z), 0.85, 1, 0.85, a); }
   // The pot the place is named for, in the hearth corner, dripping.
   m.at(u(5.6), Y, v(2.4), 0.4, () => cauldron(m, 1.25)); drum(u(5.6), v(2.4), 0.55, Y, Y + 1); m.at(u(5.1), Y + 0.004, v(2.8), 0, () => m.lathe("gilt", 0x2a3a26, 0, 0, 0, [[0.36, 0], [0.3, 0.006], [0, 0.008]], 16));
   const T_ = [[1.5, -3, [[320, 0.7], [323, 3.4]]], [1.6, -0.3, [[326, 1.4], [329, 3.9], [null, 5.4]]], [3.4, 3.6, [[332, 2.4], [null, 4.6]]], [0.4, 2.7, [[335, 0.2], [338, 2.5]]], [-5, 3.4, [[341, 1.2]]]];
   T_.forEach(([x, z, who], i) => {
-    m.at(u(x), Y, v(z), i, () => put(m, "round", 0.56)); drum(u(x), v(z), 0.5, Y, Y + 0.8); r.candle(u(x), Y + 1.1, v(z)); m.tube("gilt", BRASS, u(x), Y + 0.77, v(z), 0.055, 0.015, 10);
+    m.at(u(x), Y, v(z), i, () => put(m, "tavern", 0.56)); drum(u(x), v(z), 0.5, Y, Y + 0.8); r.candle(u(x), Y + 1.1, v(z)); m.tube("gilt", BRASS, u(x), Y + 0.77, v(z), 0.055, 0.015, 10);
     who.forEach(([id, a], k) => { r.guest(id, u(x), v(z), a, 0.94, ["Slytherin", "Ravenclaw", "Hufflepuff"][(i + k) % 3]); if (id !== null) m.at(u(x) + sin(a + 0.3) * 0.36, Y + 0.77, v(z) + cos(a + 0.3) * 0.36, a, () => put(m, k ? "teacup" : "butterbeer")); });
     if (i % 2) m.at(u(x) - 0.12, Y + 0.77, v(z) + 0.1, i, () => m.stand("platter"), 0.7);
   });
@@ -63,10 +60,10 @@ function pub() {
   m.at(u(5.6), Y, v(-3.6), 0.4, () => m.stand("suitcases")); solidAt(u(5.6), Y, v(-3.6), 0.8, 1, 0.8); m.at(u(-1), Y, v(5), 2.6, () => m.stand("hatstand")); drum(u(-1), v(5), 0.25, Y, Y + 1.8);
   m.at(u(1.6), Y, v(0.6), 0, () => rug(m, 4, 3, 0x4a1f1a, 0x7a5a2a));
   m.at(u(-2), Y, v(-5), 0, () => rug(m, 1, 0.7, 0x5a4630, 0x3a2c1e));
-  for (const [x, z, k] of [[-0.8, -1.6, 7], [-4.8, -0.3, 5], [-4.8, -3.2, 5], [3.2, -3.2, 5], [2.6, 2, 6]]) lantern(r, u(x), Y + 2.35, v(z), 1, k);
+  chandelier(r, u(0.9), Y + 2.2, v(-1.2), 0.95, 1.3, 14); for (const [x, z, k] of [[-4.1, -3.4, 5], [-4.1, -0.2, 5], [3.4, -3.6, 5], [2.6, 3, 6]]) lantern(r, u(x), Y + 2.35, v(z), 1, k);
   // A spoon that stirs with nobody at it.
   const spoon = loose(r, (g) => { const a = new T.Mesh(new T.CylinderGeometry(0.016, 0.022, 0.8, 7), lit(0xb08a60)); a.position.y = 0.36; g.add(a); }); r.updates.push((dt, p, t) => { spoon.position.set(u(5.6) + 0.14 * sin(t * 1.5), Y + 0.62, v(2.4) + 0.14 * cos(t * 1.5)); spoon.rotation.set(0.24 * cos(t * 1.5), 0, -0.24 * sin(t * 1.5)); });
-  post(r, "tom", { x: u(-5.2), y: Y, z: v(-1.6), yaw: PI / 2, reach: 3.4 });
+  post(r, "tom", { x: u(-5.62), y: Y, z: v(-1.8), yaw: PI / 2, reach: 3.4 });
   r.drinks = true; r.back = [u(-2), r.z0 + 0.62];
 }
 // ---- Ollivanders ---------------------------------------------------------
