@@ -202,7 +202,8 @@ function named(m, w, o) {
   const y = o.board ?? 3, n = min(w - 0.5, o.name.length > 20 ? w - 0.5 : 0.26 * o.name.length + 1), [u0, v0, u1, v1] = boardUv(o.name, o.field ?? "#" + new T.Color(tone(o.colour, 0.55)).getHexString(), o.ink ?? "#e3c274"), z = o.face ?? 0.1;
   m.box("paint", tone(o.colour, 0.72), 0, y, z, n + 0.16, 0.62, 0.1).quad("board", 0xffffff, V(-n / 2, y - 0.26, z + 0.055), V(n / 2, y - 0.26, z + 0.055), V(n / 2, y + 0.26, z + 0.055), V(-n / 2, y + 0.26, z + 0.055), [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
   // Walls and stones either side, where the model is narrower than its plot.
-  if (o.set) m.box("brick", 0xa89a90, 0, 3.4, -1.1, w + 0.1, 8, 0.4).slab("flags", 0xa89f94, -w / 2, w / 2, -1.2, -0.02, -1.2, 0.5, "d");
+  if (o.set) m.box("brick", 0xa89a90, 0, 3.4, -(o.back ?? 1.1), w + 0.1, 8, 0.4).slab("flags", 0xa89f94, -w / 2, w / 2, -1.2, -0.02, -(o.back ?? 1.1) - 0.1, 0.5, "d");
+  if (o.back) for (const e of [-1, 1]) m.box("brick", 0xa89a90, e * (w / 2 + 0.02), 3.4, -o.back / 2 - 0.1, 0.24, 8, o.back);
   if (o.sign) hanging(m, o.hang ?? w / 2 - 0.25, y + 0.5, z - 0.05, o.sign);
   lantern(m, o.lamp ?? -0.95, y - 1.15, z + 0.62, 0.9);
 }

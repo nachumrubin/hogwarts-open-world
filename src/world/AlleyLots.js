@@ -47,7 +47,7 @@ const DIM = 0x8f8678;
 const N = [
   [0.6, 6.4, { floors: 2, tone: DIM, frame: 0x3a322c, deep: 2, door: 1 }],
   [6.4, 13.6, { name: "Noggin & Bonce · Shrunken Heads", colour: 0x2a2620, goods: "skulls", sign: "skull", floors: 2, wall: "brick", tone: 0x8a7c74, door: 1, deep: 2, roof: "eaves" }],
-  [13.6, 23, { name: "Borgin and Burkes", enter: "borgin", colour: 0x1c1e1c, ink: "#a8a07c", goods: "dark", sign: "skull", floors: 2, tone: 0x857a6c, frame: 0x2e2824, door: 1, deep: 3 }],
+  [13.6, 23, { name: "Borgin and Burkes", enter: "borgin", colour: 0x1c1e1c, ink: "#a8a07c", goods: "dark", sign: "skull", floors: 2, tone: 0x857a6c, model: "dark-shop", set: 3, back: 4, board: 3.5, door: 0 }],
   [23, 30, { name: "Poisonous Candles", colour: 0x24301f, goods: "candles", sign: "bottle", floors: 2, tone: DIM, model: "crooked-shop", set: 2.6, board: 3.9, door: 0 }],
   [30, 38, { floors: 3, wall: "brick", tone: 0x857870, door: 1, deep: 4, roof: "eaves" }],
   [38, 46, { name: "Ye Olde Curiosities", colour: 0x32241c, goods: "dark", sign: "star", floors: 2, tone: DIM, frame: 0x302822, door: -1, deep: 4 }],
