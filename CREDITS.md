@@ -32,6 +32,48 @@ Harry Potter, Hogwarts, Hogsmeade and all related names, characters and places w
 | Gothic Stone Church | IcyPhonetober (Meshy Community) | CC BY 4.0 |
 | arco medievale | 2adanieleneroni (Meshy Community) | CC BY 4.0 |
 | Weathered Wooden Rowboat | Lena Nix (Meshy Community) | CC BY 4.0 |
+| [Small Victorian style building](https://www.meshy.ai/posts/small-victorian-style-building-01a09bb2-7ceb-71b6-b185-9730cc8c6a01) | zwart.touwtje (Meshy Community) | CC0 |
+| [Victorian Brick Bay Window](https://www.meshy.ai/posts/victorian-brick-bay-window-01a29bc8-0a8c-77f8-b3be-0519867fdc90) | ladrillo (Meshy Community) | CC0 |
+| [Cozy Three-Story Brick Bookstore](https://www.meshy.ai/posts/cozy-three-story-brick-bookstore-01a21cef-33e7-735a-b12e-7cae65ee78d2) | ambergopher (Meshy Community) | CC0 |
+| [Corner building](https://www.meshy.ai/posts/01a0cc0c-294f-7533-8c82-21b7eb90f141) | patorojasalhabla (Meshy Community) | CC0 |
+| [The Weathered Merchant House](https://www.meshy.ai/posts/01a1c3f7-f2fb-75db-8212-02ed831c28b4) | froeschlesealander01 (Meshy Community) | CC0 |
+| [Local witch / The Woodland Seer](https://www.meshy.ai/posts/local-witch-01a0a712-3b3a-748e-9d74-01234114720b) | Meshy Community | CC0 |
+| Elder Grimgavel (the goblins) | Meshy Community | CC0 |
+| Rosewood Seamstress | Meshy Community | CC0 |
+| parisian bartender model | Meshy Community | CC0 |
+| Noir Enforcer | Meshy Community | CC0 |
+| medieval merchant house 3d | Meshy Community | CC0 |
+| Wheeled Cottage Library | Meshy Community | CC0 |
+| Bistro Patio Set | Meshy Community | CC0 |
+| Rustic Market Supplies | Meshy Community | CC0 |
+| Millers Bounty | Meshy Community | CC0 |
+| Stack of Ancient Tomes | Meshy Community | CC0 |
+| Gothic Oak Cabinet | Meshy Community | CC0 |
+| Antique Apothecary Cabinet | Meshy Community | CC0 |
+| Triple Scoop Symphony | Meshy Community | CC0 |
+| Wooden Rolling Ladder | Meshy Community | CC0 |
+| Armored Training Dummy | Meshy Community | CC0 |
+| Common Toad | Meshy Community | CC0 |
+| Twilight Crone | Meshy Community | CC0 |
+| Spice Bazaar Stall | Meshy Community | CC0 |
+| Antique Wooden Display Bench | Meshy Community | CC0 |
+| Antique Iron Birdcage | Meshy Community | CC0 |
+| Realistic Planetarium | Meshy Community | CC0 |
+| Frosty Gaze (snowy owl) | Meshy Community | CC0 |
+| Maroon Vest (the bookseller) | Meshy Community | CC0 |
+| ASTRA 04 Vesper (Mr Ollivander) | Meshy Community | CC0 |
+| Executive Stance (Fred and George) | Meshy Community | CC0 |
+| Nordic Warrior | Meshy Community | CC0 |
+| Georgian Green Brick | Meshy Community | CC0 |
+| Corner Building 01 | Meshy Community | CC0 |
+| Market Stall (the bar) | Meshy Community | CC0 |
+| Apothecary Cabinet | Meshy Community | CC0 |
+| Iron Cage | Meshy Community | CC0 |
+| Reception Counter | Meshy Community | CC0 |
+| Weathered Hand Pose | Meshy Community | CC0 |
+| Festive Mistletoe | Meshy Community | CC0 |
+| Harvest Pantry | Meshy Community | CC0 |
+| Teller counter, Ironbound Minecart, Vault Door, Golden Fortune | Meshy Community | CC0 |
 
 Most were changed for the game: simplified, recoloured, given new bones or new movements. The notices in [public/licenses](public/licenses) say how. The last four are in the asset lab. The goose, rabbit and dragon may **not** be used commercially. The hut may not be taken out of the game and passed on.
 

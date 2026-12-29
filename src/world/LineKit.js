@@ -146,7 +146,7 @@ export function stage(root) {
 // Plain walls show it when they are simplified, so these keep their full shape until they are far away.
 const WHOLE = new Set(["signal-box", "barn", "farmhouse", "ruined-tower", "warehouse", "shed", "country-station"]);
 // Some came out of the workshop too dark for the open air.
-const LIGHTER = { windmill: 2.1, "hay-bale": 1.7, warehouse: 1.6, "signal-box": [0.62, 0.72, 0.85], barn: 1.5, "telegraph-pole": 1.2 };
+const LIGHTER = { windmill: 2.1, "hay-bale": 1.7, warehouse: 1.6, "signal-box": [0.62, 0.72, 0.85], barn: 1.5, "corner-shop": [0.62, 0.6, 0.6], "green-house": [0.9, 0.86, 0.78], "telegraph-pole": 1.2 };
 // Beasts at grass put their heads down now and then: where the neck starts (up, ahead), and how far it goes.
 const GRAZE = { cow: [1.1, 0.62, 1.05], sheep: [0.72, 0.26, 1], "highland-cow": [0.85, 0.42, 0.6] };
 const wardrobe = new Map();

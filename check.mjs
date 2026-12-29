@@ -117,7 +117,7 @@ async function check() {
       } else if (v === "night") {
         d.p.hour = 23;
         d.travel(1);
-      } else if (v !== "shops" && v !== "kingscross") d.travel(+v);
+      } else if (v !== "shops" && v !== "kingscross" && v !== "alley" && v !== "vaults" && v !== "alleyshops") d.travel(+v);
       d.draw();
       if (v === "5") {
         await d.moments.game.prepare();
@@ -247,14 +247,14 @@ async function check() {
       });
       assert.deepEqual(trip, { up: true, high: true, down: true, off: true, home: true });
     }
-    if (v === "shops") {
+    if (v === "shops" || v === "alleyshops") {
       // In at every named door in Hogsmeade, and straight out again.
-      const visits = await p.evaluate(async () => {
+      const visits = await p.evaluate(async (here) => {
         const { p, draw, renderer, school } = debug, render = renderer.render, key = (on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyW" })), done = {};
         renderer.render = () => {};
         let now = performance.now() + 1e4;
         const go = (n, until) => { for (let i = 0; i < n && !until?.(); i++) draw((now += 50)); };
-        for (const r of school.all.filter((r) => r.shop)) {
+        for (const r of school.all.filter((r) => r.porch && !!(r.diagon || r.shop === "bank") === here)) {
           const [x, z, yaw, y] = r.porch;
           Object.assign(p, { x: x + Math.sin(yaw) * 2.4, z: z + Math.cos(yaw) * 2.4, y: y + 1.72, yaw: -yaw, pitch: 0, fly: false, ride: false }); go(3);
           key(1); go(70, () => school.room); key(0);
@@ -265,8 +265,8 @@ async function check() {
         }
         renderer.render = render;
         return done;
-      });
-      assert.equal(Object.keys(visits).length, 9);
+      }, v === "alleyshops");
+      assert.equal(Object.keys(visits).length, v === "shops" ? 9 : 14);
       for (const [shop, ok] of Object.entries(visits)) assert.ok(ok, "Could not get in and out of " + shop);
     }
     if (v === "ride") assert.equal(await p.evaluate(() => debug.p.ride), true);
@@ -329,6 +329,34 @@ async function check() {
       assert.ok(trip.there.z > 4950 && trip.there.z < 5000);
       assert.ok(trip.returning.some((z) => z > 40));
       assert.deepEqual(trip.home, [false, 0, -769.6, -56]);
+    }
+    if (v === "alley" || v === "vaults") {
+      // From the London street through the pub, the wall and the bank to the deepest vault, and up again.
+      const seen = await p.evaluate(async (part) => {
+        const { p, draw, renderer, travel, diagon, school } = debug, render = renderer.render, key = (on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyW" })), out = {};
+        renderer.render = () => {};
+        let now = performance.now() + 1e4;
+        const rest = async (n, until) => { for (let i = 0; i < n && !until?.(); i++) { draw((now += 50)); await new Promise((r) => setTimeout(r, i % 3 ? 0 : 4)); } };
+        const walk = async (x, z) => { key(1); for (let i = 0; i < 400 && Math.hypot(x - p.x, z - p.z) > 0.35; i++) { p.yaw = Math.atan2(x - p.x, -(z - p.z)); const a = p.x, b = p.z; draw((now += 33)); if (Math.hypot(p.x - a, p.z - b) > 1.8) break; if (i % 4 === 0) await new Promise((r) => setTimeout(r, 4)); } key(0); };
+        if (part === "alley") {
+        travel(21); await rest(400, () => school.all.find((r) => r.shop === "pub").group);
+        await walk(-699, 5067.9); await rest(10); out.pub = p.z < 0 && p.y > 31;
+        const pub = school.all.find((r) => r.shop === "pub"); await walk(pub.X - 2, pub.Z - 1); await walk(...pub.back); await rest(400, () => diagon.ready); out.yard = p.z > 5400;
+        await walk(-705, 5418); out.shut = p.z > 5420; diagon.strike(p); await rest(90); await walk(-705, 5412); out.through = p.z < 5414;
+        Object.assign(p, { x: -705, z: 5290.5, y: 31 }); await rest(200, () => school.all.find((r) => r.shop === "bank").group); await walk(-705, 5284); await rest(5); out.bank = p.z < 0;
+        } else {
+        Object.assign(p, { x: -400, z: -150, y: 31.72 }); await walk(-400, -160); await rest(200, () => school.all.find((r) => r.shop === "vaults").group); await rest(20);
+        await walk(-316.2, -176.2); await rest(2); out.cart = !!p.cart; await rest(1100, () => !p.cart); out.vault = p.y < 9 && p.x < -400;
+        await walk(-409, -248.5); await rest(60); await walk(-416.5, -248.5); out.gold = p.x < -415.8;
+        await walk(-409, -248.5); await walk(-405.6, -248.5); await walk(-404, -249.6); await rest(2); out.back = !!p.cart; await rest(1100, () => !p.cart); out.top = p.y > 21;
+        await walk(-314, -174.5); await walk(-314, -170); await rest(5); out.hall = p.y > 30 && p.z > -163;
+        await walk(-400, -140); await walk(-400, -132); await rest(5); out.street = p.z > 5280;
+        }
+        renderer.render = render;
+        return out;
+      }, v);
+      console.log(seen);
+      assert(Object.values(seen).every(Boolean), "The way through Diagon Alley is blocked");
     }
     if (v === "kingscross") {
       // From the street, through the hall and the wall to the Express, and back again.

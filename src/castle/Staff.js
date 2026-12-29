@@ -32,10 +32,27 @@ export const STAFF = {
   puddifoot: { name: "Madam Puddifoot", file: "granny", scale: 1, coat: 0xb0527a, eyes: "blue", says: ["“Come in, my dears! A table for two?”"] },
   aberforth: { name: "Aberforth", file: "aberforth", scale: 1, eyes: "blue", says: ["“What?”"] },
   inkpen: { name: "Miss Dorothea Inkpen, the librarian", file: "villager", scale: 0.98, coat: 0x3a4a3c, eyes: "blue", says: ["“Whisper. Some of the books are asleep.”", "“Due back on Thursday. Which Thursday is on the card.”"] },
+  // Diagon Alley.
+  tom: { name: "Tom, the landlord", file: "aberforth", scale: 0.97, coat: 0x4a3626, eyes: "brown", says: ["“Welcome to the Leaky Cauldron.”"] },
+  ollivander: { name: "Mr Ollivander", file: "wandmaker", scale: 0.98, eyes: "grey", says: ["“I wondered when I should be seeing you.”"] },
+  blotts: { name: "The bookseller", file: "clerk", scale: 0.98, eyes: "brown", says: ["“Welcome to Flourish and Blotts!”"] },
+  malkin: { name: "Madam Malkin", file: "seamstress", scale: 0.97, eyes: "green", says: ["“Hogwarts, dear?”"] },
+  eeylop: { name: "The owl keeper", file: "herbwife", scale: 1, coat: 0x4a4a44, eyes: "hazel", says: ["“Softly, please.”"] },
+  scales: { name: "The witch at the Menagerie", file: "witchmother", scale: 1, coat: 0x2a2a2c, eyes: "brown", says: ["“If it’s humming, it’s happy.”"] },
+  keen: { name: "The broom seller", file: "player1", scale: 1, eyes: "blue", says: ["“Yes. That’s the one.”"] },
+  slug: { name: "Mr Jiggers", file: "potioneer", scale: 0.97, coat: 0x3f4a2c, eyes: "hazel", says: ["“What are you brewing?”"] },
+  potage: { name: "Madam Potage’s nephew", file: "shopkeeper", scale: 1.02, coat: 0x6a4028, eyes: "brown", says: ["“Self-stirring, or do you like the exercise?”"] },
+  fortescue: { name: "Florean Fortescue", file: "parlourman", scale: 1, eyes: "brown", says: ["“Good day! Sit in the sun.”"] },
+  japes: { name: "Mr Japes", file: "charmwright", scale: 0.97, coat: 0xa8701c, eyes: "blue", says: ["“Stand back a bit. A bit more.”"] },
+  fred: { name: "Fred", file: "twin", scale: 1, coat: 0xa02a78, hair: 5, navy: true, eyes: "brown", says: ["“Touch everything!”"] },
+  george: { name: "George", file: "twin", scale: 1, coat: 0xc8601c, hair: 5, navy: true, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
+  borgin: { name: "Mr Borgin", file: "dealer", scale: 0.97, eyes: "brown", says: ["“Can I help you? No? Then do not touch.”"] },
+  griphook: { name: "Griphook", file: "goblin", scale: 0.67, coat: 0x6a1c1c, much: 0.5, eyes: "hazel", says: ["“You have your key, I suppose?”"] },
+  teller: { name: "The goblin at the counter", file: "goblin", scale: 0.65, eyes: "brown", says: ["“Next.”"] },
 };
 
 const dressed = new Map();
-function dress(actor, id, { coat, much = 0.86 }) {
+function dress(actor, id, { coat, much = 0.86, navy }) {
   const cloth = new T.Color(coat);
   actor.traverse((o) => {
     if (!/^Body\d/.test(o.name)) return;
@@ -46,11 +63,11 @@ function dress(actor, id, { coat, much = 0.86 }) {
         first(s);
         s.uniforms.own_ = { value: cloth };
         // Everything that is neither skin nor hair. Bright trim keeps its own colour.
-        s.fragmentShader = "uniform vec3 own_;\n" + s.fragmentShader.replace("diffuseColor.rgb=c_;", `float k_=(1.-step(.5,vDye.b))*(1.-step(.5,vDye.g))*(1.-smoothstep(.02,.4,min(vDye.r,vDye.a)))*smoothstep(.55,.3,l_)*step(.12,vRest.y);
+        s.fragmentShader = "uniform vec3 own_;\n" + s.fragmentShader.replace("diffuseColor.rgb=c_;", `float k_=(1.-step(.5,vDye.b))*(1.-step(.5,vDye.g))*(1.-smoothstep(.02,.4,min(vDye.r,vDye.a)))*smoothstep(.55,.3,l_)*step(.12,vRest.y);${navy ? "k_=max(k_,step(diffuseColor.r*1.12,diffuseColor.b)*smoothstep(.16,.1,l_)*step(vRest.y,lips_.y-.06)*step(.12,vRest.y));" : ""}
  c_=mix(c_,own_*(.4+l_*5.),k_*${much.toFixed(2)});
  diffuseColor.rgb=c_;`);
       };
-      m.customProgramCacheKey = () => key + " staff " + much;
+      m.customProgramCacheKey = () => key + " staff " + much + (navy ? " navy" : "");
       dressed.set(id, m);
     }
     o.material = dressed.get(id);
@@ -59,7 +76,7 @@ function dress(actor, id, { coat, much = 0.86 }) {
 let number = 300;
 export async function member(id) {
   const s = STAFF[id], [make, hat] = await Promise.all([loadPerson(s.file), s.hat ? loadHat() : null]);
-  const person = make(number += 7, { house: "Gryffindor", hair: 0, skin: s.skin ?? 0, eyes: s.eyes, scale: s.scale });
+  const person = make(number += 7, { house: "Gryffindor", hair: s.hair ?? 0, skin: s.skin ?? 0, eyes: s.eyes, scale: s.scale });
   person.actor.name = s.name;
   person.voice = id; person.title = s.name;
   if (s.coat) dress(person.actor, id, s);

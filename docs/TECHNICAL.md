@@ -44,6 +44,15 @@ Touch controls include a movement pad, drag to look, vertical controls and conte
 
 The 117-second spectator match features 14 riders. Each of the eight possessions has two passes and a shot. A seeded simulation varies passing order, target hoop, keeper reaction and dive speed, and the Seeker race. Formations follow authored flight paths. Goals earn 10 points and the Snitch catch earns 150. The camera follows the final pursuit automatically. Run `node check.mjs match` against the development server for the Chromium flight and full-match test.
 
+## Diagon Alley
+
+The way in is the Leaky Cauldron, in the street outside King's Cross. Go through the pub to the yard, then click or tap the brick wall (Q works too).
+
+- `src/world/AlleyLand.js` holds the plan: the line of the street, its width and slope, where one can walk. `AlleyLots.js` lists the houses, `AlleyHouses.js` builds one, `Alley.js` puts the street together a piece at a time, `BrickArch.js` is the wall and `AlleyFolk.js` the shoppers.
+- `src/castle/AlleyShops.js` has the pub and the shops. `src/castle/Vaults.js` has the bank's hall, the cavern, the cart, its line and the dragon.
+- Phones draw the street in longer pieces, with fewer things casting shadows.
+- `node check.mjs alley alleyshops vaults` walks the whole way there and back.
+
 ## Wildlife
 
 Look on the sapling by the pumpkin fence for the Bowtruckle. The Thestrals gather between the unicorn clearing and Crystal Hollow at dusk. Dive at the Sunken Circle to meet the merpeople. The courtyard owl is the perched Meshy model. The distant flying flock uses the original flying models.

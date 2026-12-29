@@ -1,3 +1,4 @@
+import { BEYOND, clear } from "../world/AlleyLand";
 import { nearTree } from "../world/WorldPopulator";
 import { zone } from "../world/layout";
 import { giantTop } from "../world/SanctuaryLand";
@@ -57,6 +58,7 @@ export function canStep(p, x, z) {
   // Use the terrain gradient, allowing the hall threshold and bridge deck.
   if (bridge(x, z) && bridge(p.x, p.z) && p.y > 70) return true;
   if (railDeck(x, z) && p.y > 22) return true;
+  if (z > BEYOND) return clear(x, z);
   if (onStationPlatform(x, z) || onStationPlatform(p.x, p.z))
     return floorAt(x, z, p.y) <= floorAt(p.x, p.z, p.y) + 0.45;
   if (deckAt(x, z) > 0 || deckAt(p.x, p.z) > 0) return floorAt(x, z, p.y) <= floorAt(p.x, p.z, p.y) + 0.5;

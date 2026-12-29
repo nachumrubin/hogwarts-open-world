@@ -46,6 +46,8 @@ export class Mason {
   stand(kind, dye) { const at = this.m.clone(); at.dye = dye; ((this.stands ??= {})[kind] ??= []).push(at); return this; }
   constructor(scales) { this.scales = scales; this.bins = {}; this.m = new T.Matrix4(); this.n = new T.Matrix3(); this.stack = []; }
   bin(mat) { return (this.bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }); }
+  // Everything `draw` makes is pulled out of true by `fn`, which moves a point of the finished thing.
+  crooked(fn, draw) { const was = this.bend; this.bend = fn; draw(this); this.bend = was; return this; }
   // Everything `draw` makes is placed at x, y, z and turned by yaw.
   at(x, y, z, yaw, draw, scale = 1, pitch = 0, roll = 0) {
     this.stack.push(this.m);
@@ -58,7 +60,7 @@ export class Mason {
     return this;
   }
   vertex(b, p, n, u, v) {
-    const q = p.clone().applyMatrix4(this.m), k = n.clone().applyMatrix3(this.n).normalize();
+    const q = p.clone().applyMatrix4(this.m); this.bend?.(q); const k = n.clone().applyMatrix3(this.n).normalize();
     b.p.push(q.x, q.y, q.z); b.n.push(k.x, k.y, k.z); b.u.push(u, v); b.c.push(tint.r, tint.g, tint.b);
     return b.p.length / 3 - 1;
   }

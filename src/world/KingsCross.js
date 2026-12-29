@@ -4,6 +4,7 @@ import * as T from "three";
 import { clock, flush, paint, slate, stone, brick, cobbles, ball, box, cyl, rod, plain, lit, block, barriers } from "../kit";
 import { seeded, range, pick } from "../land";
 import { warp } from "../castle/Doorway";
+import { BEYOND } from "./AlleyLand";
 import { BED, END, FLOOR, HALL, TRACK, WIZARD, sheltered, walkable } from "./LineLand";
 import { ballast, board, easel, floorOf, fronts, glazing, MODELS, paving, redbrick, stage, stock, tarmac, tiles } from "./LineKit";
 import { train, terrace } from "./Line";
@@ -170,8 +171,9 @@ export function kingsCross(root) {
       floorOf(paving, 0xffffff, X(24), X(100), Z(35.4), Z(50), FLOOR, 0.7); box(plain, 0xb5ad9d, X(62), FLOOR - 0.3, Z(50.1), 76, 0.62, 0.3); floorOf(tarmac, 0xffffff, X(-3), X(127), Z(50.2), Z(63.8), FLOOR - 0.15, 0.6); for (let i = 0; i < 16; i++) box(plain, 0xd9d6cb, X(4 + i * 8), FLOOR - 0.14, Z(57), 3, 0.02, 0.16); floorOf(paving, 0xffffff, X(-3), X(127), Z(63.7), Z(70.3), FLOOR, 0.7);
       for (let i = 0; i < 2; i++) terrace(X(30 + i * 60), FLOOR, Z(74), PI, 6, fronts, { high: 11, deep: 9 }); terrace(X(8), FLOOR, Z(37), 0, 5, fronts, { high: 11, deep: 10 }); terrace(X(113), FLOOR, Z(37), 0, 6, fronts, { high: 11, deep: 10 });
       // Shops under the houses across the way.
-      const shops = [["CROSS KEYS CAFÉ", "#6e2b25"], ["A. PENROSE · HATS", "#23493a"], ["LUGGAGE REPAIRED", "#2b3f66"], ["THE PORTER’S REST", "#4a3320"], ["TOBACCO", "#33302c"], ["FLOWERS", "#5b6d3c"]];
-      shops.forEach(([t, f], i) => { const u = 12 + i * 18, e = spot(u, 69.4, PI); e.box(plain, 0x2a2a2a, 0, 1.7, 0, 8.6, 3.4, 0.2); e.box(lit, 0xd9b777, -1.6, 1.7, 0.12, 4.6, 2.2, 0.05); e.box(plain, 0x3a2a1e, 2.6, 1.4, 0.14, 1.3, 2.7, 0.08); e.plane(board(t, 8.4, 0.9, { field: f, font: "bold 40px Georgia" }), 0xffffff, 0, 3.7, 0.24, 8.4, 0.9); });
+      const shops = [[12, "CROSS KEYS CAFÉ", "#6e2b25"], [30, "A. PENROSE · HATS", "#23493a"], [48, "LUGGAGE REPAIRED", "#2b3f66"], [84, "TOBACCO", "#33302c"], [102, "FLOWERS", "#5b6d3c"]]; // Between the books and the records, Alley.js puts something else.
+      shops.forEach(([u, t, f]) => { const e = spot(u, 69.4, PI); e.box(plain, 0x2a2a2a, 0, 1.7, 0, 8.6, 3.4, 0.2); e.box(lit, 0xd9b777, -1.6, 1.7, 0.12, 4.6, 2.2, 0.05); e.box(plain, 0x3a2a1e, 2.6, 1.4, 0.14, 1.3, 2.7, 0.08); e.plane(board(t, 8.4, 0.9, { field: f, font: "bold 40px Georgia" }), 0xffffff, 0, 3.7, 0.24, 8.4, 0.9); });
+      put("book-shop", 73.9, 69.95, PI); put("brick-shop", 59.5, 71.75, PI); spot(73.9, 68.15, PI).plane(board("BRADLEY & SONS · BOOKS", 6.4, 0.62, { field: "#4a3320", font: "bold 40px Georgia" }), 0xffffff, 0, 3.05, 0.1, 6.4, 0.62); spot(59.5, 68.2, PI).plane(board("SPINDLE RECORDS", 4.6, 0.6, { field: "#7a2a4a", font: "bold 50px Georgia" }), 0xffffff, 0, 3.2, 0.1, 4.6, 0.6);
       put("london-bus", 84, 53.4, -PI / 2, 1, -0.14); put("london-taxi", 44, 52.2, PI / 2, 1, -0.14); put("london-taxi", 51, 52.2, PI / 2, 1, -0.14); put("london-taxi", 27, 60.6, -PI / 2, 1, -0.14);
       put("phone-box", 40.5, 47.6, PI); put("phone-box", 41.7, 47.6, PI); put("post-box", 73.2, 48.4, 0); put("station-clock", 64.5, 48.6); put("paper-box", 71.6, 48.2); for (const u of [33, 47, 62, 77, 90]) put("platform-lamp", u, 49.2); put("platform-bench", 55, 48.4, 0); put("platform-bench", 67.5, 48.4, 0); put("luggage-cart", 65, 40.6, 1.2, 1, 0, 3); put("suitcases", 43.4, 48.6, 0.2);
     },
@@ -200,7 +202,7 @@ export function kingsCross(root) {
       train(models, "diesel", "green-coach", 52, END - 92, 5);
       local = new T.Group(); locals = stage(local); train(locals, "railcar", "railcar", 68, END - 92, 5); all.add(local);
       warp(...WARP, "Straight at the wall  ·  Platform Nine and Three-Quarters", "Back among the Muggles");
-      barriers.push((x, y, z, r) => z > END - 200 && !walkable(x, z, r));
+      barriers.push((x, y, z, r) => z > END - 200 && z < BEYOND && !walkable(x, z, r));
     },
   ];
   let made = 0;
@@ -208,7 +210,7 @@ export function kingsCross(root) {
     // The next step of the building. False when nothing is left.
     build() { if (made === STEPS.length) return false; seeded(8100 + made, () => { STEPS[made++](); flush(true, all); }); return true; },
     update(dt, p) {
-      const near = p.z > END - 1100; all.visible = near; if (!near) return;
+      const near = p.z > END - 1100 && p.z < BEYOND; all.visible = near; if (!near) return;
       for (const t of ticks) t(p.hour);
       if (p.z < END - 260) return;
       models.update(p); people.update(dt, p);

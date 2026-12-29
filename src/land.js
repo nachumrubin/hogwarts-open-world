@@ -138,6 +138,7 @@ export const places = [
   ["Whomping Willow", willow.x + 13, willow.z + 28, -0.433, 0.36],
   ["The Shrieking Shack", shack.x + 24, shack.z + 5, -1.45, 0.12],
   ["King’s Cross", TRACK + 60, END + 66.5, 0, 0.16],
+  ["The Leaky Cauldron", TRACK + 65, END + 60, Math.PI, 0.12],
 ];
 export function location(x, y, z) {
   if (z > EDGE + 1) return station(x, z) ?? "The Line South";

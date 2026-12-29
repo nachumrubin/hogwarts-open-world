@@ -25,10 +25,12 @@ import { flyingLesson } from "./FlyingLesson";
 import { post } from "./Staff";
 import { burrow, shackRoom, ways } from "./Burrow";
 import { shops, shopDoors } from "./Shops";
+import { alleyShops, alleyDoors } from "./AlleyShops";
+import { vaultRooms, vaultDoors, cartRide } from "./Vaults";
 import { growGreenhouses } from "./Greenhouses";
 import { mandrakes } from "./Mandrakes";
 
-export { carry, stepThrough, hurry };
+export { carry, stepThrough, hurry, cartRide };
 const INDOORS = 1;
 export function hogwarts() {
   // Walls of the outside give way to the rooms that lie within them.
@@ -37,7 +39,8 @@ export function hogwarts() {
   outer.on = false;
   scene.add(shell.group);
   const greenery = growGreenhouses(), repotting = mandrakes();
-  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
+  const bank = vaultRooms(), alleys = alleyShops();
+  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), ...alleys, ...bank, orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
   const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
   for (const [r, n, side] of doors) { well.sees.push(r.name); doorway(well, r, GS.x + (side === "w" ? -GS.half : GS.half), level(n), GS.z, side === "w" ? Math.PI / 2 : -Math.PI / 2); }
   doorway(hall, byName.get("Undercroft Stair"), ENTRY.x, level(0), ENTRY.z, Math.PI / 2);
@@ -58,7 +61,7 @@ export function hogwarts() {
   for (const r of all) { r.admit = admit; seat(r, admit); }
   highTable(byName.get("Great Hall"));
   ways(byName.get("Shack"));
-  shopDoors();
+  shopDoors(); alleyDoors(); vaultDoors(bank);
   const nuisance = peeves(), lesson = flyingLesson();
   const footing = patch();
   footing.layers.set(INDOORS);
@@ -95,12 +98,12 @@ export function hogwarts() {
       room = roomAt(p.x, p.y, p.z) ?? null;
       if (room) open(room);
       // The rooms behind the shop doors of Hogsmeade are made ready as somebody comes near.
-      else if (Math.hypot(p.x + 880, p.z + 70) < 110) {
+      else if (p.z > 5040 || Math.hypot(p.x + 880, p.z + 70) < 110) {
         if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); }
-        const next = shut.find((r) => !r.group && Math.hypot(p.x - r.porch[0], p.z - r.porch[1]) < 9);
+        const next = shut.find((r) => !r.group && r.porch && Math.hypot(p.x - r.porch[0], p.z - r.porch[1]) < (p.z > 5040 ? 5.5 : 9));
         if (next) open(next);
       } else if (away < 160 && waiting.length && p.z > -152 && !p.fly && (quiet += dt) > 0.35) { quiet = 0; open(waiting[0]); }
-      if (room && waiting.length && (quiet += dt) > 1.2) { quiet = 0; open(waiting[0]); }
+      if (room && !room.shop && waiting.length && (quiet += dt) > 1.2) { quiet = 0; open(waiting[0]); }
       const seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? indoorsFrom(Math.hypot(p.x + 300, p.z + 146)) : []);
       for (const r of seen) if (!r.group && (r === room || room || waiting[0] === r)) open(r);
       for (const r of all) {

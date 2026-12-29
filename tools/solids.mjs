@@ -8,7 +8,7 @@
 import { chromium } from 'playwright-core';import fs from 'fs';
 const [,,region,work,secs='75']=process.argv,out=work+'/'+region+'.json';
 // People, animals and whatever else moves are not walls. Neither is what bends as one walks through it.
-const MOVES='Terrain|bracken|tussock|turf|bluebell|anemone|foxglove|litter|twigs|ConeGeometry8|rush|pads|lily|heather|toadstool|mushroom|Sky|Water|Grass|Footing|Cloud|weather|Sun/|Moon/|Person|/Body/|/Hips|Held|Ear muffs|flock|habitat|herd|Keeper/|Player|Wand/|Peeves|Nick|Baron|Friar|Grey Lady|Widow|Duchess|Aunt|At play|Prankster|Marvels|Leaves|Broom spray|Smoke|Flames|Express carriage|Railway No|Line [-0-9]|Luggage and cart|Whomping Willow|Willow|Mandrake|Swinging stairs|feather|fern|ivy|grass|sedge|reeds|flower|leaves|hedge|vines|moss~|cobweb|silk|mist|Thicket|Sward|Witchflora|Ancient trees|Wild ground|merpeople|squid|trout|owls|cloth|banner|letters|Snow';
+const MOVES='Terrain|bracken|tussock|turf|bluebell|anemone|foxglove|litter|twigs|ConeGeometry8|rush|pads|lily|heather|toadstool|mushroom|Sky|Water|Grass|Footing|Cloud|weather|Sun/|Moon/|Person|/Body/|/Hips|Held|Ear muffs|flock|habitat|herd|Keeper/|Player|Wand/|Peeves|Nick|Baron|Friar|Grey Lady|Widow|Duchess|Aunt|At play|Prankster|Marvels|Leaves|Broom spray|Smoke|Flames|Express carriage|Railway No|Line [-0-9]|Luggage and cart|Whomping Willow|Willow|Mandrake|Swinging stairs|feather|fern|ivy|grass|sedge|reeds|flower|leaves|hedge|vines|moss~|cobweb|silk|mist|Thicket|Sward|Witchflora|Ancient trees|Wild ground|merpeople|squid|trout|owls|cloth|banner|letters|Snow|Brick plug|Goblin cart|Paper birds|Flying books|Toy players|Bubbles|Sweeping broom|Fiddle|Vault leaf|Thief’s Downfall';
 const box=(x,z,r)=>[x-r,x+r,z-r,z+r];
 const REGIONS={
  court:{box:[-425,-196,-262,-96],seeds:[[-300,-127]]},
@@ -18,6 +18,8 @@ const REGIONS={
  under:{rooms:['Undercroft Stair','Undercroft','Geode Room','Orchard Cellar','Potions','Orrery Loft']}, tunnel:{rooms:['Tunnel','Shack'],ms:5000},
  shops1:{rooms:['The Three Broomsticks','Honeydukes','Zonko’s Joke Shop','Scrivenshaft’s Quills','Dervish & Banges']}, shops2:{rooms:['Gladrags Wizardwear','Hogsmeade Post Office','Madam Puddifoot’s','The Hog’s Head']},
  village1:{box:[-990,-850,-190,70],seeds:[[-857,-30],[-930,-34]],ms:16000}, village2:{box:[-861,-735,-190,70],seeds:[[-857,-30],[-770,-56]],ms:16000},
+ alleyshops1:{rooms:['The Leaky Cauldron','Ollivanders','Flourish & Blotts','Madam Malkin’s','Eeylops Owl Emporium','Magical Menagerie']}, alleyshops2:{rooms:['Quality Quidditch Supplies','Slug & Jiggers Apothecary','Potage’s Cauldron Shop','Florean Fortescue’s','Gambol & Japes','Weasleys’ Wizard Wheezes','Borgin and Burkes']},
+ bank:{rooms:['Gringotts','Vaults'],ms:4000}, alley1:{box:[-735,-650,5345,5430],seeds:[[-705,5415]],ms:16000,open:1}, alley2:{box:[-735,-650,5270,5347],seeds:[[-705,5300]],ms:16000,open:1},
  london:{box:[-780,-640,4940,5080],seeds:[[-705,5067]],ms:12000}, hut:{box:box(150,60,60),seeds:[[148,74]],ms:12000}, pitch:{box:box(-580,40,115),seeds:[[-580,79]],ms:9000},
  woods:{box:box(300,20,90),seeds:[[285,12]],ms:14000},hollow:{box:box(880,109,85),seeds:[[880,109]],ms:16000},glades:{box:box(503,-243,105),seeds:[[503,-243]],ms:16000},bog:{box:box(600,458,95),seeds:[[600,458]],ms:16000},rise:{box:box(198,-45,60),seeds:[[198,-45]]},heights:{box:box(750,-642,90),seeds:[[750,-642]]},stream:{box:box(717,-540,60),seeds:[[717,-540]]},viaduct:{box:[-196,-60,-170,-80],seeds:[[-129,-125]]},
  willow:{box:box(-83,0,55),seeds:[[-70,44]]}, shore:{box:box(-320,-28,60),seeds:[[-320,-28]]},
@@ -37,7 +39,7 @@ const res=await p.evaluate(async([g,secs,moves])=>{const d=debug,K=await import(
  let seeds=[],box=g.box,only=null;
  if(g.rooms){const rs=d.school.all.filter(r=>g.rooms.includes(r.name));for(const r of rs){d.school.open(r);let best=null;for(let x=r.lo.x+.5;x<r.hi.x;x+=.5)for(let z=r.lo.z+.5;z<r.hi.z;z+=.5)for(let y=r.lo.y;y<r.hi.y;y+=3){const f=F.deckUnder(x,z,y+2);if(f>r.lo.y-1&&!K.hit(x,f+1.72,z,.35)&&F.roomAt(x,f+1.72,z)===r){seeds.push([x,f+1.72,z])}}}
   const each=Math.max(1,Math.floor(seeds.length/200));seeds=seeds.filter((_,i)=>i%each===0);only=new Set(rs);for(const r of rs)await wait((r.lo.x+r.hi.x)/2,(r.lo.z+r.hi.z)/2,r.lo.y+2.5,g.ms??2500)}
- else{for(const [x,z,yy] of g.seeds){const y=PC.floorAt(x,z,yy??500)+1.72;seeds.push([x,y,z]);await wait(x,z,y,g.ms??9000)}}
+ else{if(g.open)d.diagon.all();for(const [x,z,yy] of g.seeds){if(g.open){await wait(x,z,PC.floorAt(x,z,500)+1.72,900);d.diagon.wall.calls.length=0;d.diagon.wall.strike(1,1.46)}const y=PC.floorAt(x,z,yy??500)+1.72;seeds.push([x,y,z]);await wait(x,z,y,g.ms??9000)}}
  d.scene.updateMatrixWorld(true);(await import('/src/solids.js')).forget();
  // every triangle that might matter, by square metre
  const bins=new Map(),names=[],tri=[];const v=[0,1,2].map(()=>d.camera.position.clone());const M=d.camera.matrixWorld.clone(),I=M.clone();
