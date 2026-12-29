@@ -48,7 +48,7 @@ export const STAFF = {
   george: { name: "George", file: "twin", scale: 1, coat: 0xc8601c, hair: 5, navy: true, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
   borgin: { name: "Mr Borgin", file: "dealer", scale: 0.97, eyes: "brown", says: ["“Can I help you? No? Then do not touch.”"] },
   // The Burrow.
-  molly: { name: "Mrs Weasley", file: "gardener", scale: 0.98, coat: 0x8a4a3a, hair: 5, ginger: true, eyes: "brown", says: ["“You look half starved, dear.”"] },
+  molly: { name: "Mrs Weasley", file: "witchmother", scale: 0.98, coat: 0x8a4a52, hair: 5, ginger: true, eyes: "brown", says: ["“You look half starved, dear.”"] },
   arthur: { name: "Mr Weasley", file: "clerk", scale: 1.02, coat: 0x3f6a4a, hair: 5, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
   ron: { name: "Ron", file: "boy2", scale: 1.02, coat: 0x8a2a2a, hair: 5, eyes: "blue", says: ["“It’s a bit small.”"] },
   ginny: { name: "Ginny", file: "girl2", scale: 0.94, coat: 0x3a6a5a, hair: 5, eyes: "brown", says: ["“Shh. Good bit.”"] },

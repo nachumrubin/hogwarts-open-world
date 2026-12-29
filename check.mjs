@@ -349,8 +349,8 @@ async function check() {
         const home = school.all.find((r) => r.shop === "burrow"), cx = -299.65, cz = -230.9; travel(22); await rest(300, () => debug.weasleys.ready); out.garden = p.z > 6600;
         await walk(-704.5, 6626); await walk(-704.2, 6612); await walk(-703.4, 6606.5); await walk(-703.4, 6604); await rest(200, () => home.group); await rest(8); out.kitchen = p.z < 0 && p.y > 481 && p.y < 482;
         await walk(-298.2, -227.4); for (let k = 0; k <= 72; k++) { const a = 0.25 + k * Math.PI / 12; await walk(cx + Math.sin(a) * 1.65, cz + Math.cos(a) * 1.65); if (k === 24) out.nook = p.y > 484.8 && p.y < 485.6; } out.attic = p.y > 491.5; await walk(-298.4, -227); await walk(-298.5, -226.5); out.top = p.y > 491.5;
-        Object.assign(p, { x: -296, z: -230.5, y: 481.72 }); await rest(3); await walk(-295.9, -233.4); await walk(-295.9, -234.2); await rest(8); out.pub = p.y < 40 && p.z < 0;
-        const a = [p.x, p.z]; await walk(a[0] - 1.9, a[1]); await walk(...a); await walk(a[0] + 0.6, a[1]); await rest(5); out.back = p.y > 400;
+        Object.assign(p, { x: -296, z: -230.5, y: 481.72 }); await rest(3); await walk(-295.9, -234.2); await rest(8); out.pub = p.y < 40 && p.z < 0;
+        await walk(-413.5, -214.4); await rest(3); await walk(-409.5, -214.4); await rest(5); out.back = p.y > 400;
         Object.assign(p, { x: -701, z: 6630, y: 29 }); await rest(4); debug.fly(); await rest(4); out.broom = !!p.fly;
         } else {
         Object.assign(p, { x: -400, z: -150, y: 31.72 }); await walk(-400, -160); await walk(-400, -163); await rest(200, () => school.all.find((r) => r.shop === "vaults").group); await rest(20);
