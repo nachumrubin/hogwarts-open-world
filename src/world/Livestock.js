@@ -1,6 +1,7 @@
 // Beasts of the open hills: red deer along the edge of the wood, sheep and shaggy cattle on the
 // moor, goats on the crags. They graze, look up when something comes, and run when it comes too
 // close: a broom overhead, somebody running, a spell, a fire, or a bright light in the night.
+import { stand } from "../solids";
 import * as T from "three";
 import { camera, clock, day, scene } from "../kit";
 import { fetchModel } from "../castle/Served";
@@ -237,7 +238,7 @@ export function livestock() {
         if (d > FAR + 60) { if (h.mood !== "graze") h.mood = "graze"; continue; }
         if (!kinds[h.kind].wake()) continue;
         lead(h, dt, p, speed);
-        for (const b of h.beasts) { beast(b, dt, p); const q = hypot(b.x - e.x, b.y - e.y, b.z - e.z); if (q < FAR && b.shrink > 0.02) kinds[h.kind].put(b, q); if (dark > 0.05 && q < 75) shine(b); }
+        for (const b of h.beasts) { beast(b, dt, p); const q = hypot(b.x - e.x, b.y - e.y, b.z - e.z); if (q < 12 && b.shrink > 0.5) stand(b, b.x, b.y, b.z, h.kind === "highland-cow" || h.kind === "stag" ? 0.6 : 0.35); if (q < FAR && b.shrink > 0.02) kinds[h.kind].put(b, q); if (dark > 0.05 && q < 75) shine(b); }
       }
       for (const k of Object.values(kinds)) k.done();
       eyes.visible = seen > 0; eyes.geometry.setDrawRange(0, seen); if (seen) { eyes.geometry.attributes.position.needsUpdate = true; eyes.material.uniforms.power.value = dark * 1.5; eyes.material.uniforms.tall.value = innerHeight; }

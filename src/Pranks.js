@@ -13,7 +13,7 @@ const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); retur
 const HOUSES = ["Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff"];
 // Where they get up to it, and with which jinx they begin. y: on a floor of the castle, not the ground.
 const SPOTS = [
-  { x: -288, z: -131, r: 2.6, first: 0 }, { x: -236, z: -128, r: 2.6, first: 3 }, { x: -300, z: -157, y: 76.2, r: 1.9, first: 1, indoors: true },
+  { x: -288, z: -131, r: 2.6, first: 0 }, { x: -247, z: -137, r: 2.6, first: 3 }, { x: -300, z: -157, y: 76.2, r: 1.9, first: 1, indoors: true },
   { x: -846, z: -67, r: 2.4, first: 2, late: true }, { x: -875, z: -99, r: 2.2, first: 4, late: true },
 ];
 const JINXES = ["hang", "head", "goat", "cloud", "tiny", "dance", "frog"], HUES = { hang: 0x8fe0ff, head: 0xffa8d8, goat: 0xc58bff, frog: 0x9dff8a, cloud: 0x9fb8d8, tiny: 0xffe08a, dance: 0xff9a5a };

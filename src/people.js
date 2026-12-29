@@ -1,6 +1,7 @@
 // The new cast: modelled people with real faces, made by tools/cast.py. One file
 // holds one person with three levels of detail and their clips. Everyone cast from
 // it gets a tie and robe lining in house colours, and hair and skin of their own.
+import { stand } from "./solids";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -202,6 +203,7 @@ function prepare({ scene: model, animations }, id) {
       wield(k) { held = k; wand.visible = k > 0.3; },
       pose(dt, moving, gathering, t, pace, override) {
         self.seen = clock.value;
+        { const m = body.matrixWorld.elements; if (away < 12 && !self.ghost) stand(self, m[12], m[13], m[14], self.hex?.kind === "stun" ? 0.4 : self.sits ? 0.2 : 0.24); }
         if (self.hex) { self.slump = self.startle = 0; const now = under(self, dt, clock.value); if (now) ({ clip: override, moving, pace } = now); }
         // Someone far off, or behind the camera, moves in fewer, longer steps.
         owed += dt;

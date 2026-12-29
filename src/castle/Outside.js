@@ -160,7 +160,7 @@ export function outside() {
       const runs = holes.filter((o) => o.y < y0 + 5).length ? [[0, holes[0].at - holes[0].w / 2], [holes[0].at + holes[0].w / 2, L]] : [[0, L]];
       for (const [p, q] of runs) m.box("rubble", S, (p + q) / 2, y0 + 1.5, 0, q - p, 3, 0.7, "b").box("trim", TRIM, (p + q) / 2, y0 + 3.08, 0.05, q - p, 0.3, 0.62, "b");
       if (courses) for (let y = from + floors - 1.4; y < y1 - 2; y += floors) m.box("trim", TRIM, L / 2, y, 0.06, L, 0.26, 0.36, "b");
-      if (buttress) for (let i = 0; i <= n; i += every) { const u = (i / n) * L; if (clear(u)) continue; const t = y1 - 2.2; m.box("wall", S, u, (y0 + t * 0.55 + y0 * 0.45) / 2, buttress * 0.6, 1.15, (t - y0) * 0.55, buttress * 1.2, "b").box("wall", S, u, (y0 + t) / 2, buttress * 0.3, 1, t - y0, buttress * 0.6, "b"); for (const [y, d] of [[y0 + (t - y0) * 0.55, buttress * 1.2], [t, buttress * 0.6]]) m.quad("trim", TRIM, V(u - 0.62, y - 0.1, d + 0.1), V(u + 0.62, y - 0.1, d + 0.1), V(u + 0.55, y + 0.9, 0), V(u - 0.55, y + 0.9, 0)); }
+      if (buttress) for (let i = 0; i <= n; i += every) { const u = (i / n) * L; if (clear(u)) continue; const t = y1 - 2.2, back = i && i < n ? "b" : ""; m.box("wall", S, u, (y0 + t * 0.55 + y0 * 0.45) / 2, buttress * 0.6, 1.15, (t - y0) * 0.55, buttress * 1.2, back).box("wall", S, u, (y0 + t) / 2, buttress * 0.3, 1, t - y0, buttress * 0.6, back); /* At a corner one can see behind them. */ for (const [y, d] of [[y0 + (t - y0) * 0.55, buttress * 1.2], [t, buttress * 0.6]]) m.quad("trim", TRIM, V(u - 0.62, y - 0.1, d + 0.1), V(u + 0.62, y - 0.1, d + 0.1), V(u + 0.55, y + 0.9, 0), V(u - 0.55, y + 0.9, 0)); }
     });
     if (!blind) rows(from - 1, y1 - 1.6, floors).forEach((y) => { for (let i = 0; i < n; i++) { const u = ((i + 0.5) / n) * L; if (holes.some((o) => abs(u - o.at) < (o.w + w) / 2 + 0.4 && y + h / 2 > o.y - 0.4 && y - h / 2 < o.y + o.h + 0.4)) continue; const [x, z] = P(u); win(x + sin(yaw) * 0.02, y - h / 2, z + cos(yaw) * 0.02, yaw, w, h, lit(share)); } });
   };
@@ -275,9 +275,11 @@ export function outside() {
     const above = { floors: 6, bay: 6.4, w: 1.6, h: 3.4 };
     for (const [a, b, o] of [[[x1, z0], [x0, z0], { high: 1 }], [[x0, z1], [x1, z1], {}], [[x1, z1], [x1, z0], {}]]) {
       face(a, b, B, F4 - 0.4, { ...above, buttress: 0 }); face(a, b, F4 - 3.4, top, { blind: true, buttress: 0, courses: false });
-      for (let i = 0; i <= 6; i++) { const X = a[0] + ((b[0] - a[0]) * i) / 6, Z = a[1] + ((b[1] - a[1]) * i) / 6, yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); if (o.high || i % 6 === 0) m.at(X, 0, Z, yaw, () => { m.box("wall", S, 0, (B + F4) / 2, 0.8, 1.3, F4 - B, 1.6, "b").box("wall", S, 0, F4 + 3, 0.45, 1.1, 7, 0.9, "b"); }) && pinnacle(X + sin(yaw) * 0.6, F4 + 6.4, Z + cos(yaw) * 0.6, 0.9, 4.2); }
+      for (let i = 0; i <= 6; i++) { const X = a[0] + ((b[0] - a[0]) * i) / 6, Z = a[1] + ((b[1] - a[1]) * i) / 6, yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); if (o.high || i % 6 === 0) m.at(X, 0, Z, yaw, () => { const back = i % 6 ? "b" : ""; m.box("wall", S, 0, (B + F4) / 2, 0.8, 1.3, F4 - B, 1.6, back).box("wall", S, 0, F4 + 3, 0.45, 1.1, 7, 0.9, back); }) && pinnacle(X + sin(yaw) * 0.6, F4 + 6.4, Z + cos(yaw) * 0.6, 0.9, 4.2); }
       crown(...a, ...b, top, { high: 1, step: 2, deep: 0.5 });
     }
+    // The end of the wing, where it stands out behind the staircase tower.
+    face([x0, z0], [x0, GS.z - GS.half - 1], B, top, { buttress: 0, blind: true });
     for (const x of [-278, -269.5, -261, -252.5, -242]) win(x, F4 + 1.8, z0, PI, 2.4, 6.4, 1);
     for (const z of [-206, -197.7, -189.5]) win(x1, F4 + 1.8, z, PI / 2, 2.2, 5.8, 0.9);
     for (let i = 0; i < 5; i++) win(-279 + i * 9.6, F4 + 2.6, z1, 0, 1.8, 4.6, 0.8);

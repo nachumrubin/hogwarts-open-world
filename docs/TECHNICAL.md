@@ -199,3 +199,11 @@ This is a playable vertical slice. The hall and library have interiors. Other wi
 ## Portable copy
 
 Run `npm run offline` to create Hogwarts.html with code, textures and fonts embedded. Use `npm run smoke` to load its HTML in an offline Chromium page and check that the controls open. To serve the production build instead, run `npm run preview`. For a cloud preview, set PREVIEW_HOST to the hostname assigned to the server.
+
+## What stops the player
+
+Walls are plain boxes (`src/kit.js`, `src/castle/Frame.js`). Everything smaller, such as chairs, buttresses and rocks, is in
+`public/solids.json`, which `tools/solids.mjs` makes by walking everywhere and comparing a body with the real shapes. Make it
+again after moving or adding things: `node tools/solids.mjs REGION FOLDER` for each region touched, then `node tools/solids.mjs pack FOLDER`
+(the folder holds the results of all the regions; the height of the Quidditch pitch is in `tools/solids/turf.json`).
+People and large animals report where they stand to `src/solids.js`.

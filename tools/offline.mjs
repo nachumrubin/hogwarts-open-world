@@ -18,6 +18,7 @@ const sport = Object.fromEntries(
     .map((f) => [f, uri("quidditch/" + f, "model/gltf-binary")]),
 );
 sport["student.glb"] = uri("player/student.glb", "model/gltf-binary");
+sport["solids.json"] = uri("solids.json", "application/json");
 sport["people.eye"] = uri("people/eye.jpg", "image/jpeg");
 for (const f of readdirSync("dist/people").filter((f) => f.endsWith(".glb"))) sport[f.replace(".glb", ".person")] = uri("people/" + f, "model/gltf-binary");
 for (const f of readdirSync("dist/voices")) sport[f.replace(".mp3", ".voice")] = uri("voices/" + f, "audio/mpeg");

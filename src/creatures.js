@@ -1,3 +1,4 @@
+import { stand } from "./solids";
 import {approved} from "./world/approved";
 import {Coat} from "../tools/variants";
 import * as T from "three";
@@ -185,6 +186,8 @@ function sound(a, p, where, audio, phase) {
   a.lastBeat = index;
   a.lastPhase = phase;
 }
+// How much room the larger ones take up.
+const GIRTH = { unicorn: 0.6, centaur: 0.6, night: 0.6, griff: 0.8, weaver: 1.1, spider: 0.5, twig: 0.2 };
 export function animateCreatures(p, dt, t, q, audio) {
   for (const a of residents) {
     const where = a.root.getWorldPosition(temp);
@@ -196,6 +199,7 @@ export function animateCreatures(p, dt, t, q, audio) {
     for (let g = a.root; g && visible; g = g.parent) visible = g.visible;
     a.rig.visible = visible;
     if (!visible) continue;
+    if (d < 14 && GIRTH[a.id]) stand(a, where.x, where.y, where.z, GIRTH[a.id] * a.root.scale.x);
     const r = a.radius * (q === "Performance" ? 0.52 : q === "High" ? 1.5 : 1);
     const level = Math.min(
       a.meshes.length - 1,

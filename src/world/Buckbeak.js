@@ -1,6 +1,7 @@
 // The hippogriff. Nothing about him is a recording: he puts each foot down where the
 // ground is, bends every joint to suit, looks at what interests him, folds his wings
 // when he has finished with them, and flies by beating the air.
+import { stand } from "../solids";
 import * as T from "three";
 import { clock } from "../kit";
 import { height } from "../land";
@@ -233,6 +234,7 @@ export function buckbeak(actor, field) {
       const c = cos(me.yaw), s = sin(me.yaw), a = ground(me.x + s * 0.5, me.z + c * 0.5), b = ground(me.x - s * 0.75, me.z - c * 0.75);
       me.y = ease(me.y, (a + b) / 2, 14, dt); me.slope = ease(me.slope ?? 0, clamp(atan2(b - a, 1.25), -0.45, 0.45), 6, dt);
     }
+    if (d < 14) stand(me, me.x, me.y, me.z, 0.75);
     settle(dt, p, d, flying);
   }
   // With somebody on his back he goes where they are taken by the controls, and makes it look

@@ -142,7 +142,7 @@ export function grandStaircase(hang) {
   room.ready = () => {
     const mould = made.build(room.mats);
     for (const f of flights) {
-      f.group = mould.clone();
+      f.group = mould.clone(); f.group.name = "Swinging stairs";
       f.group.traverse((o) => { o.matrixAutoUpdate = o === f.group; });
       f.group.position.set(x, f.y, z);
       room.group.add(f.group);
