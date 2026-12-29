@@ -195,8 +195,8 @@ export function railway(p) {
       if (t < 5 && (hiss -= dt) < 0) { hiss = 4 + Math.random() * 6; call("steam", d); }
     }
     before = t; last = d;
-    if (p.ride || p.z > EDGE || (light ? !p.fly && near(60) : near(120))) fetchLine();
-    if (line) { if (!line.ready && (p.ride || south(p.z))) line.build(!p.ride); line.update(dt, p); }
+    if (p.ride || (p.z > EDGE && p.z < 5900) || (light ? !p.fly && near(60) : near(120))) fetchLine();
+    if (line) { if (!line.ready && (p.ride || (south(p.z) && p.z < 5900))) line.build(!p.ride); line.update(dt, p); }
   };
   step.state = { get at() { return at; }, get t() { return t; }, get line() { return line; }, journey };
   step.calls = () => [calls, line?.king.calls ?? []];

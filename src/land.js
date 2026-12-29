@@ -1,4 +1,5 @@
 import { EDGE, END, TRACK, lineHeight, lineGround, station } from "./world/LineLand";
+import { HOME } from "./world/BurrowLand";
 import { scorched } from "./world/Lair";
 import { clearings } from "./refuges";
 import { wood, glades, bog } from "./world/WoodLand";
@@ -139,6 +140,7 @@ export const places = [
   ["The Shrieking Shack", shack.x + 24, shack.z + 5, -1.45, 0.12],
   ["King’s Cross", TRACK + 60, END + 66.5, 0, 0.16],
   ["The Leaky Cauldron", TRACK + 65, END + 60, Math.PI, 0.12],
+  ["The Burrow", HOME.x + 3.5, HOME.z + 35, -0.02, 0.2],
 ];
 export function location(x, y, z) {
   if (z > EDGE + 1) return station(x, z) ?? "The Line South";

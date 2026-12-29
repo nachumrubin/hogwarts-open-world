@@ -61,6 +61,9 @@ const VERT = `varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;attribute vec
 void main(){vec4 w=modelMatrix*vec4(position,1.);vAt=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vUv=uv;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp sampler3D;
 varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;
+#ifdef HAZE
+uniform vec4 haze,blaze;
+#endif
 uniform sampler3D light,way;uniform vec3 lo,hi,skylight;uniform vec4 round_;uniform float clock,bump,gain,sheen;uniform vec3 tint;
 ${GLIM_HEAD}#ifdef MAPPED
 uniform sampler2D map,relief;
@@ -92,27 +95,33 @@ void main(){
  if(round_.w>0.)ao*=1.-.4*exp(-max(0.,round_.z-distance(vAt.xz,round_.xy))*1.6)*abs(N.y);
  else ao*=(1.-.4*exp(-max(r.x,0.)*1.6)*(1.-f.x))*(1.-.4*exp(-max(r.z,0.)*1.6)*(1.-f.y));
  vec3 E=L.rgb*hold*face+skylight*L.a*face;
+#ifdef HAZE
+ {vec3 b=blaze.xyz-vAt;float q=dot(b,b);E+=vec3(1.,.42,.13)*blaze.w*(.35+.65*max(0.,dot(n,b)/sqrt(q+.01)))/(1.+q*.012);}
+#endif
 ${GLIM_ROOM} vec3 o=c*E*ao;
  if(sheen>0.){vec3 v=normalize(cameraPosition-vAt);o+=(L.rgb+skylight*L.a)*sheen*pow(max(0.,dot(reflect(-v,n),d)),24.)*s;}
  o*=.6;o=1.-exp(-o*(1.+.35*o));
  // A little more depth between lit stone and shade.
  o=mix(o,o*o*(3.-2.*o),.55);
+#ifdef HAZE
+ o=mix(o,haze.rgb*(1.+1.3*smoothstep(350.,300.,vAt.y)),1.-exp(-distance(cameraPosition,vAt)*haze.w));
+#endif
  gl_FragColor=vec4(o,1.);
  #include <colorspace_fragment>
 }`;
 export function interior(cell) {
-  const [light, way] = volume(cell), mats = {}, own = { light: { value: light }, way: { value: way }, lo: { value: cell.lo }, hi: { value: cell.hi }, round_: { value: cell.round ?? new T.Vector4() }, skylight, clock, glim, glimHue, tint: { value: new T.Vector3(1, 1, 1) } };
+  const [light, way] = volume(cell), mats = {}, own = { light: { value: light }, way: { value: way }, lo: { value: cell.lo }, hi: { value: cell.hi }, round_: { value: cell.round ?? new T.Vector4() }, skylight, clock, glim, glimHue, tint: { value: new T.Vector3(1, 1, 1) }, ...(cell.haze && { haze: { value: cell.haze }, blaze: { value: cell.blaze } }) }, thick = cell.haze && { HAZE: 1 };
   for (const name of Object.keys(SCALE)) {
     const art = ART[name], [bump, gain] = LOOK[name] ?? [0, 1];
     const map = art ? picture(art) : name === "books" ? bookSpines() : name === "earth" ? texture("brown_mud_03") : name === "rock" && cell.shop === "vaults" ? texture("alley/rock") : null;
     mats[name] = new T.ShaderMaterial({
       name: "Castle " + name,
-      defines: { ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }) },
+      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }) },
       uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }) },
       vertexShader: VERT, fragmentShader: FRAG, side: name === "cloth" ? T.DoubleSide : T.FrontSide,
     });
   }
-  mats.gilt = new T.ShaderMaterial({ name: "Castle gilt", uniforms: { ...own, bump: { value: 0 }, gain: { value: 1 }, sheen: { value: 0.75 } }, vertexShader: VERT, fragmentShader: FRAG });
+  mats.gilt = new T.ShaderMaterial({ name: "Castle gilt", defines: { ...thick }, uniforms: { ...own, bump: { value: 0 }, gain: { value: 1 }, sheen: { value: 0.75 } }, vertexShader: VERT, fragmentShader: FRAG });
   mats.crystal = new T.ShaderMaterial({ name: "Castle crystal", uniforms: own, transparent: true, depthWrite: false, vertexShader: VERT, fragmentShader: `varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;
 void main(){vec3 v=normalize(cameraPosition-vAt),n=normalize(vN);float r=pow(1.-abs(dot(v,n)),2.5);float g=pow(max(0.,dot(reflect(-v,n),normalize(vec3(.4,.6,.7)))),40.);gl_FragColor=vec4(vec3(1.,.86,.66)*(r*.7+g),r*.42+g*.8+.03);}` });
   mats.glass = paneMaterial();
@@ -143,7 +152,7 @@ const FRAG_MANY = FRAG.replace("uniform float clock,bump", "varying vec4 vDye;un
  c=mix(c,vDye.rgb*dot(c,vec3(.3,.6,.1))/mean,vDye.a);
  vec3 q=(vAt+N`).replace(" gl_FragColor=vec4(o,1.);", " o+=c*glow;\n gl_FragColor=vec4(o,1.);");
 export const furnished = (room, map, { gain = 1.5, sheen = 0.08, mean = 0.1, glow = 0 }) => new T.ShaderMaterial({
-  name: "Castle furniture", defines: map ? { MAPPED: 1 } : { COARSE: 1 }, vertexShader: VERT_MANY, fragmentShader: FRAG_MANY,
+  name: "Castle furniture", defines: { ...(map ? { MAPPED: 1 } : { COARSE: 1 }), ...(room.haze && { HAZE: 1 }) }, vertexShader: VERT_MANY, fragmentShader: FRAG_MANY,
   uniforms: { ...room.mats.plain.uniforms, gain: { value: gain }, sheen: { value: sheen }, mean: { value: mean }, glow: { value: glow }, ...(map && { map: { value: map } }) },
 });
 

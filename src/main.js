@@ -23,7 +23,9 @@ import { encounters } from "./encounters";
 import { depths } from "./depths";
 import { railway } from "./train";
 import { END, buried, sheltered, south } from "./world/LineLand";
-import { BEYOND } from "./world/AlleyLand";
+import { inAlley } from "./world/AlleyLand";
+import { HOME, atBurrow } from "./world/BurrowLand";
+import { theBurrow } from "./world/TheBurrow";
 import { broom } from "./flight";
 import { wands, SPELLS } from "./player/Wand";
 import { drift, sounds as bumps } from "./bewitched";
@@ -86,7 +88,9 @@ const p = {
   weather: "Clear",
   climate: "Dynamic",
   sensitivity: 1,
+  pov: false,
 };
+try { p.pov = localStorage.getItem("hogwarts view") === "eyes"; } catch {}
 let speed = 0,
   side = 0,
   vertical = 0,
@@ -161,19 +165,7 @@ nature();
 region();
 scene.children.slice(mark).forEach(mirrored);
 const hogsmeade = village(renderer);
-const keeper = keepersHut(), diagon = alley();
-// A tap leaves both thumbs free for steering and altitude. Secondary
-// touches (while holding the stick) do not always generate a click.
-const boostButton = $("#boost");
-let touchBoost = false;
-function setBoost(enabled) {
-  touchBoost = enabled;
-  boostButton.setAttribute("aria-pressed", String(enabled));
-}
-boostButton.onpointerdown = () => { setBoost(!touchBoost); };
-boostButton.onclick = (e) => {
-  if (e.detail === 0) setBoost(!touchBoost);
-};
+const keeper = keepersHut(), diagon = alley(), weasleys = theBurrow();
 const recoil = new T.Vector2(), poise = balance();
 let shake = 0;
 function travel(index) {
@@ -181,7 +173,6 @@ function travel(index) {
   recoil.set(0, 0);
   poise.clear();
   shake = 0;
-  setBoost(false);
   p.landing = p.climb = null;
   p.beak = false;
   const [, x, z, yaw, pitch] = places[index];
@@ -201,7 +192,7 @@ function travel(index) {
 const touch = matchMedia("(pointer: coarse)").matches;
 function fly() {
   if (p.aboard || p.watch || p.climb) return;
-  if (south(p.z)) return toast(p.z > BEYOND ? "No brooms in the Alley  ·  Mind the awnings" : "Not in front of the Muggles");
+  if (south(p.z) && !atBurrow(p.z)) return toast(inAlley(p.z) ? "No brooms in the Alley  ·  Mind the awnings" : "Not in front of the Muggles");
   if (p.beak && !p.fly) return alight();
   if (!p.fly && grounded(p.x,p.y,p.z)) return toast("The canopy is too tangled to fly");
   if (!p.fly && p.y < 0) {
@@ -214,14 +205,13 @@ function fly() {
     toast(p.beak ? "Buckbeak is yours to steer" : "You have the broom");
     return;
   }
-  setBoost(false);
   if (!p.fly && roomAt(p.x, p.y, p.z)) return toast("No brooms indoors  ·  Mr Filch is watching");
   if (p.fly) return land("Landing  ·  Steer to take over");
   p.fly = true;
   {
     vertical = 8;
     toast(matchMedia("(pointer: coarse)").matches
-      ? "↑ ↓ to change height  ·  Tap Boost for speed"
+      ? "↑ ↓ to change height"
       : "Space to rise  ·  C to descend  ·  Shift to boost");
   }
 }
@@ -230,15 +220,15 @@ function alight() {
   for (const a of [-1.57, 1.57, 2.5, -2.5, 3.14, 0]) {
     const x = p.x + 1.9 * sin(p.yaw + a), z = p.z - 1.9 * cos(p.yaw + a);
     if (!canStep({ ...p, beak: false }, x, z)) continue;
-    p.beak = false; p.x = x; p.z = z; speed = side = 0; setBoost(false);
+    p.beak = false; p.x = x; p.z = z; speed = side = 0;
     return toast("He will find his own way home  ·  Unless you climb up again");
   }
   toast("No room to climb off here");
 }
 function takeOff() {
   if (grounded(p.x, p.y, p.z)) return toast("The canopy is too tangled to fly");
-  p.fly = true; vertical = 9; setBoost(false);
-  toast(touch ? "↑ ↓ to change height  ·  Tap Boost to fly faster" : "Space to rise  ·  C to descend  ·  Shift to fly faster  ·  F to land");
+  p.fly = true; vertical = 9;
+  toast(touch ? "↑ ↓ to change height  ·  Land to come down" : "Space to rise  ·  C to descend  ·  Shift to fly faster  ·  F to land");
 }
 // Getting on: a step up beside him, and over.
 function clamber(dt) {
@@ -247,13 +237,12 @@ function clamber(dt) {
   speed = side = vertical = 0;
   p.x = c.x + (me.x - c.x) * k; p.z = c.z + (me.z - c.z) * k; p.y = ground(p.x, p.z) + 1.72;
   p.yaw = c.yaw + Math.atan2(sin(turn), cos(turn)) * k;
-  if (c.t === 1) { p.climb = null; toast(touch ? "↑ to take off  ·  Boost to gallop" : "Space to take off  ·  Shift to gallop  ·  F to climb off"); }
+  if (c.t === 1) { p.climb = null; toast(touch ? "↑ to take off  ·  Push the stick right out to gallop" : "Space to take off  ·  Shift to gallop  ·  F to climb off"); }
 }
 // The broom finds its own way down. See player/Autopilot.js.
 function land(message) {
   p.landing = plan(p, speed);
   if (!p.landing) return toast("Nowhere to land here");
-  setBoost(false);
   toast(message);
 }
 function touchDown() {
@@ -268,7 +257,6 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => {
   keys.clear();
-  setBoost(false);
 });
 let drag = null,
   joy = [0, 0], looked = -9;
@@ -353,7 +341,7 @@ for (let id of ["rise", "sink"]) {
 }
 const held = (k) => +keys.has(k);
 // How long he has been on his feet and moving. He walks at first, then jogs.
-let stroll = 0, idle = 0, swing = 0, surge = 0, veer = 0, wedged = 0;
+let stroll = 0, swing = 0, surge = 0, veer = 0, wedged = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -362,9 +350,7 @@ function move(dt) {
   // A staircase that moves takes whoever stands on it along.
   if (!p.fly) p.yaw -= carry(p);
   const thumb = hypot(...joy);
-  if (touchBoost && !p.fly && !thumb && !held("KeyW")) idle += dt; else idle = 0;
-  if (idle > 1.2) setBoost(false);
-  const boost = held("ShiftLeft") || held("ShiftRight") || touchBoost || p.sprinting,
+  const boost = held("ShiftLeft") || held("ShiftRight") || (p.sprinting && (!p.fly || p.beak)),
     sub = !p.fly && !p.aboard && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C or ↓ to dive · Space or ↑ to surface");
   p.swimming=sub;
@@ -414,7 +400,7 @@ function move(dt) {
   if (thumb && (!p.aboard || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
     // Left alone for a moment, it also comes back to level.
-    if (clock.value - looked > 1.6 && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
+    if (clock.value - looked > 1.6 && !p.cart && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
   }
   // It comes round gently, and not at all while he is walking straight on.
   veer += ((thumb && !p.aboard && !p.fly && !p.beak && joy[1] < 0.55 ? joy[0] * (0.7 + 0.6 * abs(joy[0])) : 0) - veer) * (1 - Math.exp(-dt * 7));
@@ -446,8 +432,8 @@ function move(dt) {
   const rushing = p.fly && !auto && !p.beak && abs(speed) > 19 ? abs(speed) * dt : 0;
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
-    let x = clamp(p.x + dx / steps, -1249, 1249),
-      z = clamp(p.z + dz / steps, ...(p.z > BEYOND ? [BEYOND + 50, BEYOND + 400] : south(p.z) ? [1300, END + 72] : [-1249, 1249]));
+    let x = clamp(p.x + dx / steps, ...(atBurrow(p.z) ? [HOME.x - 300, HOME.x + 300] : [-1249, 1249])),
+      z = clamp(p.z + dz / steps, ...(atBurrow(p.z) ? [HOME.z - 300, HOME.z + 300] : inAlley(p.z) ? [5200, 5550] : south(p.z) ? [1300, END + 72] : [-1249, 1249]));
     if (canStep(p, x, z)) { p.x = x; p.z = z; continue; }
     // Slip round trunks and corners rather than stopping dead.
     const sx = x - p.x, sz = z - p.z;
@@ -674,7 +660,7 @@ function draw(t = performance.now()) {
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
   visibility(q === "Balanced" && (light ? p.fly || beat.step > 3 : beat.step > 2) ? "Performance" : q);
-  fill.value = p.z > BEYOND ? 1 : p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
+  fill.value = inAlley(p.z) ? 1 : atBurrow(p.z) ? 0 : p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
   if (light) { plainer(camera.position); stoop(camera.position.y - max(0, height(camera.position.x, camera.position.z)), camera.position.y, camera.position); }
   air(p.hour, p.weather);
   school.lighting();
@@ -698,14 +684,14 @@ function draw(t = performance.now()) {
   cumulus.update(dt, p); veil.value = cumulus.inside;
   // Highland air: thin, cold and pale about the village streets.
   keeper.update(dt, p);
-  diagon.update(dt, p, toast);
+  diagon.update(dt, p, toast); weasleys.update(dt, p, toast);
   // A hundred chimneys, brews and dinners make the air between the shops golden.
-  if (p.z > BEYOND) { scene.fog.density += 0.0125; scene.fog.color.lerp(murk.setRGB(0.05 + day.value * 0.66, 0.035 + day.value * 0.5, 0.03 + day.value * 0.33), 0.62); }
+  if (inAlley(p.z)) { scene.fog.density += 0.0125; scene.fog.color.lerp(murk.setRGB(0.05 + day.value * 0.66, 0.035 + day.value * 0.5, 0.03 + day.value * 0.33), 0.62); }
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
   haunt.update(dt, p);
-  for (const calls of [diagon.calls, deepCalls, haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+  for (const calls of [diagon.calls, weasleys.calls, deepCalls, haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   if (tree.state.say) { toast(tree.state.say); tree.state.say = null; }
   audio.inn(p, hogsmeade.evening.tavern);
   if (near > 0.01 && p.y > 0) {
@@ -770,7 +756,7 @@ if (import.meta.env.DEV)
     dive,
     settled,
     hogsmeade,
-    keeper, diagon,
+    keeper, diagon, weasleys,
     magic,
     play,
     haunt,

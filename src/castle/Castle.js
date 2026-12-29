@@ -27,6 +27,7 @@ import { burrow, shackRoom, ways } from "./Burrow";
 import { shops, shopDoors } from "./Shops";
 import { alleyShops, alleyDoors } from "./AlleyShops";
 import { vaultRooms, vaultDoors, cartRide } from "./Vaults";
+import { burrowRooms, burrowDoors } from "./BurrowRooms";
 import { growGreenhouses } from "./Greenhouses";
 import { mandrakes } from "./Mandrakes";
 
@@ -39,8 +40,8 @@ export function hogwarts() {
   outer.on = false;
   scene.add(shell.group);
   const greenery = growGreenhouses(), repotting = mandrakes();
-  const bank = vaultRooms(), alleys = alleyShops();
-  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), ...alleys, ...bank, orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
+  const bank = vaultRooms(), alleys = alleyShops(), weasleys = burrowRooms();
+  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), ...alleys, ...bank, weasleys, orchardCellar(hang), potions(hang), orreryLoft(hang)], byName = new Map(all.map((r) => [r.name, r]));
   const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
   for (const [r, n, side] of doors) { well.sees.push(r.name); doorway(well, r, GS.x + (side === "w" ? -GS.half : GS.half), level(n), GS.z, side === "w" ? Math.PI / 2 : -Math.PI / 2); }
   doorway(hall, byName.get("Undercroft Stair"), ENTRY.x, level(0), ENTRY.z, Math.PI / 2);
@@ -61,7 +62,7 @@ export function hogwarts() {
   for (const r of all) { r.admit = admit; seat(r, admit); }
   highTable(byName.get("Great Hall"));
   ways(byName.get("Shack"));
-  shopDoors(); alleyDoors(); vaultDoors(bank);
+  shopDoors(); alleyDoors(); vaultDoors(bank); burrowDoors(weasleys, all);
   const nuisance = peeves(), lesson = flyingLesson();
   const footing = patch();
   footing.layers.set(INDOORS);

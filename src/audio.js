@@ -569,6 +569,8 @@ export function ambience() {
       note(1500 + Math.random() * 900, 0.16, 0.16 * v, 1.5, 0, pan, 0.004); note(700, 0.3, 0.05 * v, 1.2, 0.03, pan, 0.01);
     } else if (kind === "creak") {
       const f = 210 + Math.random() * 160; for (let j = 0; j < 16; j++) rasp(f * (1 + 0.02 * j), 0.07, 0.16 * v * sin((j / 15) * 3.1), pan, j * (0.055 + 0.02 * Math.random()));
+    } else if (kind === "scribble") {
+      for (let j = 0; j < 11; j++) puff(3600 + Math.random() * 1800, 0.05 + Math.random() * 0.05, 0.12 * v, pan, j * 0.1 + Math.random() * 0.04, 2.2, 0.012);
     } else if (kind === "scratch") {
       for (let j = 0; j < 4; j++) { puff(1900 - j * 160, 0.34, 0.4 * v, pan, j * 0.4, 2.4, 0.03); rasp(320, 0.26, 0.12 * v, pan, j * 0.4); }
     } else if (kind === "thud") {
@@ -614,6 +616,10 @@ export function ambience() {
       note(f * 4.05, l * 0.6, 0.008 * v, 0.72, 0.1, pan, 0.05);
     } else if (kind === "squeak") {
       for (let j = 0; j < 3; j++) note(5600 + Math.random() * 1800, 0.05, 0.012 * v, 0.75, j * 0.09, pan, 0.006);
+    } else if (kind === "cluck") {
+      for (let j = 0; j < 4; j++) rasp(520 + Math.random() * 160 + (j === 3 ? 240 : 0), j === 3 ? 0.2 : 0.06, 0.32 * v, pan, j * 0.17);
+    } else if (kind === "gnome") {
+      for (let j = 0; j < 3; j++) rasp(640 - j * 90 + Math.random() * 60, 0.1, 0.3 * v, pan, j * 0.13);
     } else if (kind === "honk") {
       // Geese carry a long way, and answer each other.
       const w = pos.far ? 0.42 * smooth(260, 60, d) : (pos.soft ? 0.4 : 1) * v, n = pos.soft ? 1 : 2 + Math.floor(Math.random() * 3);

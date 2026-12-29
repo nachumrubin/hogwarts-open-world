@@ -122,7 +122,7 @@ export function lamplight() {
 // ---- Parts of a house ----------------------------------------------------
 const tone = (c, k) => new T.Color(c).multiplyScalar(k).getHex();
 function pane(m, x0, x1, y0, y1, z) { const c = floor(chance(0, 2)) / 2, r = floor(chance(0, 4)) / 4; m.quad("pane", 0xffffff, V(x0, y0, z), V(x1, y0, z), V(x1, y1, z), V(x0, y1, z), [[c, r], [c + 0.5, r], [c + 0.5, r + 0.25], [c, r + 0.25]]); }
-function casement(m, x, y, w, h, z, paintwork, { flowers = false, shutters = 0 } = {}) {
+export function casement(m, x, y, w, h, z, paintwork, { flowers = false, shutters = 0 } = {}) {
   pane(m, x - w / 2, x + w / 2, y, y + h, z - 0.13);
   for (const e of [-1, 0, 1]) m.box("paint", paintwork, x + e * (w / 2 - 0.03), y + h / 2, z - 0.07, e ? 0.07 : 0.05, h, 0.1);
   for (const k of [0.02, 0.66, 0.98]) m.box("paint", paintwork, x, y + h * k, z - 0.07, w, 0.06, 0.1);
@@ -143,7 +143,7 @@ export function hanging(m, x, y, z, kind, s = 0.86) {
   const c = z + 0.3 + h; for (const k of [-1, 1]) m.beam("plain", IRON, [x, y + s, c + k * h * 0.8], [x, y + s + 0.2, c + k * h * 0.8], 0.014);
   m.quad("sign", 0xffffff, V(x, y, c + h), V(x, y, c - h), V(x, y + s, c - h), V(x, y + s, c + h), [[u, v + e], [u + 0.25, v + e], [u + 0.25, v + 0.25 - e], [u, v + 0.25 - e]]);
 }
-function chimney(m, x, y, z, h, pots = 2) {
+export function chimney(m, x, y, z, h, pots = 2) {
   m.at(x, y, z, chance(-0.1, 0.1), () => {
     m.box("brick", 0xe8d8cc, 0, h / 2 - 1, 0, 0.42 + pots * 0.36, h + 2, 0.75).box("brick", 0xcabbb0, 0, h - 0.2, 0, 0.56 + pots * 0.36, 0.22, 0.9).box("brick", 0xe8d8cc, 0, h, 0, 0.48 + pots * 0.36, 0.2, 0.82);
     for (let i = 0; i < pots; i++) m.lathe("plain", one([0xa8603c, 0x98583a, 0xb87850]), (i - (pots - 1) / 2) * 0.4, h + 0.08, 0, [[0.15, 0], [0.12, 0.1], [0.11, 0.46], [0.14, 0.5], [0.13, 0.58], [0.08, 0.58], [0.07, 0.3]], 9);

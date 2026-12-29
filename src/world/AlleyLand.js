@@ -11,7 +11,7 @@ export const PUB = { x: -699, z: LINE_END + 67.9, y: 24.4, yaw: Math.PI };
 export const SQUARE = [111, 131], TOP = 131; // The open place before the bank, and the foot of its steps.
 export const KNOCK = { s: 102.5, half: 1.9, long: 44 };
 const step = (a, b, v) => { v = max(0, min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
-export const X = (u) => ALLEY.x + u, Z = (s) => ALLEY.z - s, inAlley = (z) => z > BEYOND;
+export const X = (u) => ALLEY.x + u, Z = (s) => ALLEY.z - s, inAlley = (z) => z > BEYOND && z < BEYOND + 700;
 
 // The middle of the street wanders, and the houses crowd in and draw back.
 export const middle = (s) => 3.5 * sin(s / 18.5) * step(4, 24, s) * (1 - step(104, 122, s)) + 1.1 * sin(s / 8.5 + 1) * step(6, 30, s) * (1 - step(96, 112, s));

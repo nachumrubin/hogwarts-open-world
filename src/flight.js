@@ -170,6 +170,13 @@ export function broom() {
   function follow(p, dt) {
     const f = seat, w = swim;
     const b = smooth(0, 1, astride);
+    // Through his own eyes. On the broom they are a little ahead of the saddle, over his hands.
+    if (p.pov && !p.watch) {
+      const up = 0.1 * f + 0.55 * b, on = 0.5 * f;
+      camera.position.set(p.x + sin(p.yaw) * on, camera.position.y + up, p.z - Math.cos(p.yaw) * on);
+      arm = 1; using = 0; shift = 0; glide.copy(camera.position);
+      return f > 0.5 && !p.beak ? 0.7 : 0;
+    }
     eye.set(p.x, p.y - 0.18 * f - 0.3 * (1 - f) + 0.25 * w + 0.85 * b, p.z);
     const back = 3.65 + 0.4 * f + 0.7 * w + 3 * b, up = 0.62 + 0.03 * f + 0.25 * w + 0.65 * b, side = 0.43 * (1 - f) * (1 - w) * (1 - b);
     // Over the right shoulder, the left, straight behind, from high up, or
@@ -231,6 +238,8 @@ export function broom() {
     if (player) {
       const { root, figure, wood, probes, shaft } = player;
       root.visible = active && near > 0.62;
+      // Seen from inside it, a head is only in the way.
+      (player.head ??= root.getObjectByName("Head"))?.scale.setScalar(p.pov && !p.watch ? 0.001 : 1);
       const sit = smooth(0, 1, seat), pace = Math.hypot(speed, side);
       // On foot he turns to face the way he walks.
       let want = Math.PI - p.yaw;

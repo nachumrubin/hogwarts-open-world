@@ -47,12 +47,19 @@ export const STAFF = {
   fred: { name: "Fred", file: "twin", scale: 1, coat: 0xa02a78, hair: 5, navy: true, eyes: "brown", says: ["“Touch everything!”"] },
   george: { name: "George", file: "twin", scale: 1, coat: 0xc8601c, hair: 5, navy: true, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
   borgin: { name: "Mr Borgin", file: "dealer", scale: 0.97, eyes: "brown", says: ["“Can I help you? No? Then do not touch.”"] },
+  // The Burrow.
+  molly: { name: "Mrs Weasley", file: "gardener", scale: 0.98, coat: 0x8a4a3a, hair: 5, ginger: true, eyes: "brown", says: ["“You look half starved, dear.”"] },
+  arthur: { name: "Mr Weasley", file: "clerk", scale: 1.02, coat: 0x3f6a4a, hair: 5, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
+  ron: { name: "Ron", file: "boy2", scale: 1.02, coat: 0x8a2a2a, hair: 5, eyes: "blue", says: ["“It’s a bit small.”"] },
+  ginny: { name: "Ginny", file: "girl2", scale: 0.94, coat: 0x3a6a5a, hair: 5, eyes: "brown", says: ["“Shh. Good bit.”"] },
+  percy: { name: "Percy", file: "boy", scale: 1.04, coat: 0x2c3550, hair: 5, eyes: "blue", says: ["“Some of us are working.”"] },
   griphook: { name: "Griphook", file: "goblin", scale: 0.67, coat: 0x6a1c1c, much: 0.5, eyes: "hazel", says: ["“You have your key, I suppose?”"] },
+  ...Object.fromEntries([[0x24262c, 0.98], [0x243a2c, 0.96], [0x4a1a1e, 1], [0x26304a, 0.97]].map(([coat, scale], i) => ["clerk" + (i + 1), { name: "The goblin at the desk", file: "goblin", scale, coat, much: 0.6, eyes: ["hazel", "brown", "grey", "brown"][i], says: ["“Next.”"] }])),
   teller: { name: "The goblin at the counter", file: "goblin", scale: 0.65, eyes: "brown", says: ["“Next.”"] },
 };
 
 const dressed = new Map();
-function dress(actor, id, { coat, much = 0.86, navy }) {
+function dress(actor, id, { coat, much = 0.86, navy, ginger }) {
   const cloth = new T.Color(coat);
   actor.traverse((o) => {
     if (!/^Body\d/.test(o.name)) return;
@@ -64,10 +71,10 @@ function dress(actor, id, { coat, much = 0.86, navy }) {
         s.uniforms.own_ = { value: cloth };
         // Everything that is neither skin nor hair. Bright trim keeps its own colour.
         s.fragmentShader = "uniform vec3 own_;\n" + s.fragmentShader.replace("diffuseColor.rgb=c_;", `float k_=(1.-step(.5,vDye.b))*(1.-step(.5,vDye.g))*(1.-smoothstep(.02,.4,min(vDye.r,vDye.a)))*smoothstep(.55,.3,l_)*step(.12,vRest.y);${navy ? "k_=max(k_,step(diffuseColor.r*1.12,diffuseColor.b)*smoothstep(.16,.1,l_)*step(vRest.y,lips_.y-.06)*step(.12,vRest.y));" : ""}
- c_=mix(c_,own_*(.4+l_*5.),k_*${much.toFixed(2)});
+ c_=mix(c_,own_*(.4+l_*5.),k_*${much.toFixed(2)});${ginger ? "\n // White hair, dyed.\n c_=mix(c_,vec3(.62,.17,.04)*(.18+l_*1.25),step(.5,vDye.g)*(1.-smoothstep(.1,.18,warm_))*smoothstep(.1,.3,l_));" : ""}
  diffuseColor.rgb=c_;`);
       };
-      m.customProgramCacheKey = () => key + " staff " + much + (navy ? " navy" : "");
+      m.customProgramCacheKey = () => key + " staff " + much + (navy ? " navy" : "") + (ginger ? " ginger" : "");
       dressed.set(id, m);
     }
     o.material = dressed.get(id);

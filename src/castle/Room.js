@@ -24,7 +24,7 @@ export class Room {
     const c = [...this.gloom, 0.05], d = [0, 0, 0];
     let all = 0.12;
     const feel = (X, Y, Z, power, soft) => {
-      const a = X - x, b = Y - y, e = Z - z, q = a * a + b * b + e * e, v = power / (soft + q * 1.15), l = Math.sqrt(q) + 0.2;
+      const a = X - x, b = Y - y, e = Z - z, q = a * a + b * b + e * e; if (this.many && q > power * 45) return 0; const v = power / (soft + q * 1.15), l = Math.sqrt(q) + 0.2;
       d[0] += (a / l) * v; d[1] += (b / l) * v; d[2] += (e / l) * v;
       all += v;
       return v;

@@ -1,4 +1,5 @@
-import { ALLEY, BEYOND, KNOCK, TOP, YARD, crook, edge, mouth } from "./world/AlleyLand";
+import { HOME, LANE, POND, atBurrow, lane, path } from "./world/BurrowLand";
+import { ALLEY, inAlley, KNOCK, TOP, YARD, crook, edge, mouth } from "./world/AlleyLand";
 import { END, TRACK, south } from "./world/LineLand";
 import { season } from "./season";
 import "./style.css";
@@ -155,7 +156,13 @@ function mapDraw(g, x, z, r, p) {
     const slab = (c, a, b, t, d) => { g.fillStyle = c; g.fillRect(...to(a, t), (b - a) * k, (d - t) * k); };
     slab("#6b6559", 24, 100, 34, 50); slab("#b9ab87", 38, 82, -112, 34); slab("#b9ab87", -14, 8, -112, 16); slab("#8a7f68", 59.2, 60.8, -106, -12);
     // The Alley is on no Muggle map, but it is on this one.
-    if (z > BEYOND) { const at = (u, s) => [(ALLEY.x + u - x + r) * k, (ALLEY.z - s - z + r) * k], line = (list) => list.forEach(([u, s], i) => g[i ? "lineTo" : "moveTo"](...at(u, s))), run = Array.from({ length: 45 }, (_, i) => i * 3); g.fillStyle = "#b9ab87"; g.beginPath(); line([...run.map((s) => [edge(-1, s), s]), ...run.reverse().map((s) => [edge(1, s), s])]); g.fill(); g.lineJoin = "round"; g.strokeStyle = "#7f7665"; g.lineWidth = KNOCK.half * 2 * k; g.beginPath(); line(Array.from({ length: 12 }, (_, i) => [mouth + i * 4, crook(i * 4)])); g.stroke(); g.fillStyle = "#8a7f68"; g.fillRect(...at(-YARD.half, 0), YARD.half * 2 * k, YARD.deep * k); g.fillStyle = "#f0eadc"; g.fillRect(...at(-9, TOP + 14), 18 * k, 13 * k); }
+    if (atBurrow(z)) {
+      const at = (u, v) => [(HOME.x + u - x + r) * k, (HOME.z + v - z + r) * k], run = (c, wide, list) => { g.strokeStyle = c; g.lineWidth = wide * k; g.lineJoin = "round"; g.beginPath(); list.forEach((q, i) => g[i ? "lineTo" : "moveTo"](...at(...q))); g.stroke(); };
+      g.fillStyle = "#56683c"; g.fillRect(0, 0, w, w); run("#b9a27a", 4, Array.from({ length: 41 }, (_, i) => [i * 12 - 240, lane(i * 12 - 240)])); run("#b9a27a", 1.8, Array.from({ length: 12 }, (_, i) => [path(5 + i * 3), 5 + i * 3])); run("#cfc4ae", 0.9, [[-30, 37], [27, 36], [30, 6]]);
+      g.fillStyle = "#5f8a94"; g.beginPath(); g.ellipse(...at(POND.u, POND.v), POND.r * k, POND.r * 0.8 * k, 0, 0, 7); g.fill(); g.fillStyle = "#3f5230"; for (const [u, v] of [[24, -14], [33, -20], [22, -26], [36, -8], [31, -33], [43, -24]]) { g.beginPath(); g.arc(...at(u, v), 3.2 * k, 0, 7); g.fill(); }
+      g.fillStyle = "#c9764e"; g.fillRect(...at(-7.6, -3.6), 14.6 * k, 7.4 * k); g.fillStyle = "#8a7f68"; g.fillRect(...at(-24, -9.6), 10 * k, 5.2 * k); return marker(g, ((p.x - x + r) * w) / (r * 2), ((p.z - z + r) * w) / (r * 2), p.yaw, 1.74);
+    }
+    if (inAlley(z)) { const at = (u, s) => [(ALLEY.x + u - x + r) * k, (ALLEY.z - s - z + r) * k], line = (list) => list.forEach(([u, s], i) => g[i ? "lineTo" : "moveTo"](...at(u, s))), run = Array.from({ length: 45 }, (_, i) => i * 3); g.fillStyle = "#b9ab87"; g.beginPath(); line([...run.map((s) => [edge(-1, s), s]), ...run.reverse().map((s) => [edge(1, s), s])]); g.fill(); g.lineJoin = "round"; g.strokeStyle = "#7f7665"; g.lineWidth = KNOCK.half * 2 * k; g.beginPath(); line(Array.from({ length: 12 }, (_, i) => [mouth + i * 4, crook(i * 4)])); g.stroke(); g.fillStyle = "#8a7f68"; g.fillRect(...at(-YARD.half, 0), YARD.half * 2 * k, YARD.deep * k); g.fillStyle = "#f0eadc"; g.fillRect(...at(-9, TOP + 14), 18 * k, 13 * k); }
     g.strokeStyle = "#332e27"; g.lineWidth = 7; g.setLineDash([9, 6]); for (const [u, a, b] of [[0, -4000, 0], [52, -360, 0], [68, -360, 0]]) { g.beginPath(); g.moveTo(...to(u, a)); g.lineTo(...to(u, b)); g.stroke(); } g.setLineDash([]);
   }
   g.drawImage(full, 1250+x-r,1250+z-r, r * 2, r * 2, 0, 0, w, w);
@@ -310,7 +317,13 @@ export function hud(p, travel, fly, sound, quality) {
   };
   addEventListener("pointerdown", enableAmbience, true);
   addEventListener("keydown", enableAmbience, true);
-  $("#broom").onclick = fly;
+  // On a touch screen it sits with the other things the right thumb does.
+  const thumbs = matchMedia("(pointer: coarse)").matches;
+  if (thumbs) {
+    $("#touch").append($("#broom"));
+    $("#broom").onpointerdown = (e) => { e.preventDefault(); fly(); };
+    $("#broom").onclick = (e) => { if (e.detail === 0) fly(); };
+  } else $("#broom").onclick = fly;
   for (let [i, [name, x, z]] of places.entries()) {
     for (let pin of [true, false]) {
       let el = document.createElement("button");
@@ -331,12 +344,12 @@ export function hud(p, travel, fly, sound, quality) {
   }
   if (matchMedia("(pointer: coarse)").matches) {
     $("#controls p").textContent =
-      "Put your left thumb down anywhere on the left to move. Push gently to walk, further to jog, and past the ring to run. Drag on the right to look around. In flight, ↑ and ↓ change height and Boost speeds up.";
+      "Put your left thumb down anywhere on the left to move. Push gently to walk, further to jog, and past the ring to run. Drag on the right to look around. In flight, ↑ and ↓ change height. First person view is in the settings.";
   }
   for (let [act, key] of [
     ["Walk or steer", "W A S D"],
     ["Look around", "Mouse / Arrows"],
-    ["Run or boost", "Shift"],
+    ["Run or fly faster", "Shift"],
     ["Mount or land", "F"],
     ["Rise or swim up", "Space, or ↑ in water"],
     ["Descend or dive", "C, or ↓ in water"],
@@ -362,6 +375,8 @@ export function hud(p, travel, fly, sound, quality) {
   $("#season").onchange = (e) => (season.fixed = e.target.value);
   $("#moon").onchange = (e) => (p.moon = e.target.value);
   $("#quality").onchange = (e) => quality(e.target.value);
+  $("#view").value = p.pov ? "eyes" : "behind";
+  $("#view").onchange = (e) => { p.pov = e.target.value === "eyes"; try { localStorage.setItem("hogwarts view", e.target.value); } catch {} };
   $("#sensitivity").oninput = (e) => (p.sensitivity = +e.target.value);
   addEventListener("keydown", (e) => {
     if (e.repeat) return;
@@ -389,11 +404,9 @@ export function hud(p, travel, fly, sound, quality) {
         ? "Night"
         : p.weather;
     if (icon !== prev) $("#weatherIcon").innerHTML = icons[(prev = icon)];
-    tell("#boost", "hidden", p.aboard || p.watch);
-    tell("#boostName", "textContent", p.fly ? "Boost" : p.beak ? "Gallop" : p.swimming ? "Swim" : "Run");
     tell("#rise", "show", p.fly || p.swimming || p.beak ? "" : "none");
     tell("#sink", "show", p.fly || p.swimming ? "" : "none");
-    tell("#broom b", "textContent", p.landing ? "Keep flying" : p.fly ? "Land" : p.beak ? "Climb off" : "Mount Broom");
+    tell("#broom b", "textContent", p.landing ? (thumbs ? "Stay up" : "Keep flying") : p.fly ? "Land" : p.beak ? "Climb off" : thumbs ? "Fly" : "Mount Broom");
     // The chart and the compass take turns, and rest while nothing about them has changed.
     if (++turn % 2) { if (hypot(p.x - stood[0], p.z - stood[1]) > 0.6 || abs(p.yaw - stood[2]) > 0.02 || turn % 32 === 1) { stood = [p.x, p.z, p.yaw]; mapDraw(mini, p.x, p.z, 165, p); } }
     else if (abs(p.yaw - faced) > 0.002) { faced = p.yaw; compass(p.yaw); }

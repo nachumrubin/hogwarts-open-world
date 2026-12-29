@@ -505,33 +505,13 @@ progress::-webkit-progress-value {
     transform: translate(var(--x, 0), var(--y, 0));
   }
   #touch #sink {
-    bottom: 104px;
+    bottom: 152px;
   }
   #touch #rise {
-    bottom: 171px;
-  }
-  #boost:not([hidden]) {
-    position: absolute;
-    right: 104px;
-    bottom: 92px;
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    width: 58px;
-    height: 58px;
-    border-radius: 50%;
-    border: 1px solid #ffe3a3b0;
-    background: #05161990;
-    color: var(--gold);
-    font-size: 12px;
-  }
-  #boost[aria-pressed="true"] {
-    background: var(--gold);
-    color: #13242c;
-    text-shadow: none;
-    box-shadow: 0 0 16px #ffd27488;
+    bottom: 220px;
   }
   #lumos,
+  #broom,
   #cast {
     position: absolute;
     display: grid;
@@ -548,9 +528,32 @@ progress::-webkit-progress-value {
   #cast span {
     font-size: 11px;
   }
+  #broom[hidden] {
+    display: none;
+  }
+  #broom {
+    right: 104px;
+    bottom: 24px;
+    width: 62px;
+    height: 62px;
+  }
+  #broom svg {
+    display: block;
+    width: 27px;
+    height: 27px;
+  }
+  #broom b {
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  #broom kbd {
+    display: none;
+  }
   #lumos {
-    right: 172px;
-    bottom: 92px;
+    right: 106px;
+    bottom: 98px;
     width: 58px;
     height: 58px;
     font-size: 18px;
@@ -564,9 +567,11 @@ progress::-webkit-progress-value {
   }
   #spell {
     position: absolute;
-    right: 104px;
-    bottom: 38px;
-    padding: 9px 12px;
+    right: 14px;
+    bottom: 104px;
+    width: 84px;
+    padding: 9px 0;
+    white-space: nowrap;
     border-radius: 18px;
     border: 1px solid #ffe3a370;
     background: #05161990;

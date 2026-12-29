@@ -10,7 +10,7 @@ import { roomAt } from "../castle/Frame";
 import { Mason } from "../castle/Mason";
 import { goods } from "../castle/Shops";
 import { creature } from "../creatures";
-import { ALLEY, BEYOND, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, kerb, middle, mouth, rise, PATH } from "./AlleyLand";
+import { ALLEY, BEYOND, inAlley, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, kerb, middle, mouth, rise, PATH } from "./AlleyLand";
 import { LOTS } from "./AlleyLots";
 import { BRASS, IRON, SCALE, chance, hanging, house, lamplight, lantern, materials, one, register, reseed } from "./AlleyHouses";
 import { speak } from "../voices";
@@ -174,7 +174,7 @@ function knockturn(m) {
 // ---- All of it -----------------------------------------------------------
 export function alley(audioCalls) {
   const root = new T.Group(); root.name = "Diagon Alley"; root.visible = false; scene.add(root);
-  barriers.push((x, y, z, r) => z > BEYOND && !clear(x, z, r));
+  barriers.push((x, y, z, r) => inAlley(z) && !clear(x, z, r));
   for (const o of LOTS) if (o.name) register(o);
   const INN = { name: "The Leaky Cauldron", colour: 0x1d1a18, ink: "#c9a04c", goods: "bottles", sign: "cauldron", model: "pub-front", board: 3.35, hang: -2.3, door: 0 }; register(INN);
   const updates = [], calls = [], pools = [];
@@ -245,9 +245,9 @@ export function alley(audioCalls) {
       const k = (ALLEY.z - ray.origin.z) / ray.direction.z; if (!(k > 0)) return false; const u = ray.origin.x + k * ray.direction.x - ALLEY.x, y = ray.origin.y + k * ray.direction.y - ALLEY.y;
       return abs(u) < YARD.half && y > 0 && y < 3.7 && wall.strike(u, y);
     },
-    strike: (p) => p.z > BEYOND && p.z > ALLEY.z && !!wall?.strike(1, 1.46),
+    strike: (p) => inAlley(p.z) && p.z > ALLEY.z && !!wall?.strike(1, 1.46),
     update(dt, p, say) {
-      const here = p.z > BEYOND; inn(p); const pub = roomAt(p.x, p.y, p.z)?.diagon; if (pub || here || (p.z > LINE_END && p.z < BEYOND && hypot(p.x - PUB.x, p.z - PUB.z) < 45)) summon(); if (pub) folk?.warm();
+      const here = inAlley(p.z); inn(p); const pub = roomAt(p.x, p.y, p.z)?.diagon; if (pub || here || (p.z > LINE_END && p.z < BEYOND && hypot(p.x - PUB.x, p.z - PUB.z) < 45)) summon(); if (pub) folk?.warm();
       // The first of it is made while the visitor is still in the pub. Whoever is in the yard already waits for nothing.
       if (!ready && (here || pub)) { if (here) { while (made < 2) next(); } next(); }
       root.visible = here; if (!here) { if (wall?.state === 2) wall.update(dt, 99, false); else if (wall?.state === 3) wall.update(dt, 99, false); was = false; return; }

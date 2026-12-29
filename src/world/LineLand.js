@@ -3,6 +3,7 @@
 // so the ground, the scenery and the walker all agree.
 import { stationPlatform } from "./layout";
 import { alleyGround, alleyPlace, BEYOND } from "./AlleyLand";
+import { atBurrow, burrowGround, burrowPlace } from "./BurrowLand";
 
 const { abs, min, max, sin, exp, hypot } = Math;
 export const EDGE = 1250; // Where the map of Hogwarts ends.
@@ -47,6 +48,7 @@ export function country(u, z) {
   return h;
 }
 export function lineHeight(x, z) {
+  if (atBurrow(z)) return burrowGround(x, z);
   if (z > BEYOND) return alleyGround(x, z);
   const u = x - TRACK, far = abs(u), h = country(u, z);
   if ((z > TUNNELS[0][0] && z < TUNNELS[0][1]) || (z > TUNNELS[1][0] && z < TUNNELS[1][1]) || z >= END - 300) return h;
@@ -64,8 +66,9 @@ const FLOORS = [
 ];
 export const walkable = (x, z, r = 0.29) => { const u = x - TRACK, v = z - END; return FLOORS.some(([a, b, c, d]) => u > a + r * (a % 1 ? 1 : 0) && u < b - r * (b % 1 ? 1 : 0) && v > c && v < d); };
 export const south = (z) => z > EDGE + 40;
-export const lineGround = (x, z) => (z > BEYOND ? alleyGround(x, z) : z > END - 116 ? FLOOR : lineHeight(x, z));
+export const lineGround = (x, z) => (atBurrow(z) ? burrowGround(x, z) : z > BEYOND ? alleyGround(x, z) : z > END - 116 ? FLOOR : lineHeight(x, z));
 export function station(x, z) {
+  if (atBurrow(z)) return burrowPlace(x, z);
   if (z > BEYOND) return alleyPlace(x, z);
   const u = x - TRACK, v = z - END;
   if (v < -114 || v > 80) return null;
