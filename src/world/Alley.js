@@ -70,7 +70,7 @@ const PROPS = {
 const OUT = [
   ["cauldron-stack", -1, 2.4], ["cauldron-stack", -1, 5.4], ["barrel-goods", -1, 9.2], ["owl-cages", -1, 14.6], ["owl-cages", -1, 17.2], ["book-cart", -1, 27.4], ["book-cart", -1, 30.4], ["crates", -1, 37], ["barrel", -1, 47.8], ["flower-stall", 1, 36], ["crates", 1, 10.4], ["owl-cages", 1, 18.6], ["barrel-goods", 1, 45.4], ["crates", 1, 50.6], ["cauldron-stack", 1, 50], ["barrel", 1, 58.4], ["barrel-goods", 1, 70.6], ["crates", 1, 85], ["barrel", 1, 86], ["barrel-goods", -1, 75.4], ["crates", -1, 92.6], ["book-cart", 1, 97], ["barrel", -1, 97.4],
 ];
-const FREE = [["cafe-set", -4.6, 57.6, 0.4], ["cafe-set", -5, 61.4, 1.3], ["cafe-set", -3.4, 64.2, 2.2], ["barrow", 2.1, 41.4, 0.25], ["barrow", -7.6, 116.6, 1.2], ["flower-stall", 8.2, 126, -1.3], ["barrow", 7.4, 116, -2.1], ["crates", -8.4, 126.4, 1.4], ["dustbin", 2.15, -0.75, 0], ["barrel", -2.3, -1, 0], ["crates", -2.05, -5.2, 1.4], ["barrel", 2.35, -5.9, 0]];
+const FREE = [["cafe-set", -4.6, 57.6, 0.4], ["cafe-set", -5, 61.4, 1.3], ["cafe-set", -3.4, 64.2, 2.2], ["barrow", 2.65, 46.4, 0.25], ["barrow", -7.6, 116.6, 1.2], ["flower-stall", 8.2, 126, -1.3], ["barrow", 7.4, 116, -2.1], ["crates", -8.4, 126.4, 1.4], ["dustbin", 2.15, -0.75, 0], ["barrel", -2.3, -1, 0], ["crates", -2.05, -5.2, 1.4], ["barrel", 2.35, -5.9, 0]];
 
 // ---- The bank ------------------------------------------------------------
 // Snow-white, taller than anything near it, and not one of its storeys quite above the last.
