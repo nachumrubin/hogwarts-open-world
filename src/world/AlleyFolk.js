@@ -26,7 +26,7 @@ export function shoppers(root) {
   return {
     people,
     update(dt, p) {
-      const t = clock.value, night = p.hour < 6 || p.hour > 22.5; if (!asked) { asked = true; Promise.all([loadVillagers(), loadPerson("hedgewitch"), loadPerson("goblin")]).then(([m, w, g]) => { make = (id, o, i) => (id > 690 ? g(id, { house: "Gryffindor", hair: 0, skin: 0, eyes: "hazel", scale: 0.68 }) : i % 5 === 2 ? w(id, { house: "Gryffindor", hair: 0, coat: [null, 0x3a3048, 0x4a2f2a][Math.floor(i / 5) % 3], skin: [0, 1, 4][Math.floor(i / 5) % 3], eyes: "green", scale: 0.97 + (i % 3) * 0.02 }) : m(id, o)); }).catch(() => { asked = false; }); }
+      const t = clock.value, night = p.hour < 6 || p.hour > 22.5; if (!asked) { asked = true; Promise.all([loadVillagers(), loadPerson("hedgewitch"), loadPerson("goblin"), loadPerson("burly")]).then(([m, w, g, b]) => { make = (id, o, i) => (id > 690 ? g(id, { house: "Gryffindor", hair: 0, skin: 0, eyes: "hazel", scale: 0.68 }) : i % 9 === 4 ? b(id, { house: "Hufflepuff", hair: [0, 1, 4][Math.floor(i / 9) % 3], skin: [1, 5, 2][Math.floor(i / 9) % 3], eyes: "blue", scale: 0.98 }) : i % 5 === 2 ? w(id, { house: "Gryffindor", hair: 0, coat: [null, 0x3a3048, 0x4a2f2a][Math.floor(i / 5) % 3], skin: [0, 1, 4][Math.floor(i / 5) % 3], eyes: "green", scale: 0.97 + (i % 3) * 0.02 }) : m(id, o)); }).catch(() => { asked = false; }); }
       if (!make) return; let admitted = false; const close = [];
       for (const q of people) {
         const d = hypot(q.x - p.x, q.z - p.z);
@@ -53,7 +53,7 @@ export function shoppers(root) {
         const chat = q.still && !q.goblin && ((t + q.id * 5) % 15 < 8 || t < (q.says ?? 0)); q.body.pose(dt, moving, false, t + q.id, q.pace, moving ? undefined : !q.goblin && (t + q.id * 3) % 41 < 3 ? "Greet" : chat ? "Talk" : "Idle");
       }
       if (last < 0 || t < last) word = t + 4; last = t;
-      if (close.length && t > word) { const q = close[Math.floor(Math.random() * close.length)], who = q.goblin ? "teller" : people.indexOf(q) % 5 === 2 ? "villager" : q.id % 4 ? ["shopkeeper", "granny", "villager"][(q.id % 4) - 1] : voiceOf(q.id), said = speak(who, KIND(who), { x: q.x, y: alleyGround(q.x, q.z) + 1.5, z: q.z }, 0.9); word = t + (said?.long ?? 2) + 3 + Math.random() * 6; q.says = t + (said?.long ?? 0); }
+      if (close.length && t > word) { const q = close[Math.floor(Math.random() * close.length)], who = q.goblin ? "teller" : people.indexOf(q) % 9 === 4 ? "shopkeeper" : people.indexOf(q) % 5 === 2 ? "villager" : q.id % 4 ? ["shopkeeper", "granny", "villager"][(q.id % 4) - 1] : voiceOf(q.id), said = speak(who, KIND(who), { x: q.x, y: alleyGround(q.x, q.z) + 1.5, z: q.z }, 0.9); word = t + (said?.long ?? 2) + 3 + Math.random() * 6; q.says = t + (said?.long ?? 0); }
     },
   };
 }

@@ -34,13 +34,13 @@ const L = [
   [53, 61, { name: "Mr Mulpepper’s Apothecary", colour: 0x26503c, goods: "jars", sign: "mortar", floors: 2, tone: WHITE, frame: BLACK, door: -1 }],
   [61, 68, { name: "Sugarplum’s Sweets Shop", colour: 0xb0607a, field: "#7a2f4a", goods: "sweets", sign: "cone", floors: 3, tone: 0xf4dcd4, trim: 0xffffff, roof: "eaves", door: 1, awning: 0xd06a88, flowers: true }],
   [68, 74.6, { name: "J. Pippin’s Potions", colour: 0x3c2a52, goods: "jars", sign: "bottle", floors: 2, tone: SAGE, frame: OAK, door: -1 }],
-  [74.6, 82, { name: "Globus Mundi Travel", colour: 0x1c4a5a, goods: "brass", sign: "star", floors: 3, wall: "brick", tone: RED, roof: "eaves", door: 1 }],
+  [74.6, 82, { name: "Globus Mundi Travel", colour: 0x1c4a5a, goods: "brass", sign: "star", floors: 3, model: "corner-shop", set: 3.3, back: 5, board: 3.35, door: 0 }],
   [82, 89.4, { name: "Eagle Owl Post", colour: 0x6a5020, goods: "papers", sign: "owl", floors: 2, tone: OCHRE, frame: BLACK, door: -1 }],
   [89.4, 100, { name: "Magical Instruments", colour: 0x4a2a1c, goods: "brass", sign: "star", floors: 3, tone: CREAM, frame: OAK, door: 1, deep: 5 }],
   [104.4, 106.6, { floors: 3, tone: GREY, frame: BLACK, deep: 2, every: 1.4 }],
   [106.6, 111.2, { floors: 3, wall: "brick", tone: RED, deep: 1.6, roof: "eaves", door: 1 }],
   [111.2, 120, { name: "Gringotts Exchange & Pledges", colour: 0x2c2c34, goods: "brass", sign: "scales", floors: 3, tone: WHITE, frame: BLACK, deep: 4, door: -1 }],
-  [120, 131, { floors: 3, wall: "brick", tone: 0xe0ccc0, roof: "eaves", door: 1, flowers: true }],
+  [120, 131, { floors: 3, model: "green-house", set: 3.7, back: 5, door: 0 }],
 ];
 const DIM = 0x8f8678;
 // Knockturn Alley, by `q`. North of it first, then the south side, then the end.

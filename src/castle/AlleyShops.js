@@ -24,6 +24,8 @@ function birds(r, spots) {
   spots.forEach(([x, y, z, yaw, s], i) => { const o = creature(box, "owl", s, i * 1.9); o.range = 30; o.root.position.set(x, y, z); o.root.rotation.y = yaw; });
   r.updates.push((dt, p, t) => { if (t % 1 < dt) box.traverse((o) => o.layers.enable(1)); });
 }
+// What the bar has to be stretched by for its top to be at elbow height.
+const BAR = 1.34;
 const loose = (r, draw) => { const g = new T.Group(); draw(g); r.extras.push(g); return g; };
 const lit = (colour, extra) => new T.MeshStandardMaterial({ color: colour, roughness: 0.5, ...extra });
 const cauldron = (m, s = 1) => m.at(0, 0, 0, 0, () => m.stand("cauldron"), s);
@@ -32,13 +34,15 @@ function snowy(r, x, y, z, yaw) {
   let state = 0, watch; const o = { x, z };
   r.updates.push((dt, p) => { if (!state) { state = 1; parts("snowy-owl", r).then(({ levels: [g], near }) => { const mesh = new T.Mesh(g, near); mesh.layers.enable(1); mesh.position.set(x, y, z); mesh.rotation.y = yaw; mesh.name = "snowy owl"; watch = watcher(mesh, { neck: [0.4, 0.45, 0.02], turn: 1.5, nod: 0.25 }); r.extras.push(mesh); r.group.add(mesh); }).catch((e) => { state = 0; console.warn("Not served", e); }); } watch?.(dt, towards(o, yaw, p, 9)); });
 }
-let hung = 0; const cage = (m, s = 1) => (hung++ % 5 ? m.at(0, 0, 0, 0, () => birdcage(m, 0.24), s) : m.at(0, 0, 0, 0, () => m.stand("owlcage"), s));
+let hung = 0; const cage = (m, s = 1) => (hung % 5 === 3 ? (hung++, m.at(0, 0, 0, hung, () => m.stand("iron-cage"), 0.92 * s)) : hung++ % 5 ? m.at(0, 0, 0, 0, () => birdcage(m, 0.24), s) : m.at(0, 0, 0, 0, () => m.stand("owlcage"), s));
 
 // ---- The Leaky Cauldron --------------------------------------------------
 // Dark, low and shabby. In from London at the south, out to the yard at the north.
 function pub() {
   const r = shop("pub", "The Leaky Cauldron", "The Leaky Cauldron", 6.6, 5.8, 3.5, { door: -2.6, win: 2.6, wide: 2.6, north: -2, walls: ["plain", 0xc8a878], dado: 0xb08a6c, beams: 0x7a5f4a, ceiling: 0xa88a68, floor: ["planks", 0xb09a88], gloom: [0.15, 0.108, 0.066], light: 5 }), { m, u, v } = r;
-  counter(r, u(-4.1), v(-1.8), PI / 2, 5.2, 0.72, 0x5a3f2c);
+  for (const z of [-3.1, -0.5]) m.at(u(-4.1), Y, v(z), PI / 2, () => m.stand("pub-bar"), V(1, BAR, 0.9)); solidAt(u(-4.1), Y, v(-1.8), 5.2, 1.1, 0.86, PI / 2);
+  // A larder of pickles, for whoever dares to order food.
+  m.at(u(-4.5), Y, v(-5.52), 0, () => m.stand("pantry")); solidAt(u(-4.5), Y, v(-5.52), 1.44, 2.2, 0.5);
   m.at(u(-6.38), Y + 0.9, v(-1.8), PI / 2, () => shelves(m, 5.2, 2.1, 5, stock(["bottle", 0.13], [["bottle", 0.13], ["butterbeer", 0.17]], ["bottle", 0.12], [["jar", 0.22, 0x5a4030], ["bottle", 0.13]], ["bottle", 0.13]), { d: 0.32 }));
   m.at(u(-6.3), Y, v(-1.8), PI / 2, () => m.box("panel", 0xb08a6c, 0, 0.45, 0, 5.2, 0.9, 0.55));
   for (const z of [-3.9, -3.1]) m.at(u(-4.15), Y + 1.07, v(z), PI / 2, () => put(m, "cask"), 0.82);
@@ -206,13 +210,13 @@ function quidditch() {
 function apothecary() {
   const r = shop("apothecary", "Slug & Jiggers Apothecary", "Slug & Jiggers Apothecary", 4.2, 4.6, 3.7, { door: -1.7, win: 1.3, wide: 2.4, walls: ["plain", 0xa8a478], dado: 0x8a7050, beams: 0x6a5844, ceiling: 0x8a8060, floor: ["floor", 0xb8b0a0], gloom: [0.13, 0.12, 0.07], light: 5 }), { m, u, v } = r;
   const drugs = stock([["jar", 0.22, 0x5a7a3a], ["jar", 0.22, 0x8a5a2a], ["bottle", 0.13]], [["phials", 0.4], ["jar", 0.22, 0x6a3a5a]], [["jar", 0.22, 0x3a5a6a], ["bottle", 0.13], ["bottle", 0.13]], [["potions", 0.5], ["jar", 0.22, 0xa8882a]], [["bottle", 0.13], ["jar", 0.22, 0x4a3a34]]);
-  for (const x of [-2.7, 0, 2.7]) m.at(u(x), Y, v(-4.36), 0, () => shelves(m, 2.6, 3, 6, drugs)); solidAt(u(0), Y, v(-4.4), 8.3, 3, 0.45); m.at(u(-3.98), Y, v(-0.8), PI / 2, () => shelves(m, 4, 2.9, 6, drugs)); solidAt(u(-4), Y, v(-0.8), 0.45, 2.8, 4);
+  for (const x of [-2.7, 0, 2.7]) m.at(u(x), Y, v(-4.36), 0, () => shelves(m, 2.6, 3, 6, drugs)); solidAt(u(0), Y, v(-4.4), 8.3, 3, 0.45); for (const z of [-1.95, -0.35]) m.at(u(-3.9), Y, v(z), PI / 2, () => m.stand("jar-dresser"), 1.05); solidAt(u(-4), Y, v(-0.8), 0.45, 2.8, 4);
   // A hundred little drawers.
   for (const z of [-1.9, 0.44]) m.at(u(3.98), Y, v(z), -PI / 2, () => m.stand("drawers"), 0.9); solidAt(u(4), Y, v(-0.73), 0.5, 2.4, 4.7);
   counter(r, u(0.4), v(-2.2), 0, 4, 0.7, 0x5a4a34); for (const [x, k] of [[-1.1, "scales"], [-0.4, "phials"], [0.4, "jar"], [1.2, "till"], [2, "potions"]]) m.at(u(x), Y + 1.07, v(-2.2), 0, () => put(m, k));
   for (const [x, z, c] of [[-3.3, 2.2, 0x3a4a2a], [-2.7, 3, 0x6a2a24], [3.4, 2, 0x2a2a30], [3.5, 2.9, 0x8a7a4a], [0.1, 1.1, 0x4a5a34], [0.8, 1.5, 0x5a3a2a]]) { m.at(u(x), Y, v(z), x, () => { put(m, "barrel"); for (let i = 0; i < 14; i++) m.ball("gilt", tone(c, chance(0.7, 1.4)), sin(i * 2.4) * 0.2, 0.9, cos(i * 2.4) * 0.2, 0.12, 0.07, 0.12, 6); }); drum(u(x), v(z), 0.33, Y, Y + 0.9); }
   // Hanging from the ceiling: feathers, strings of fangs, snarled claws and bunches of dried things.
-  for (let i = 0; i < 34; i++) { const x = chance(-3.6, 3.6), z = chance(-3.8, 3.4), y = Y + 3.5, l = chance(0.3, 0.7); m.beam("plain", 0x5a4a34, [u(x), y, v(z)], [u(x), y - l, v(z)], 0.01); if (i % 3) for (let k = 0; k < 7; k++) m.beam("cloth", one([0x6a7a3a, 0x8a7a4a, 0x7a4a5a, 0x4a5a30]), [u(x), y - l, v(z)], [u(x) + 0.12 * sin(k), y - l - chance(0.25, 0.42), v(z) + 0.12 * cos(k)], 0.022); else for (let k = 0; k < 6; k++) m.beam("cloth", 0xe0d4b4, [u(x) + 0.02 * sin(k), y - l + k * 0.05 - 0.2, v(z)], [u(x) + 0.09 * sin(k * 2), y - l + k * 0.05 - 0.27, v(z) + 0.05], 0.016); }
+  for (let i = 0; i < 34; i++) { const x = chance(-3.6, 3.6), z = chance(-3.8, 3.4), y = Y + 3.5, l = chance(0.3, 0.7); m.beam("plain", 0x5a4a34, [u(x), y, v(z)], [u(x), y - l, v(z)], 0.01); if (i % 4 === 1) m.at(u(x), y - l - 0.54, v(z), i, () => m.stand("mistletoe")); else if (i % 3) for (let k = 0; k < 7; k++) m.beam("cloth", one([0x6a7a3a, 0x8a7a4a, 0x7a4a5a, 0x4a5a30]), [u(x), y - l, v(z)], [u(x) + 0.12 * sin(k), y - l - chance(0.25, 0.42), v(z) + 0.12 * cos(k)], 0.022); else for (let k = 0; k < 6; k++) m.beam("cloth", 0xe0d4b4, [u(x) + 0.02 * sin(k), y - l + k * 0.05 - 0.2, v(z)], [u(x) + 0.09 * sin(k * 2), y - l + k * 0.05 - 0.27, v(z) + 0.05], 0.016); }
   m.at(u(2.4), Y, v(0.4), 0.5, () => cauldron(m, 1.1)); drum(u(2.4), v(0.4), 0.5, Y, Y + 0.9); r.lamp(u(2.4), Y + 1.2, v(0.4), 6, [0.4, 1, 0.45]);
   const N = 16, mist = new T.InstancedMesh(new T.SphereGeometry(0.05, 7, 6), new T.MeshBasicMaterial({ color: 0x8af07a, transparent: true, opacity: 0.45 }), N), at = new T.Object3D(); mist.frustumCulled = false; r.extras.push(mist); r.updates.push((dt, p, t) => { for (let i = 0; i < N; i++) { const k = (t * 0.3 + i / N) % 1; at.position.set(u(2.4) + 0.2 * sin(i * 2.4), Y + 0.75 + k * 0.9, v(0.4) + 0.2 * cos(i * 2.4)); at.scale.setScalar((1 - k) * (0.6 + (i % 3) * 0.4)); at.updateMatrix(); mist.setMatrixAt(i, at.matrix); } mist.instanceMatrix.needsUpdate = true; });
   lantern(r, u(-1.6), Y + 2.4, v(-1), 1.1, 6); lantern(r, u(1.8), Y + 2.4, v(-1.8), 1.1, 6); lantern(r, u(-0.6), Y + 2.4, v(2.4), 1.1, 5); r.shopper(401, u(-2.9), v(-0.6), -PI / 2, "Slytherin"); post(r, "slug", { x: u(0.4), y: Y, z: v(-3.2), yaw: 0, reach: 3 });
@@ -233,7 +237,7 @@ function potage() {
 // ---- Florean Fortescue's -------------------------------------------------
 function fortescue() {
   const r = shop("fortescue", "Florean Fortescue’s", "Florean Fortescue’s Ice-Cream Parlour", 5, 4.2, 3.7, { door: 0, win: 3, wide: 2.6, painted: true, dado: 0x9ac8b4, walls: ["plain", 0xf8ecdc], floor: ["marble", 0xf4ece4], beams: 0xfff0e0, ceiling: 0xfff4e8, gloom: [0.32, 0.26, 0.2], light: 11 }), { m, u, v } = r, MINT = 0x9ac8b4, FLAVOUR = [0xf4e8c8, 0xf0b8c4, 0x7a4a30, 0xb8d8a0, 0xf8d078, 0xb890c8, 0xf0e0d0, 0xd86a5a];
-  counter(r, u(-0.4), v(-2), 0, 6.4, 0.8, MINT);
+  for (const x of [-2, 1.2]) m.at(u(x), Y, v(-2), 0, () => m.stand("ice-counter"), V(1, 1.07 / 1.4, 0.74)); solidAt(u(-0.4), Y, v(-2), 6.4, 1.1, 0.88);
   // Tubs of it, under glass.
   m.at(u(-1.6), Y + 1.07, v(-2), 0, () => { m.box("gilt", 0xd8dcdc, 0, 0.1, 0, 3.4, 0.2, 0.6); for (let i = 0; i < 12; i++) { const x = -1.42 + (i % 6) * 0.57, z = i < 6 ? -0.13 : 0.15; m.lathe("cloth", FLAVOUR[i % 8], x, 0.19, z, [[0.125, 0], [0.1, 0.05], [0, 0.09]], 12); for (let k = 0; k < 4; k++) m.ball("cloth", tone(FLAVOUR[i % 8], 1.05), x + 0.05 * sin(k * 2), 0.25, z + 0.05 * cos(k * 2), 0.09); } m.box("crystal", 0xffffff, 0, 0.42, 0.28, 3.4, 0.46, 0.02); });
   const sundae = () => m.at(0, 0, 0, 0, () => m.stand("sundae"), 0.8);
@@ -283,7 +287,7 @@ function borgin() {
   m.at(u(-3.6), Y, v(-3.9), 0.35, () => m.stand("dark-cabinet")); solidAt(u(-3.6), Y, v(-3.9), 1.4, 2.4, 0.95, 0.35);
   // The glass case: a withered hand on a cushion, a bloodstained pack of cards, a staring glass eye.
   const kase = (x, z, yaw, w, draw) => { m.at(u(x), Y, v(z), yaw, () => { const k = w / 2.2; m.at(0, 0, 0, 0, () => m.stand("glass-case"), k); m.box("crystal", 0xffffff, 0, 0.945 * k, 0, w * 0.95, 0.44 * k, 0.68 * k, "d"); m.at(0, 0.715 * k, 0, 0, draw); }); solidAt(u(x), Y, v(z), w, 1.4, 0.7, yaw); };
-  kase(-0.8, -1, 0, 2.2, () => { m.box("cloth", 0x5a2a34, -0.6, 0.04, 0, 0.42, 0.08, 0.32); m.at(-0.6, 0.1, 0, 0, () => { m.ball("cloth", 0x6a6450, 0, 0.03, 0, 0.12, 0.06, 0.14); for (let i = 0; i < 5; i++) m.beam("cloth", 0x6a6450, [-0.05 + i * 0.025, 0.03, 0.05], [-0.08 + i * 0.04, 0.06, i ? 0.15 : 0.09], 0.02); m.tube("cloth", 0x5a5444, 0, 0.0, -0.1, 0.03, 0.06, 8); }); for (let i = 0; i < 6; i++) m.at(0 + i * 0.04, 0.005 + i * 0.004, 0.02, i * 0.2, () => m.box("cloth", i % 2 ? 0xd8cca8 : 0x7a2a24, 0, 0, 0, 0.09, 0.004, 0.13)); m.ball("gilt", 0xe8e4d8, 0.6, 0.09, 0, 0.16).ball("gilt", 0x2a6a8a, 0.6, 0.1, 0.045, 0.08).ball("plain", 0x101010, 0.6, 0.1, 0.072, 0.04); });
+  kase(-0.8, -1, 0, 2.2, () => { m.box("cloth", 0x5a2a34, -0.6, 0.04, 0, 0.42, 0.08, 0.32); m.at(-0.6, 0.075, 0, 0.25, () => m.stand("withered-hand")); for (let i = 0; i < 6; i++) m.at(0 + i * 0.04, 0.005 + i * 0.004, 0.02, i * 0.2, () => m.box("cloth", i % 2 ? 0xd8cca8 : 0x7a2a24, 0, 0, 0, 0.09, 0.004, 0.13)); m.ball("gilt", 0xe8e4d8, 0.6, 0.09, 0, 0.16).ball("gilt", 0x2a6a8a, 0.6, 0.1, 0.045, 0.08).ball("plain", 0x101010, 0.6, 0.1, 0.072, 0.04); });
   kase(3.4, 0.6, -PI / 2, 1.8, () => { m.lathe("gilt", 0x9aa49a, 0, 0.02, 0, [[0.2, 0], [0.18, 0.05], [0.2, 0.09]], 20); for (let i = 0; i < 14; i++) { const a = i * PI / 7; m.ball("crystal", 0x9ad0b0, 0.19 * sin(a), 0.1, 0.19 * cos(a), 0.045).ball("gilt", 0x7ab8a0, 0.19 * sin(a), 0.1, 0.19 * cos(a), 0.03); } m.at(-0.6, 0, 0, 0.4, skull).at(0.6, 0, 0, -0.4, () => goods.bottle(m, 0x2a4a3a)); });
   const odd = (mm, row, i) => { if (mm) (i + row) % 4 === 0 ? skull() : (i + row) % 4 === 1 ? put(mm, "bottle") : (i + row) % 4 === 2 ? put(mm, "books") : goods.jar(mm, one([0x4a5a34, 0x5a3a4a, 0x7a7040])); return [0.24, 0.13, 0.38, 0.22][(i + row) % 4]; };
   for (const x of [-1.4, 1.2]) m.at(u(x), Y, v(-4.56), 0, () => shelves(m, 2.5, 2.7, 5, odd, { wood: 0x5a4a3e })); m.at(u(3.7), Y, v(-4.56), 0, () => shelves(m, 2, 2.7, 5, odd, { wood: 0x5a4a3e })); solidAt(u(1.2), Y, v(-4.6), 7.4, 2.7, 0.45);
@@ -291,6 +295,8 @@ function borgin() {
   // Masks that leer from the walls, bones on the counter, rusty spiked things hanging from the roof.
   for (let i = 0; i < 6; i++) m.at(u(-4.72), Y + 1.7 + (i % 2) * 0.6, v(-2.2 + i * 0.62), PI / 2, () => { const c = one([0x6a5a44, 0x5a3a30, 0x8a8468, 0x3a4a3e]); m.ball("cloth", c, 0, 0, 0, 0.3, 0.42, 0.14, 10); for (const e of [-1, 1]) m.ball("plain", 0x0c0a08, e * 0.07, 0.06, 0.055, 0.08, 0.05, 0.05).beam("cloth", c, [e * 0.1, 0.16, 0.02], [e * 0.2, 0.34, 0.04], 0.04); m.box("plain", 0x0c0a08, 0, -0.1, 0.055, 0.13, 0.035, 0.04); });
   for (let i = 0; i < 12; i++) { const x = u(chance(-3.4, 3.6)), z = v(chance(-3.4, 2.6)), l = chance(0.5, 0.95); m.beam("plain", 0x3a342e, [x, Y + 3.7, z], [x, Y + 3.7 - l, z], 0.016); if (i % 2) for (let k = 0; k < 8; k++) m.beam("gilt", 0x6a4a34, [x, Y + 3.6 - l, z], [x + 0.17 * sin(k * 2.4) * cos(k), Y + 3.6 - l + 0.17 * sin(k), z + 0.17 * cos(k * 2.4) * cos(k)], 0.02); else m.lathe("gilt", 0x5a4a3a, x, Y + 3.4 - l, z, [[0.13, 0], [0.13, 0.05], [0.12, 0.05]], 14).beam("gilt", 0x5a4a3a, [x, Y + 3.45 - l, z], [x, Y + 3.75 - l, z], 0.02); }
+  // Iron cages on chains, one of them still let.
+  for (const [x, z, l] of [[-2.9, -1.9, 0.9], [2.6, 2.6, 0.7]]) { m.at(u(x), Y + 3.7 - l - 1.14, v(z), x, () => m.stand("iron-cage"), 1.2); m.beam("plain", 0x2a2622, [u(x), Y + 3.7 - l, v(z)], [u(x), Y + 3.75, v(z)], 0.03); } m.at(u(-2.9), Y + 1.76, v(-1.9), 0.4, skull);
   m.at(u(-3.9), Y, v(2.4), 1, () => m.stand("bust")); drum(u(-3.9), v(2.4), 0.35, Y, Y + 1.7); m.at(u(-2.4), Y, v(1.6), 0.7, () => m.stand("trunk")); solidAt(u(-2.4), Y, v(1.6), 1, 0.6, 0.6, 0.7); m.at(u(4.1), Y, v(3), 0.4, () => m.stand("cage"), 1.2); drum(u(4.1), v(3), 0.4, Y, Y + 1); m.at(u(4.1), Y + 0.2, v(3), 0, skull);
   for (const [x, y, z] of [[-0.1, 1.18, -1], [1.7, 1.12, -2.55], [-1.4, 1.18, -1.1]]) { m.at(u(x), Y + y, v(z), 0, () => m.tube("cloth", 0xb8b090, 0, 0, 0, 0.03, 0.12, 8)); r.candle(u(x), Y + y + 0.16, v(z)); }
   lantern(r, u(0.4), Y + 2.4, v(-3.2), 1.3, 5, GREEN); lantern(r, u(-2.4), Y + 2.4, v(0.2), 1.3, 4, GREEN); lantern(r, u(2.4), Y + 2.4, v(2), 1.3, 4, [1, 0.6, 0.3]); r.lamp(u(-0.8), Y + 1.7, v(-1), 3);

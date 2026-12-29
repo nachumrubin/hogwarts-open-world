@@ -97,6 +97,11 @@ KINDS = {
     "spice-stall": dict(size=2.5, axis=1, levels=["30000p", "12000p", "1800s"], pictured=True, picture=1024), "hag": dict(size=1.64, axis=1, levels=["14000p", "4000p", "900s"], pictured=True, picture=1024),
     "orrery": dict(size=1.1, axis=1, levels=[10000, "4000p", "900s"], pictured=True, picture=512), "rat-cage": dict(size=.92, axis=1, levels=[27674, "14000p", "1500s"], pictured=True, picture=512),
     "glass-case": dict(size=2.2, axis=0, levels=[9997, "3000q", "700s"], pictured=True, picture=1024), "snowy-owl": dict(size=.58, axis=1, levels=[10000, "3500p", "900s"], pictured=True, picture=1024),
+    "green-house": dict(size=10.8, axis=0, levels=[30000, "15000p", "3000p"], pictured=True, picture=1024), "corner-shop": dict(size=9.4, axis=1, levels=[30000, "14000p", "2500p"], pictured=True, picture=1024),
+    "pub-bar": dict(size=2.6, axis=0, levels=[15142, "6000p", "900s"], pictured=True, picture=1024), "jar-dresser": dict(size=2.3, axis=1, levels=["16000p", "5000p", "1000s"], pictured=True, picture=1024),
+    "pantry": dict(size=2.2, axis=1, levels=["16000p", "5000p", "1000s"], pictured=True, picture=1024), "iron-cage": dict(size=.95, axis=1, levels=["14000p", "6000p", "1400s"], pictured=True, picture=512),
+    "ice-counter": dict(size=3.2, axis=0, levels=[3960, "2000p", "500s"], pictured=True, picture=1024), "withered-hand": dict(size=.24, axis=1, levels=[5000, "2000p", "500s"], pictured=True, picture=512),
+    "mistletoe": dict(size=.55, axis=1, levels=["12000p", "3500p", "900s"], pictured=True, picture=512),
     # The country along the line.
     "barn": dict(size=15, axis=2, levels=["6000q", "3500q", "900s"], pictured=True, picture=1024), "farmhouse": dict(size=13, axis=0, levels=["9000q", "4500q", "1040s"], pictured=True, picture=1024), "country-station": dict(size=20, axis=0, levels=["15000q", "7000q", "1560s"], pictured=True, picture=1024),
     "terraced-houses": dict(size=44, axis=0, levels=["12000q", "7000q", "1560s"], pictured=True, picture=1024), "warehouse": dict(size=19, axis=1, levels=["11000q", "5000q", "1170s"], pictured=True, picture=1024), "ruined-tower": dict(size=13, axis=1, levels=["7000q", "4000q", "910s"], pictured=True, picture=1024),

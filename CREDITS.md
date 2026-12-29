@@ -60,6 +60,19 @@ Harry Potter, Hogwarts, Hogsmeade and all related names, characters and places w
 | Antique Iron Birdcage | Meshy Community | CC0 |
 | Realistic Planetarium | Meshy Community | CC0 |
 | Frosty Gaze (snowy owl) | Meshy Community | CC0 |
+| Maroon Vest (the bookseller) | Meshy Community | CC0 |
+| ASTRA 04 Vesper (Mr Ollivander) | Meshy Community | CC0 |
+| Executive Stance (Fred and George) | Meshy Community | CC0 |
+| Nordic Warrior | Meshy Community | CC0 |
+| Georgian Green Brick | Meshy Community | CC0 |
+| Corner Building 01 | Meshy Community | CC0 |
+| Market Stall (the bar) | Meshy Community | CC0 |
+| Apothecary Cabinet | Meshy Community | CC0 |
+| Iron Cage | Meshy Community | CC0 |
+| Reception Counter | Meshy Community | CC0 |
+| Weathered Hand Pose | Meshy Community | CC0 |
+| Festive Mistletoe | Meshy Community | CC0 |
+| Harvest Pantry | Meshy Community | CC0 |
 | Teller counter, Ironbound Minecart, Vault Door, Golden Fortune | Meshy Community | CC0 |
 
 Most were changed for the game: simplified, recoloured, given new bones or new movements. The notices in [public/licenses](public/licenses) say how. The last four are in the asset lab. The goose, rabbit and dragon may **not** be used commercially. The hut may not be taken out of the game and passed on.
