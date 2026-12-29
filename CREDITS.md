@@ -74,6 +74,7 @@ Harry Potter, Hogwarts, Hogsmeade and all related names, characters and places w
 | Festive Mistletoe | Meshy Community | CC0 |
 | Harvest Pantry | Meshy Community | CC0 |
 | Teller counter, Ironbound Minecart, Vault Door, Golden Fortune | Meshy Community | CC0 |
+| Meshy AI hen, Weathered Farmhouse Sink Vanity, Weathered Wooden Table, Rustic Wooden Lectern | Meshy Community | CC0 |
 
 Most were changed for the game: simplified, recoloured, given new bones or new movements. The notices in [public/licenses](public/licenses) say how. The last four are in the asset lab. The goose, rabbit and dragon may **not** be used commercially. The hut may not be taken out of the game and passed on.
 

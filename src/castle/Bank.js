@@ -38,6 +38,7 @@ export function hall() {
     if (i) { const w = SPAN / 2, m0 = z - w; for (let j = 0; j < 8; j++) { const p = (q) => { const c = PI * q / 8; return [m0 + cos(c) * (w - 0.42), Y + 10.4 + sin(c) * 2.3]; }, [za, ya] = p(j), [zb, yb] = p(j + 1); for (const s of [-1, 1]) { const x = X + e * 5.3 + s * 0.34, q = [V(x, ya, za), V(x, yb, zb), V(x, Y + top - 0.6, zb), V(x, Y + top - 0.6, za)]; m.quad("marble", 0xf2ece2, ...(s > 0 ? q : q.reverse())); } m.quad("marble", 0xe8e0d4, V(X + e * 5.3 - 0.34, ya, za), V(X + e * 5.3 - 0.34, yb, zb), V(X + e * 5.3 + 0.34, yb, zb), V(X + e * 5.3 + 0.34, ya, za)); } } }); }
   // The desks.
   SEATS.forEach((q, i) => { for (const e of [-1, 1]) m.at(X + e * FRONT, Y, Z + q * SPAN, -e * PI / 2, () => desk(r, m, X + e * FRONT, Z + q * SPAN, e, i * 2 + (e > 0))); });
+  for (const { e, x, z } of STANDS) { m.at(x, Y, z, -e * PI / 2, () => { m.stand("writing-stand"); m.at(0, 1.135, 0.01, 0.05 * e, () => { m.quad("plain", 0xe8dcb8, V(-0.2, 0, 0.17), V(0.2, 0, 0.17), V(0.2, 0, -0.17), V(-0.2, 0, -0.17)); for (let j = 0; j < 7; j++) m.quad("plain", 0x4a3a2c, V(-0.16, 0.003, -0.12 + j * 0.04), V(0.1 + 0.05 * sin(j * 3), 0.003, -0.12 + j * 0.04), V(0.1 + 0.05 * sin(j * 3), 0.003, -0.128 + j * 0.04), V(-0.16, 0.003, -0.128 + j * 0.04)); }, 1, 0.51); }); solidAt(x, Y, z, 0.6, 1.3, 0.75); }
   for (const e of [-1, 1]) solidAt(X + e * (FRONT + 2), Y, Z, 4.05, 2.3, SPAN * 7 + 0.5); for (const e of [-1, 1]) for (const q of SEATS) solidAt(X + e * (FRONT - OUT / 2), Y, Z + q * SPAN, OUT + 0.1, 2.6, 2.2);
   for (const z of [-15, -5, 5, 15]) chandelier(r, X, Y + 8.2, Z + z, 1.6, top - 8.2, 16);
   // Bronze doors to the street, and a plain iron one that is much more interesting.
@@ -109,11 +110,14 @@ function clerks(r) {
     if ((coin -= dt) < 0) { coin = 3 + random() * 5; const s = all[floor(random() * all.length)]; r.sounds?.push({ kind: random() < 0.5 ? "tinkle" : "scribble", x: s.x, y: H.y + 2, z: s.z }); }
   });
 }
+// Where customers stand to fill in their slips, between the goblins' desks.
+const STANDS = [[-1, -2], [1, -1], [-1, 1], [1, 2]].map(([e, q]) => ({ e, x: H.x + e * (FRONT - 0.42), z: H.z + q * SPAN + 1.72 }));
 // Everybody with business at the bank: queues at the desks, and others on their way between them.
 const CAST = ["villager", "shopkeeper", "granny", "hedgewitch", "boy", "girl", "burly", "goblin"];
 function crowd(r) {
   const list = []; let press, word = 4, seen = 0;
   SEATS.forEach((q, i) => { for (const e of [-1, 1]) { const long = phone ? [2, 1, 2, 3][(i * 2 + (e > 0)) % 4] : [2, 3, 1, 3, 2][(i * 2 + (e > 0)) % 5]; for (let j = 0; j < long; j++) list.push({ still: true, x: H.x + e * (FRONT - OUT - 0.75 - j * 0.8) + chance(-0.08, 0.08), z: H.z + q * SPAN + chance(-0.25, 0.25) + (j ? 0.12 * j : 0), look: e * PI / 2 + chance(-0.25, 0.25), first: !j }); } });
+  for (const { e, x, z } of STANDS) list.push({ still: true, first: true, x: x - e * 0.62, z, look: e * PI / 2 });
   // Knots of people who have met somebody they know.
   for (const [x, z] of [[2.6, 7.9], [-2.7, -8.2], [2.8, -13.4], [-2.6, 13.2]].slice(0, phone ? 3 : 4)) for (const s of [-1, 1]) list.push({ still: true, x: H.x + x + s * 0.08, z: H.z + z + s * 0.5, look: s > 0 ? PI : 0 });
   for (let i = 0; i < (phone ? 16 : 26); i++) list.push({ way: i % 2 ? 1 : -1, x: 0, z: H.z - 16 + ((i * 0.618) % 1) * 34, lane: (i % 2 ? 1 : -1) * chance(0.4, 2.3), pace: chance(0.75, 1.25), face: 0, push: 0 });

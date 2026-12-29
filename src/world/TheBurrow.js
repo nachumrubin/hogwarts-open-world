@@ -8,6 +8,7 @@ import { burning } from "../air";
 import { rand, range, seeded, pick } from "../land";
 import { oakCrown, meadowGrass } from "../nature";
 import { Mason } from "../castle/Mason";
+import { fetchModel } from "../castle/Served";
 import { member } from "../castle/Staff";
 import { linesOf, speak } from "../voices";
 import { blade, sketch } from "./BogFloor";
@@ -168,7 +169,7 @@ function grass(root) {
   const green = [0x6f7f34, 0x7d8a40, 0x5d7030, 0x8a9448], geo = sketch((tri) => { for (let i = 0; i < 9; i++) blade(tri, i * 2.4, 0.02 + 0.42 * Math.sqrt(rand()), range(0.05, 0.22), range(0.2, 0.5), range(0.02, 0.034), pick(green), range(0.15, 0.45)); });
   const wild = sketch((tri) => { for (let i = 0; i < 6; i++) { const a = i * 2.4, r = 0.05 + 0.5 * Math.sqrt(rand()), h = range(0.3, 0.62), c = pick([0xf4ece0, 0xf4ece0, 0xe8b830, 0xd83a2a, 0x7a86d8, 0xc86ab0]), x = Math.cos(a) * (r + 0.05), z = Math.sin(a) * (r + 0.05), s = range(0.035, 0.055); blade(tri, a, r, 0.05, h, 0.009, 0x6f7f34, 0); for (let k = 0; k < 5; k++) { const b = k * 1.257, p = (q, l, u) => [x + Math.cos(q) * l, h + u, z + Math.sin(q) * l]; tri([[x, h - 0.004, z], p(b - 0.5, s, 0.012), p(b + 0.5, s, 0.012)], c); } blade(tri, a + 1, r * 0.6, 0.12, h * 0.7, 0.02, 0x5d7030, 0.3); } });
   const N = phone ? 7600 : 17000, mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), at = new T.Object3D(), tint = new T.Color(), sorted = [];
-  mat.onBeforeCompile = (s) => { s.uniforms.clock = clock; s.vertexShader = "uniform float clock;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n{vec4 w_=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);transformed.xz+=vec2(.07,.04)*transformed.y*(sin(clock*1.6+w_.x*.35+w_.z*.2)+.4*sin(clock*3.7+w_.x*1.3));}").replace("#include <beginnormal_vertex>", "vec3 objectNormal=vec3(0.,1.,0.);"); };
+  mat.onBeforeCompile = (s) => { s.uniforms.clock = clock; s.vertexShader = "uniform float clock;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n{vec4 w_=modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.);transformed.xz+=vec2(.07,.04)*transformed.y*(sin(clock*1.6+w_.x*.35+w_.z*.2)+.4*sin(clock*3.7+w_.x*1.3));}").replace("#include <beginnormal_vertex>", "vec3 objectNormal=vec3(0.,1.,0.);"); s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;"); };
   for (let i = 0; i < N * 3 && sorted.length < N; i++) { const a = rand() * 6.283, r = 4 + 50 * rand() ** 0.72, u = sin(a) * r, v = cos(a) * r; if ((v > 4 && v < 39 && abs(u - path(v)) < 1) || (abs(u) < 6.6 && abs(v) < 5) || abs(v - lane(u)) < 1.9 || hypot(u - POND.u, (v - POND.v) * 1.25) < POND.r || hypot(u - 8, v + 3) < 2.4 || BEDS.some(([x, y, w, d]) => abs(u - x) < w / 2 && abs(v - y) < d / 2)) continue; sorted.push([u, v]); }
   // In sixteen pieces, so that what is behind is not drawn.
   const cells = Array.from({ length: 16 }, () => []); for (const p of sorted) cells[floor((atan2(p[0], p[1]) + PI) / 6.2832 * 8) % 8 + (hypot(...p) > 30 ? 8 : 0)].push(p);
@@ -193,7 +194,20 @@ function anglia(mats) {
 }
 // A gnome: mostly potato.
 function gnome(mats) { const m = new Mason(SCALE), S = 0xb08a68; m.ball("cloth", S, 0, 0.27, 0, 0.21, 0.22, 0.2, 9).ball("cloth", 0x8a6a4e, 0, 0.11, 0, 0.17, 0.2, 0.15, 7).ball("cloth", S, 0, 0.25, 0.11, 0.06, 0.07, 0.07, 6); for (const e of [-1, 1]) m.ball("plain", 0x14100c, e * 0.045, 0.3, 0.09, 0.03).ball("cloth", 0x7a5c44, e * 0.05, 0.02, 0.03, 0.08, 0.05, 0.13, 6).beam("cloth", S, [e * 0.08, 0.16, 0], [e * 0.15, 0.08, 0.04], 0.035); return m.build(mats); }
-function hen(mats, c) { const m = new Mason(SCALE); m.ball("cloth", c, 0, 0.24, -0.02, 0.2, 0.2, 0.32, 9).ball("cloth", c, 0, 0.38, 0.13, 0.11, 0.18, 0.11, 7).ball("cloth", c, 0, 0.34, -0.17, 0.09, 0.2, 0.14, 6).ball("cloth", 0xc83020, 0, 0.48, 0.14, 0.03, 0.07, 0.1, 6).ball("cloth", 0xc83020, 0, 0.36, 0.19, 0.03, 0.06, 0.03, 5).ball("cloth", 0xd89a3a, 0, 0.42, 0.2, 0.03, 0.03, 0.07, 5); for (const e of [-1, 1]) m.beam("cloth", 0xd89a3a, [e * 0.045, 0.16, 0], [e * 0.045, 0, 0.02], 0.016).ball("plain", 0x100c08, e * 0.045, 0.43, 0.155, 0.018).ball("cloth", c, e * 0.09, 0.26, -0.03, 0.06, 0.14, 0.24, 6); return m.build(mats); }
+// A hen that puts one foot before the other and stoops for what she finds.
+const PLUMAGE = [0xffffff, 0xb87848, 0xfff4e4, 0x8a6a5a, 0xd89a68];
+function hen(i) {
+  const g = new T.Group(), own = { peck: { value: 0 }, gait: { value: 0 } };
+  fetchModel("hen").then(({ scene }) => scene.traverse((o) => {
+    if (!/^L[01]$/.test(o.name)) return;
+    const m = new T.MeshLambertMaterial({ map: o.material.map, color: PLUMAGE[i % 5] });
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, own); s.vertexShader = "uniform float peck,gait;vec2 turn_(vec2 v,vec2 c,float a){v-=c;return c+vec2(v.x*cos(a)+v.y*sin(a),v.y*cos(a)-v.x*sin(a));}\n" + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+      {float leg_=1.-smoothstep(.08,.12,position.y),bow_=smoothstep(-.02,.08,dot(position.zy-vec2(.108,.278),vec2(.5,.86)));
+      vec2 q_=turn_(position.zy,vec2(.108,.278),peck*1.6*bow_);q_=turn_(q_,vec2(0.,.1),peck*.5*(1.-leg_)+gait*.6*sign(position.x)*leg_);transformed.zy=q_;}`); };
+    m.customProgramCacheKey = () => "hen"; const b = new T.Mesh(o.geometry, m); b.name = o.name; b.castShadow = b.receiveShadow = true; g.add(b);
+  })).catch((e) => console.warn("No hens", e));
+  return { g, own };
+}
 // A jumper with a letter on it.
 function jumper(letter, field, ink) {
   const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"); g.fillStyle = field; g.beginPath(); [[34, 10], [50, 18], [78, 18], [94, 10], [126, 66], [104, 80], [94, 54], [94, 122], [34, 122], [34, 54], [24, 80], [2, 66]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.fill(); g.globalCompositeOperation = "source-atop"; for (let i = 0; i < 128; i += 5) { g.fillStyle = `rgba(0,0,0,${i % 2 ? 0.1 : 0.05})`; g.fillRect(0, i, 128, 2); g.fillRect(i, 0, 1, 128); } g.fillStyle = ink; g.font = "bold 58px Georgia"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 64, 76);
@@ -223,12 +237,12 @@ export function theBurrow() {
     const loose = (o) => { o.name = "Held"; root.add(o); return o; }, wash = [["R", "#7a2030", "#e0b040"], ["G", "#2a4a8a", "#e0b040"], ["F", "#2a4a8a", "#e0b040"], ["P", "#2a5a3a", "#e8dcc0"], ["H", "#3a7a4a", "#e0c050"]].map(([a, b, c], i) => { const o = jumper(a, b, c); o.position.set(X(-12 + i * 1.42), Y(-9, 9) + 2.12 - 0.12 * sin((i + 0.6) / 5 * PI), Z(9)); return loose(o); }), line = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 7.6, 4).rotateZ(PI / 2), plain); line.material = new T.MeshLambertMaterial({ color: 0xd8d0c0 }); line.position.set(X(-9.2), Y(-9, 9) + 2.12, Z(9)); root.add(line);
     moving.push((dt, p, t) => wash.forEach((o, i) => { o.rotation.x = -0.18 + 0.22 * sin(t * 1.9 + i * 1.1) + 0.1 * sin(t * 4.3 + i * 2); o.rotation.y = 0.08 * sin(t * 1.3 + i); }));
     // The hens go where they like, and never where you are.
-    const hens = Array.from({ length: phone ? 6 : 9 }, (_, i) => { const o = hen(mats, [0x9a4a24, 0xe8e0d0, 0x5a3a2a, 0xb8682c][i % 4]), a = i * 2.4; loose(o); o.traverse((q) => { q.castShadow = true; }); return { o, u: 5 + sin(a) * 3, v: 11 + cos(a) * 4, a, goal: null, t: i, peck: 0 }; });
+    const hens = Array.from({ length: phone ? 6 : 9 }, (_, i) => { const { g: o, own } = hen(i), a = i * 2.4; loose(o); return { o, own, size: 0.92 + 0.05 * (i % 4), u: 5 + sin(a) * 3, v: 11 + cos(a) * 4, a, goal: null, t: i, peck: 0 }; });
     moving.push((dt, p, t) => hens.forEach((h, i) => {
       const du = X(h.u) - p.x, dv = Z(h.v) - p.z, d = hypot(du, dv), scared = d < 2.2 && !p.fly; h.t -= dt; if (scared && !h.fled) { h.fled = true; if (random() < 0.5) calls.push({ kind: "cluck", x: X(h.u), y: Y(h.u, h.v) + 0.4, z: Z(h.v) }); } if (d > 4) h.fled = false;
       if (scared) h.goal = [h.u + du / d * 3, h.v + dv / d * 3]; else if (h.t < 0) { h.t = 2 + random() * 6; h.goal = random() < 0.6 ? [5 + (random() - 0.5) * 13, 12 + (random() - 0.5) * 13] : null; }
       let walk = 0; if (h.goal) { const x = h.goal[0] - h.u, z = h.goal[1] - h.v, l = hypot(x, z); if (l < 0.15) h.goal = null; else { const want = atan2(x, z) - h.a; h.a += atan2(sin(want), cos(want)) * (1 - exp(-dt * 7)); walk = scared ? 2.6 : 0.6; const u = h.u + sin(h.a) * walk * dt, v = h.v + cos(h.a) * walk * dt; if (v < 6 && abs(u) < 7) h.goal = null; else { h.u = u; h.v = v; } } }
-      h.o.position.set(X(h.u), Y(h.u, h.v) + (walk ? abs(sin(t * 14 + i)) * 0.02 : 0), Z(h.v)); h.o.rotation.set(walk ? 0 : max(0, sin(t * 1.1 + i * 2)) * (0.45 + 0.3 * sin(t * 9 + i)), h.a, 0, "YXZ");
+      h.o.position.set(X(h.u), Y(h.u, h.v) + (walk ? abs(sin(t * 14 + i)) * 0.02 : 0), Z(h.v)); h.o.rotation.y = h.a; h.o.scale.setScalar(h.size); h.own.gait.value = walk ? sin(t * (walk > 1 ? 24 : 11) + i) : 0; const stoop = walk ? 0 : max(0, min(1, sin(t * 1.1 + i * 2) * 2.4)) * (0.86 + 0.14 * sin(t * 9 + i)); h.own.peck.value += (stoop - h.own.peck.value) * (1 - exp(-dt * 9)); for (const b of h.o.children) b.visible = b.name === (d < 6 ? "L0" : "L1");
     }));
     // The car. It rises a hand off the grass when it thinks itself unobserved.
     const car = anglia(mats); car.position.set(X(-12), Y(-12, 1.5) + 0.02, Z(1.5)); car.rotation.y = 0.7; car.traverse((o) => { o.castShadow = true; }); root.add(car); block(X(-12), Z(1.5), 1.6, 4, HOME.y - 1, 2.6, 0.7); let lift = 0;
