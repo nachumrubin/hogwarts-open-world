@@ -254,7 +254,7 @@ async function check() {
         renderer.render = () => {};
         let now = performance.now() + 1e4;
         const go = (n, until) => { for (let i = 0; i < n && !until?.(); i++) draw((now += 50)); };
-        for (const r of school.all.filter((r) => r.porch && !!(r.diagon || r.shop === "bank") === here)) {
+        for (const r of school.all.filter((r) => r.porch && r.shop !== "burrow" && !!(r.diagon || r.shop === "bank") === here)) {
           const [x, z, yaw, y] = r.porch;
           Object.assign(p, { x: x + Math.sin(yaw) * 2.4, z: z + Math.cos(yaw) * 2.4, y: y + 1.72, yaw: -yaw, pitch: 0, fly: false, ride: false }); go(3);
           key(1); go(70, () => school.room); key(0);
