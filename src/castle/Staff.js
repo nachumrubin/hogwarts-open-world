@@ -52,7 +52,7 @@ export const STAFF = {
   arthur: { name: "Mr Weasley", file: "arthur", scale: 1, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
   ron: { name: "Ron", file: "ron", scale: 1, eyes: "blue", says: ["“It’s a bit small.”"] },
   ginny: { name: "Ginny", file: "girl2", scale: 0.94, coat: 0x3a6a5a, hair: 5, eyes: "brown", says: ["“Shh. Good bit.”"] },
-  percy: { name: "Percy", file: "boy", scale: 1.04, coat: 0x2c3550, hair: 5, eyes: "blue", says: ["“Some of us are working.”"] },
+  percy: { name: "Percy", file: "percy", scale: 1, eyes: "blue", says: ["“Some of us are working.”"] },
   griphook: { name: "Griphook", file: "goblin", scale: 0.67, coat: 0x6a1c1c, much: 0.5, eyes: "hazel", says: ["“You have your key, I suppose?”"] },
   ...Object.fromEntries([[0x24262c, 0.98], [0x243a2c, 0.96], [0x4a1a1e, 1], [0x26304a, 0.97]].map(([coat, scale], i) => ["clerk" + (i + 1), { name: "The goblin at the desk", file: "goblin", scale, coat, much: 0.6, eyes: ["hazel", "brown", "grey", "brown"][i], says: ["“Next.”"] }])),
   teller: { name: "The goblin at the counter", file: "goblin", scale: 0.65, eyes: "brown", says: ["“Next.”"] },

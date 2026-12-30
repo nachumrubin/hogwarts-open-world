@@ -112,6 +112,7 @@ KINDS = {
     "signal-box": dict(size=4.6, axis=0, levels=["9000q", "4000q", "910s"], pictured=True, picture=512), "signal": dict(size=4.6, axis=1, levels=["5000q", "2600q", "650s"], pictured=True, picture=512), "telegraph-pole": dict(size=7.6, axis=1, levels=[1200, "480q", "160s"], pictured=True, picture=512),
     "hay-bale": dict(size=1.5, axis=1, levels=[1500, "600q", "300s"], pictured=True, picture=512), "shed": dict(size=11, axis=0, levels=[2600, "1700q", "400s"], pictured=True, picture=512), "windmill": dict(size=17, axis=1, levels=["11000q", "5000q", "1200s"], pictured=True, picture=1024),
     # For the Burrow.
+    "cabbage": dict(size=.42, axis=0, levels=[4589, "1500q", "300s"], pictured=True, picture=512), "poppies": dict(size=.8, axis=1, levels=["4800p", "1500p", "300s"], pictured=True, picture=512), "gold-poppies": dict(size=.7, axis=1, levels=["4800p", "1500p", "300s"], pictured=True, picture=512),
     "runner-beans": dict(size=2.05, axis=1, levels=["2600p", "1000p", "300s"], pictured=True, picture=512),
     "kitchen-island": dict(fit=(1.66, .84, .31), levels=[5000, "1800q", "400s"], pictured=True, picture=1024), "cottage-bed": dict(fit=(1.36, 1.1, 2.1), vivid=2.4, levels=[3800, "1700q", "500s"], pictured=True, picture=1024),
     "foxglove": dict(size=.95, axis=1, levels=["3400p", "1100p", "300s"], pictured=True, picture=512),
