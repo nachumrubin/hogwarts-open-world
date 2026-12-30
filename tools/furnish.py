@@ -116,7 +116,7 @@ KINDS = {
     "runner-beans": dict(size=2.05, axis=1, levels=["2600p", "1000p", "300s"], pictured=True, picture=512),
     "kitchen-island": dict(fit=(1.66, .84, .31), levels=[5000, "1800q", "400s"], pictured=True, picture=1024), "cottage-bed": dict(fit=(1.36, 1.1, 2.1), vivid=2.4, levels=[3800, "1700q", "500s"], pictured=True, picture=1024),
     "gnome": dict(size=.42, axis=1, levels=["8000q", "3000q", "700s"], pictured=True, picture=1024, mend=True),
-    "bouquet": dict(size=.3, axis=1, vivid=1.35, levels=["12000p", "4500p", "900s"], pictured=True, picture=1024, mend=True), "daisy-clump": dict(size=.42, axis=1, levels=["4600p", "1500p", "300s"], pictured=True, picture=512, mend=True), "carrot-bed": dict(size=.95, axis=0, levels=["7000p", "2400p", "420s"], pictured=True, picture=512, mend=True),
+    "bouquet": dict(size=.3, axis=1, vivid=1.35, levels=["9000p", "3400p", "700s"], pictured=True, picture=512, mend=True), "daisy-clump": dict(size=.42, axis=1, levels=["4600p", "1500p", "300s"], pictured=True, picture=512, mend=True), "carrot-bed": dict(size=.95, axis=0, levels=["7000p", "2400p", "420s"], pictured=True, picture=512, mend=True),
     "foxglove": dict(size=.95, axis=1, levels=["3400p", "1100p", "300s"], pictured=True, picture=512),
     "hen": dict(size=.42, axis=1, levels=[4400, "1700q", "500s"], pictured=True, picture=512), "kitchen-sink": dict(fit=(1.65, 1.25, .84), levels=[9000, "3200q", "700s"], pictured=True, picture=1024),
     "farm-table": dict(fit=(2.9, .79, 1.12), levels=[7000, "2600q", "600s"], pictured=True, picture=1024), "writing-stand": dict(size=1.28, axis=1, levels=[9000, "3000q", "700s"], pictured=True, picture=1024),
