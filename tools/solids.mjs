@@ -29,7 +29,7 @@ if(region==='pack'){pack();process.exit()}
 function pack(){
  // Runs of cells along x: [z, first x, how many, floor in half metres], one after another.
  const all=[];for(const r in REGIONS){const f=work+'/'+r+'.json';if(!fs.existsSync(f)){console.log('missing',r);continue}
-  const rows=new Map();for(const [x,y,z] of JSON.parse(fs.readFileSync(f))){if(r==='stairs'&&Math.hypot(x+300,z+195.5)<9.7)continue;if(r==='burrowin'&&Math.hypot(x+299.65,z+230.9)<2.5)continue;{const k=Math.round(z*4)+','+Math.round(y*2);(rows.get(k)??rows.set(k,new Set).get(k)).add(Math.round(x*4))}}
+  const rows=new Map();for(const [x,y,z] of JSON.parse(fs.readFileSync(f))){if(r==='burrowin'&&Math.hypot(x+299.65,z+230.9)<2.5)continue;{const k=Math.round(z*4)+','+Math.round(y*2);(rows.get(k)??rows.set(k,new Set).get(k)).add(Math.round(x*4))}}
   let n=0;for(const [k,set] of rows){const [z,y]=k.split(',').map(Number),xs=[...set].sort((a,b)=>a-b);for(let i=0;i<xs.length;){let j=i;while(xs[j+1]===xs[j]+1)j++;all.push(z,xs[i],j-i+1,y);i=j+1;n++}}console.log(r,n)}
  const floors=JSON.parse(fs.readFileSync(new URL('./solids/turf.json',import.meta.url)));fs.writeFileSync('public/solids.json',JSON.stringify({solid:all,floors}));console.log(all.length/4,'runs',fs.statSync('public/solids.json').size)}
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--js-flags=--max-old-space-size=6000']});const p=await (await b.newContext({viewport:{width:64,height:48}})).newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.text().startsWith('>')&&console.log(m.text()));

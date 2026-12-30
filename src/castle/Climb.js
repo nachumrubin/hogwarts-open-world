@@ -3,7 +3,7 @@
 // private rain cloud, and pictures with opinions.
 import * as T from "three";
 import { level, deckUnder } from "./Frame";
-import { GS, flightUnder } from "./Staircases";
+import { GS, along, climbing, flightUnder } from "./Staircases";
 import { lambert } from "./Classrooms";
 
 const { sin, cos, PI, min, max, abs, hypot, exp, atan2 } = Math, EYE = 1.72;
@@ -26,9 +26,7 @@ export function hurry(p, dx, dz, dt, free) {
     p.y = max(p.y, flung.y + EYE + 1.5 * sin(min(1, hop / 1.1) * PI));
     return;
   }
-  if (!f || f.moving) return;
-  const u = (dx * sin(f.a) + dz * cos(f.a));
-  if (abs(u) < 1e-5) return;
+  if (hypot(dx, dz) < 1e-5 || (f ? f.moving : !climbing(p))) return;
   const X = p.x + dx * 0.85, Z = p.z + dz * 0.85;
   if (free(X, Z)) { p.x = X; p.z = Z; }
 }
@@ -65,7 +63,7 @@ export function enliven(room, flights) {
     const near = abs(p.y - level(4)) < 14;
     fish.visible = tail.visible = near;
     if (near) {
-      for (let i = 0; i < 26; i++) { const a = -t * 0.24 - i * 0.16 - (i % 3) * 0.05, r = 5.8 + 1.2 * sin(a * 3 + 1) + (i % 4) * 0.3, y = level(3) + 5.6 + 2.6 * sin(a * 2) + 0.24 * (i % 5); o.position.set(x + sin(a) * r, y, z + cos(a) * r); o.scale.setScalar(0.8 + (i % 4) * 0.16); o.rotation.set(0, a - PI / 2 + 0.2 * sin(t * 5 + i), 0); o.updateMatrix(); fish.setMatrixAt(i, o.matrix); o.translateZ(-0.27 * o.scale.x); o.rotateY(0.5 * sin(t * 6 + i)); o.updateMatrix(); tail.setMatrixAt(i, o.matrix); }
+      for (let i = 0; i < 26; i++) { const a = -t * 0.24 - i * 0.16 - (i % 3) * 0.05, r = 5.8 + 1.2 * sin(a * 3 + 1) + (i % 4) * 0.3, y = level(3) + 5.6 + 2.6 * cos(a * 2) + 0.24 * (i % 5); o.position.set(x + sin(a) * r, y, z + cos(a) * r); o.scale.setScalar(0.8 + (i % 4) * 0.16); o.rotation.set(0, a - PI / 2 + 0.2 * sin(t * 5 + i), 0); o.updateMatrix(); fish.setMatrixAt(i, o.matrix); o.translateZ(-0.27 * o.scale.x); o.rotateY(0.5 * sin(t * 6 + i)); o.updateMatrix(); tail.setMatrixAt(i, o.matrix); }
       fish.instanceMatrix.needsUpdate = tail.instanceMatrix.needsUpdate = true;
     }
     drops.visible = puffs.visible = abs(p.y - CY) < 9;
@@ -74,11 +72,11 @@ export function enliven(room, flights) {
     const n = Math.round((p.y - EYE - level(0)) / 6);
     if (VOICES[n] && !heard.has(n) && abs(p.y - EYE - level(n)) < 0.1) { heard.add(n); room.say = VOICES[n]; }
     if (hypot(p.x - CX, p.z - CZ) < 1 && abs(p.y - EYE - CY) < 0.5 && !heard.has("rain")) { heard.add("rain"); room.say = "The little cloud is delighted to meet you  ·  You are damp"; }
-    // The springy step, a third of the way up the fourth flight.
+    // The springy step, a third of the way up the old wooden flight.
     const f = flightUnder(p);
-    if (f === flights[3] && !f.moving && hop === 0 && t - sprung > 6) {
-      const u = (p.x - x) * sin(f.a) + (p.z - z) * cos(f.a);
-      if (abs(u + 3) < 0.35) { sprung = t; hop = 1.5; flung.x = x + sin(f.a) * (GS.well + 1.2); flung.z = z + cos(f.a) * (GS.well + 1.2); flung.y = f.y + 6; room.say = "Boing!  ·  You have found the springy step"; }
+    if (f === flights[1] && !f.moving && hop === 0 && t - sprung > 6) {
+      const [u] = along(f, p.x, p.z);
+      if (abs(u - 4.2) < 0.3) { sprung = t; hop = 1.5; flung.x = x + f.px + sin(f.a) * (f.long + 1.3); flung.z = z + f.pz + cos(f.a) * (f.long + 1.3); flung.y = f.y + 6; room.say = "Boing!  ·  You have found the springy step"; }
     }
   });
 }

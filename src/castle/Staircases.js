@@ -1,78 +1,152 @@
 // "There were a hundred and forty-two staircases at Hogwarts: wide, sweeping ones; narrow,
-// rickety ones; some that led somewhere different on a Friday." Six great flights cross the
-// well of this tower, one above the other, and swing round to other landings as they please.
+// rickety ones; some that led somewhere different on a Friday." Six climb this tower, no two
+// alike, and each begins where the one below it lets you off. Three stand still. The other three
+// are hinged at the foot, so there is always a way up, but the head swings from one side to the other.
 import * as T from "three";
 import { Room, PALE } from "./Room";
 import { Mason } from "./Mason";
 import { SCALE } from "./Stone";
-import { level, flat, wall, slab, deck } from "./Frame";
-import { STONE, torch, door, banner, rail, chandelier, armour, solidAt } from "./Props";
+import { level, wall, slab, deck, add } from "./Frame";
+import { STONE, GOLD, torch, door, banner, rail, chandelier, armour, solidAt } from "./Props";
+import { SITTERS } from "./Portraits";
 import { clock } from "../kit";
 
-const { sin, cos, PI, floor, abs, hypot, atan2 } = Math;
+const { sin, cos, PI, floor, abs, hypot, atan2, max, min } = Math, EYE = 1.72, RED = 0x702428;
 export const GS = { x: -300, z: -195.5, well: 9, half: 12.5, top: 8.6 };
-const WIDE = 1.55, RISE = 6, FLIGHTS = 6, REST = 46, SWING = 6.5, LAST = 7;
-const ease = (k) => k * k * k * (k * (k * 6 - 15) + 10);
-// The top flight goes first and the rest follow down the tower, so no two ever meet.
-function turned(k, t) {
-  const s = t + 400 - (FLIGHTS - 1 - k) * SWING * 0.9, n = floor(s / REST), f = Math.min(1, (s - n * REST) / SWING);
-  return { quarter: n - 1 + ease(f), moving: f < 1 };
-}
-// Each flight begins a quarter turn on from where the one below it ends.
-const angle = (k, t) => PI / 2 * (turned(k, t).quarter - k) + PI;
-export const flights = Array.from({ length: FLIGHTS }, (_, k) => ({ y: level(k + 1), a: 0, was: 0, moving: false }));
+const WIDE = 1.55, RISE = 6, REST = 54, SWING = 7, LAST = 7, SLANT = 0.66;
+const ease = (k) => k * k * k * (k * (k * 6 - 15) + 10), V = (x, y, z) => new T.Vector3(x, y, z);
+
+// ---- The moving ones ----
+// `px`, `pz`: the hinge. `from`, `long`: where the steps begin and end, measured from it. `ways`: the two headings.
+export const flights = [
+  { n: 2, px: 0, pz: -4.2, from: 1.2, long: 12.25, ways: [-SLANT, SLANT], late: 0 },
+  { n: 4, px: 0, pz: 0, from: 1.1, long: 9.3, ways: [PI * 1.25, PI * 0.75], late: 18 },
+  { n: 6, px: 0, pz: 4.2, from: 1.2, long: 12.25, ways: [PI + SLANT, PI - SLANT], late: 36 },
+].map((f) => ({ ...f, y: level(f.n), a: f.ways[0], was: f.ways[0], moving: false }));
+// Their turns fall well apart, so no two are ever on the move together.
 export function swing(t) {
-  flights.forEach((f, k) => { f.was = f.a; f.a = angle(k, t); f.moving = turned(k, t).moving; if (f.group) f.group.rotation.y = f.a; });
+  for (const f of flights) {
+    const s = t + 400 - f.late, n = floor(s / REST), k = min(1, (s - n * REST) / SWING), [a, b] = n % 2 ? f.ways : [f.ways[1], f.ways[0]];
+    f.was = f.a; f.a = a + (b - a) * ease(k); f.moving = k < 1;
+    if (f.group) f.group.rotation.y = f.a;
+  }
 }
-const along = (f, x, z) => { const p = x - GS.x, q = z - GS.z; return [p * sin(f.a) + q * cos(f.a), p * cos(f.a) - q * sin(f.a)]; };
+// How far out along a flight, and how far to the side of its middle.
+export const along = (f, x, z, a = f.a) => { const p = x - GS.x - f.px, q = z - GS.z - f.pz; return [p * sin(a) + q * cos(a), p * cos(a) - q * sin(a)]; };
+const tread = (f, x, z, a) => { const [u, v] = along(f, x, z, a); if (hypot(u, v) < 1.6 && u < f.from) return f.y; return abs(v) > WIDE - 0.05 || u < f.from - 0.3 || u > f.long + 0.35 ? -Infinity : f.y + RISE * max(0, min(1, (u - f.from) / (f.long - f.from))); };
 // The flight under someone's feet, if any.
-export function flightUnder(p) {
-  if (hypot(p.x - GS.x, p.z - GS.z) > GS.well + 0.3) return null;
-  return flights.find((f) => { const [u, v] = along(f, p.x, p.z); return abs(v) < WIDE && abs(p.y - 1.72 - f.y - RISE * (u / GS.well + 1) / 2) < 0.75; });
-}
+export const flightUnder = (p) => flights.find((f) => abs(p.y - EYE - tread(f, p.x, p.z)) < 0.75) ?? null;
 // Those who stand on a staircase go where it goes. Returns how far they were turned.
 export function carry(p) {
-  const f = flightUnder(p);
-  if (!f || f.a === f.was || abs(f.a - f.was) > 0.5) return 0;
-  const d = f.a - f.was, r = hypot(p.x - GS.x, p.z - GS.z), a = atan2(p.x - GS.x, p.z - GS.z) + d;
-  p.x = GS.x + sin(a) * r; p.z = GS.z + cos(a) * r;
+  // Whoever stood on it a moment ago goes with it, even at the very edge.
+  const f = flights.find((f) => f.a !== f.was && abs(f.a - f.was) < 0.5 && abs(p.y - EYE - tread(f, p.x, p.z, f.was)) < 0.75);
+  if (!f) return 0;
+  const X = GS.x + f.px, Z = GS.z + f.pz, d = f.a - f.was, r = hypot(p.x - X, p.z - Z), a = atan2(p.x - X, p.z - Z) + d;
+  p.x = X + sin(a) * r; p.z = Z + cos(a) * r;
   return d;
 }
 
-function flightGeometry() {
-  const m = new Mason(SCALE), W = GS.well, N = 30, run = (W * 2) / N, slope = atan2(RISE, W * 2), long = hypot(RISE, W * 2);
+// ---- The ones that stay ----
+// Each is a strip: where its left and right edges are, `k` of the way up it.
+const curve = (s, n, r0, r1, a0, a1, foot) => { // round the well, from beside the south wall (foot 1) or the north (-1)
+  const P = (r, a) => [s * r * sin(a), foot * r * cos(a)];
+  return { n, rise: RISE, steps: 30, edges: (k) => { const a = a0 + (a1 - a0) * k; return [P(r0, a), P(r1, a)]; }, height: (p, q) => { const r = hypot(p, q); if (r < r0 || r > r1) return -1; const k = (atan2(p * s, q * foot) - a0) / (a1 - a0); return k < -0.03 || k > 1.03 ? -1 : RISE * max(0, min(1, k)); } };
+};
+const DEG = PI / 180, ARM = [9, 2.2, 9.3, 12.2], NAVE = [9, 3, 1.9];
+const fixed = [
+  ...[-1, 1].map((s) => curve(s, 1, 5.2, 8.4, 28 * DEG, 139 * DEG, 1)),
+  ...[-1, 1].map((s) => ({ n: 3, rise: 3, steps: 15, edges: (k) => { const p = s * (ARM[0] + (ARM[1] - ARM[0]) * k); return [[p, ARM[2]], [p, ARM[3]]]; }, height: (p, q) => { const k = (ARM[0] - p * s) / (ARM[0] - ARM[1]); return q < ARM[2] || q > ARM[3] || k < -0.03 || k > 1.03 ? -1 : 3 * max(0, min(1, k)); } })),
+  { n: 3, lift: 3, rise: 3, steps: 15, edges: (k) => { const q = NAVE[0] + (NAVE[1] - NAVE[0]) * k; return [[-NAVE[2], q], [NAVE[2], q]]; }, height: (p, q) => { const k = (NAVE[0] - q) / (NAVE[0] - NAVE[1]); return abs(p) > NAVE[2] || k < -0.03 || k > 1.05 ? -1 : 3 + 3 * max(0, min(1, k)); } },
+  ...[-1, 1].map((s) => curve(s, 5, 5.8, 8.6, 74 * DEG, 152 * DEG, -1)),
+];
+// Whether somebody is on any stair, still or moving.
+export const climbing = (p) => fixed.some((s) => { const h = s.height(p.x - GS.x, p.z - GS.z); return h >= 0 && abs(p.y - EYE - level(s.n) - h) < 0.5; });
+
+// Cuts one flight: treads, carpet, a stone arch beneath and a balustrade on either hand.
+function cut(m, { rise, steps: N, edges, lift = 0 }, y, { step = "marble", under = "trim", carpet = RED, deep = 0.45, arch = 0.5, rails = "marble", tone = STONE } = {}) {
+  const at = (k, e, h) => { const [a, b] = edges(k); return V(a[0] + (b[0] - a[0]) * e, h, a[1] + (b[1] - a[1]) * e); };
+  const face = (mat, colour, pts, want) => { const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])); m.poly(mat, colour, n.dot(want) < 0 ? pts.reverse() : pts); };
+  const up = V(0, 1, 0), down = V(0, -1, 0), base = y + lift, low = (k) => base + k * rise - deep - arch * abs(k * 2 - 1) ** 2.2 * (k > 0.5 ? 0.3 : 1);
   for (let i = 0; i < N; i++) {
-    const z0 = -W + i * run, h = ((i + 1) * RISE) / N;
-    m.slab("marble", STONE, -WIDE, WIDE, h - RISE / N - 0.1, h, z0, z0 + run, "bd");
-    m.slab("cloth", 0x55101a, -0.85, 0.85, h, h + 0.012, z0, z0 + run, "dlr").slab("cloth", 0x3f0b12, -0.85, 0.85, h - RISE / N, h, z0 - 0.012, z0, "dflru");
+    const a = i / N, b = (i + 1) / N, h = base + b * rise, was = base + a * rise, back = at(a, 0.5, 0).sub(at(b, 0.5, 0));
+    face(step, tone, [at(a, 0, h), at(a, 1, h), at(b, 1, h), at(b, 0, h)], up);
+    face(step, tone, [at(a, 0, was), at(a, 1, was), at(a, 1, h), at(a, 0, h)], back);
+    if (carpet) {
+      const e = back.clone().setLength(0.012), c = (q) => q.add(e);
+      face("cloth", carpet, [c(at(a, 0.22, h + 0.012)), c(at(a, 0.78, h + 0.012)), at(b, 0.78, h + 0.012), at(b, 0.22, h + 0.012)], up);
+      face("cloth", 0x561b1e, [c(at(a, 0.22, was)), c(at(a, 0.78, was)), c(at(a, 0.78, h + 0.012)), c(at(a, 0.22, h + 0.012))], back);
+    }
+    face(under, tone, [at(a, 0, low(a)), at(a, 1, low(a)), at(b, 1, low(b)), at(b, 0, low(b))], down);
+    for (const s of [0, 1]) face(under, tone, [at(a, s, low(a)), at(b, s, low(b)), at(b, s, h), at(a, s, h)], at(a, s, 0).sub(at(a, 1 - s, 0)));
   }
-  // A bridge of stone beneath, cut to a shallow arch.
-  const P = (k) => [-W + k * W * 2, k * RISE - 0.1 - 0.45 - 0.9 * (abs(k * 2 - 1) ** 2.2)], M = 18;
-  for (let i = 0; i < M; i++) {
-    const [za, ya] = P(i / M), [zb, yb] = P((i + 1) / M), ta = (i / M) * RISE, tb = ((i + 1) / M) * RISE, V = (x, y, z) => new T.Vector3(x, y, z);
-    m.quad("trim", STONE, V(-WIDE, ya, za), V(WIDE, ya, za), V(WIDE, yb, zb), V(-WIDE, yb, zb));
-    for (const s of [-1, 1]) { const q = [V(s * WIDE, ya, za), V(s * WIDE, yb, zb), V(s * WIDE, tb, zb), V(s * WIDE, ta, za)]; m.quad("trim", STONE, ...(s < 0 ? q : q.reverse())); }
+  for (const s of [0, 1]) {
+    const wide = at(0, 0, 0).distanceTo(at(0, 1, 0)), e = s ? 1 - 0.14 / wide : 0.14 / wide, P = (k, h) => at(k, e, base + k * rise + h).toArray(), M = Math.ceil(N / 3);
+    for (let i = 0; i < M; i++) m.beam(rails, tone, P(i / M, 1.12), P((i + 1) / M, 1.12), 0.26, 0.13);
+    for (let i = 0; i < N; i++) { const k = (i + 0.5) / N, q = at(k, e, 0); m.lathe(rails, tone, q.x, base + (i + 1) / N * rise, q.z, [[0.06, 0], [0.045, 0.1], [0.095, 0.3], [0.04, 0.6], [0.06, 1.0]], 5); }
+    for (const k of [0, 1]) { const q = at(k, e, 0); m.box(rails, tone, q.x, base + k * rise + 0.6, q.z, 0.34, 1.3, 0.34).ball(rails, tone, q.x, base + k * rise + 1.42, q.z, 0.34); }
   }
-  for (const s of [-1, 1]) {
-    m.at(s * (WIDE - 0.14), RISE / 2, 0, 0, () => { m.box("marble", STONE, 0, 1.12, 0, 0.3, 0.14, long - 0.4).box("marble", STONE, 0, 0.18, 0, 0.3, 0.16, long - 0.3); }, 1, -slope);
-    for (let i = 0; i < 38; i++) { const k = (i + 0.7) / 38.4; m.lathe("marble", STONE, s * (WIDE - 0.14), k * RISE + 0.24, -W + k * W * 2, [[0.055, 0], [0.045, 0.1], [0.095, 0.28], [0.04, 0.54], [0.06, 0.82]], 5); }
-    for (const e of [0, 1]) m.box("marble", STONE, s * (WIDE - 0.14), e * RISE + 0.55, (e * 2 - 1) * (W - 0.2), 0.36, 1.5, 0.36).ball("marble", STONE, s * (WIDE - 0.14), e * RISE + 1.44, (e * 2 - 1) * (W - 0.2), 0.36);
-  }
+}
+// A moving flight, drawn from its hinge along +z, with the turntable it swings on.
+function swinging(f, look) {
+  const m = new Mason(SCALE), tone = look.tone ?? STONE;
+  cut(m, { rise: RISE, steps: 30, edges: (k) => { const z = f.from + (f.long - f.from) * k; return [[-WIDE, z], [WIDE, z]]; } }, 0, look);
+  m.lathe(look.under ?? "trim", tone, 0, 0, 0, [[0.02, -1.15], [0.45, -0.95], [0.6, -0.7], [1.5, -0.36], [1.62, -0.3], [1.62, 0.012], [0.02, 0.012]], 28);
+  m.lathe("gilt", GOLD, 0, 0, 0, [[1.34, 0.013], [1.34, 0.018], [1.2, 0.018], [1.2, 0.013]], 28);
   return m;
+}
+
+// ---- The floors ----
+const mirror = (list) => [...list, ...list.map((o) => o.map(([p, q]) => [-p, q]))], flip = (list) => list.map((o) => o.map(([p, q]) => [p, -q])), box = (a, b, c, d) => [[a, c], [b, c], [b, d], [a, d]];
+const B = 12.5, SIDE = box(9, B, -B, B), PROW = [[9, 4.4], [6.2, 6.68], [6.9, 7.9], [9, 7.9]];
+const circle = Array.from({ length: 24 }, (_, i) => [3.1 * sin(i / 12 * PI), 3.1 * cos(i / 12 * PI)]);
+// Seen from above, about the middle of the tower: x to the east, z to the south.
+const FLOORS = {
+  1: [box(-B, B, -B, B)],
+  2: [...mirror([SIDE]), box(-9, 9, -B, -9), [[-9, -9], [9, -9], [5.51, -6.34], [3.41, -3.92], [-3.41, -3.92], [-5.51, -6.34]]],
+  3: [...mirror([SIDE, PROW])],
+  4: [...mirror([SIDE, box(2.9, 9, -1.4, 1.4)]), circle],
+  5: [...mirror([SIDE, [[9, -9.6], [3.69, -9.6], [9, -4.29]], [[9, -4.29], [7.8, -3.63], [5.26, -2.45], [5.58, -1.6], [8.27, -2.37], [9, -2.37]]]), box(-9, 9, -B, -9.6)],
+  6: [...mirror([SIDE]), box(-9, 9, 9, B), [[-9, 9], [9, 9], [4.04, 7.59], [2.72, 5.12], [2.3, 3.92], [-2.3, 3.92], [-2.72, 5.12], [-4.04, 7.59]]],
+  7: [...mirror([SIDE, ...flip([PROW])]), box(-9, 9, -B, -9)],
+};
+// Where the edge has a balustrade: x, z to x, z.
+const both = (list) => [...list, ...list.map(([a, b, c, d]) => [-a, b, -c, d])];
+const RAILS = {
+  2: both([[9, -8.8, 9, 12.3], [8.6, -8.7, 5.75, -6.5], [3.3, -3.92, 2.5, -3.92]]),
+  3: both([[9, -12.3, 9, 4.2], [9, 8.1, 9, 9.1], [8.8, 7.9, 7, 7.9]]),
+  4: both([[9, -12.3, 9, -1.6], [9, 1.6, 9, 12.3], [3.2, 1.4, 8.8, 1.4], [3.4, -1.4, 8.8, -1.4]]),
+  5: both([[9, -2.2, 9, 12.3], [3.8, -9.5, 5, -8.3], [7.7, -5.6, 8.9, -4.4], [7.7, -3.55, 5.35, -2.45]]).concat([[-3.5, -9.6, 3.5, -9.6]]),
+  6: both([[9, -12.3, 9, 8.8], [8.8, 8.95, 4.3, 7.7]]),
+  7: both([[9, -4.2, 9, 12.3], [9, -9, 9, -8.1], [8.8, -7.9, 7, -7.9]]).concat([[-8.8, -9, 8.8, -9]]),
+};
+const inside = (o, p, q) => { let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const [a, b] = o[i], [d, e] = o[j]; if (b > q !== e > q && p < ((d - a) * (q - b)) / (e - b) + a) c = !c; } return c; };
+function plate(m, o, y) {
+  const { x, z } = GS, X = o.map((q) => q[0]), Z = o.map((q) => q[1]), area = [x + min(...X), x + max(...X), z + min(...Z), z + max(...Z)];
+  const hub = [X.reduce((a, b) => a + b) / o.length, Z.reduce((a, b) => a + b) / o.length], clockwise = o.reduce((s, [a, b], i) => { const [c, d] = o[(i + 1) % o.length]; return s + a * d - b * c; }, 0) > 0;
+  o.forEach((a, i) => {
+    let b = o[(i + 1) % o.length], c = a; if (!clockwise) [c, b] = [b, c];
+    const P = ([p, q], h) => V(x + p, y + h, z + q);
+    m.poly("floor", STONE, [P(b, 0), P(c, 0), P(hub, 0)]).poly("trim", STONE, [P(c, -0.4), P(b, -0.4), P(hub, -0.4)]).poly("trim", STONE, [P(b, -0.4), P(c, -0.4), P(c, 0), P(b, 0)]);
+  });
+  const near = o.map(([p, q]) => [p + (hub[0] - p) * -0.02, q + (hub[1] - q) * -0.02]); // so that neighbours leave no crack to fall in
+  deck(area, (a, b) => (inside(near, a - x, b - z) ? y : -Infinity));
+  add({ y0: y - 0.45, y1: y - 0.05, slim: true, hit: (a, b) => inside(o, a - x, b - z) }, area);
 }
 
 // The classrooms' doors, by the side of the tower they are on, and three that are not what they seem.
 const CLASS = { w: [2, 3, 4, 5, 6], e: [2, 3, 6] }, open_ = (side, n) => CLASS[side]?.includes(n);
 const ODD = { "1w": "tapestry", "6s": "tapestry", "5n": "door" };
+// Which walls have a floor in front of them.
+const reached = (side, n) => n === 1 || side === "w" || side === "e" || (side === "n" ? [2, 5, 7] : [6]).includes(n);
 export function grandStaircase(hang) {
-  const { x, z, well: W, half: H } = GS, F0 = level(0), F1 = level(1), top = level(LAST) + GS.top, V = (a, b, c) => new T.Vector3(a, b, c);
+  const { x, z, well: W, half: H } = GS, F0 = level(0), F1 = level(1), top = level(LAST) + GS.top;
   const x0 = x - H, x1 = x + H, z0 = z - H, z1 = z + H;
-  const room = new Room("Grand Staircase", { place: "The Grand Staircase", lo: [x0, F0, z0], hi: [x1, top, z1], sees: ["Entrance Hall", "Seventh Floor", "Library"], open: (p) => p.y < level(2) + 1, gloom: [0.13, 0.095, 0.066] });
+  const room = new Room("Grand Staircase", { place: "The Grand Staircase", lo: [x0, F1, z0], hi: [x1, top, z1], sees: ["Entrance Hall", "Seventh Floor", "Library"], open: (p) => p.y < level(2) + 1, gloom: [0.13, 0.095, 0.066] });
   const { m } = room;
   const light = (n, at) => ({ at, y: level(n) + 0.9, w: 1.7, h: 4, deep: 0.6 });
   const north = [], west = [], windows = [];
   for (let n = 2; n <= LAST; n++) for (const s of [-1, 1]) { north.push(light(n, x + s * 10.7)); windows.push([x + s * 10.7, n, z0, 0]); if (n > 4) { west.push(light(n, z + s * 10.7)); windows.push([z + s * 10.7, n, x0, 1]); } }
-  m.chamber("wall", STONE, x0, x1, z0, z1, F0, top, {
+  m.chamber("wall", STONE, x0, x1, z0, z1, F1 - 0.4, top, {
     s: [{ at: x, y: F1, w: 6.4, h: 7.6, deep: 0 }],
     e: [4, ...CLASS.e].map((n) => ({ at: z, y: level(n), w: 2.4, h: 4, deep: 2 })),
     w: [...west, ...[7, ...CLASS.w].map((n) => ({ at: z, y: level(n), w: 2.4, h: 4, deep: 1.5 }))],
@@ -83,80 +157,88 @@ export function grandStaircase(hang) {
     m.at(way ? side : u, level(n) + 0.9, way ? u : side, way ? PI / 2 : 0, () => m.frame("trim", STONE, 1.7, 4, 0.22, 0.12));
     room.sun(way ? side + 1.5 : u, level(n) + 3, way ? u : side + 1.5, 9);
   }
-  m.slab("floor", STONE, x0, x1, F0 - 0.3, F0, z0, z1, "dlrbf");
   m.vault("trim", 0xe9e2d6, x0, x1, z0, z1, top - 6.4, 6, 1, 1, 0xd8cfc0, 0.42);
-  // Four great shafts run the whole height, with lesser ones between.
-  for (const i of [-1, 1]) for (const j of [-1, 1]) m.pillar(STONE, x + i * (W + 0.35), F0, z + j * (W + 0.35), 0.44, top - 6.2 - F0, 12);
+  // Four great shafts run the whole height.
+  for (const i of [-1, 1]) for (const j of [-1, 1]) m.pillar(STONE, x + i * (W + 0.35), F1, z + j * (W + 0.35), 0.44, top - 6.2 - F1, 12);
+  // A star of brass and marble lies in the middle of the first floor, under everything.
+  m.lathe("marble", 0xe8dcc8, x, F1, z, [[4.3, 0.006], [0.02, 0.006]], 40).lathe("gilt", GOLD, x, F1, z, [[4.3, 0.012], [4.1, 0.012]], 40);
+  for (let i = 0; i < 8; i++) { const a = i / 4 * PI, r = i % 2 ? 2.4 : 3.8, P = (b, q) => V(x + sin(b) * q, F1 + 0.014, z + cos(b) * q); m.poly("gilt", GOLD, [P(0, 0), P(a - PI / 8, 0.95), P(a, r)]).poly("marble", 0x6a5a50, [P(0, 0), P(a, r), P(a + PI / 8, 0.95)]); }
+  m.slab("cloth", RED, x - 1.5, x + 1.5, F1, F1 + 0.014, z + 4.4, z1, "dlrbf");
   for (let n = 1; n <= LAST; n++) {
     const y = level(n);
-    // The landing: a ring of floor round the well.
-    for (const s of [-1, 1]) {
-      m.slab("floor", STONE, x0, x1, y - 0.4, y, s < 0 ? z0 : z + W, s < 0 ? z - W : z1, "du").slab("floor", STONE, s < 0 ? x0 : x + W, s < 0 ? x - W : x1, y - 0.4, y, z - W, z + W, "du");
-      const a = s < 0 ? z0 : z + W, b = s < 0 ? z - W : z1, c = s < 0 ? x0 : x + W, d = s < 0 ? x - W : x1;
-      m.quad("floor", STONE, V(x0, y, b), V(x1, y, b), V(x1, y, a), V(x0, y, a)).quad("floor", STONE, V(c, y, z + W), V(d, y, z + W), V(d, y, z - W), V(c, y, z - W));
-      m.quad("trim", STONE, V(x0, y - 0.4, a), V(x1, y - 0.4, a), V(x1, y - 0.4, b), V(x0, y - 0.4, b)).quad("trim", STONE, V(c, y - 0.4, z - W), V(d, y - 0.4, z - W), V(d, y - 0.4, z + W), V(c, y - 0.4, z + W));
-      flat(x0, x1, a, b, y); flat(c, d, z - W, z + W, y);
-      slab(x0, x1, a, b, y - 0.45, y - 0.05); slab(c, d, z - W, z + W, y - 0.45, y - 0.05);
-      // Edge moulding, rails with a gap where the stairs land, and arches under the edge.
-      for (const [px, pz, yaw] of [[x, z + s * W, 0], [x + s * W, z, PI / 2]]) m.at(px, y, pz, yaw, () => {
+    for (const o of FLOORS[n]) plate(m, o, y);
+    for (const [a, b, c, d] of RAILS[n] ?? []) m.at(x + (a + c) / 2, y, z + (b + d) / 2, atan2(b - d, c - a), () => rail(m, hypot(c - a, d - b)));
+    // Arches carry the galleries, on slim shafts where there is a floor to stand them on.
+    if (n > 1) for (const [side, px, pz, yaw] of [["w", x - W, z, PI / 2], ["e", x + W, z, PI / 2], ["n", x, z - (n === 5 ? 9.6 : W), 0], ["s", x, z + W, 0]]) {
+      if (!reached(side, n)) continue;
+      m.at(px, y, pz, yaw, () => {
         m.box("trim", STONE, 0, -0.32, 0, W * 2, 0.62, 0.34);
-        for (const e of [-1, 1]) m.at(e * (WIDE + 0.45 + (W - WIDE - 0.9) / 2), 0, 0, 0, () => rail(m, W - WIDE - 0.9));
-        for (const e of [-1, 1]) m.box("marble", STONE, e * (WIDE + 0.3), 0.62, 0, 0.42, 1.24, 0.42, "d").ball("marble", STONE, e * (WIDE + 0.3), 1.42, 0, 0.38);
         const span = (W * 2) / 3;
-        if (n > 1) for (let k = -1; k <= 1; k++) for (let i = 0; i < 12; i++) {
-          // The spandrels of three arches carry each side.
-          const g = (q) => { const e = 1 - abs(q * 2 - 1); return -2.1 + 1.6 * Math.sqrt(Math.max(0, 1 - (1 - e) ** 2 * 0.95)); }, q0 = i / 12, q1 = (i + 1) / 12, X = (q) => (k - 0.5 + q) * span;
+        for (let k = -1; k <= 1; k++) for (let i = 0; i < 12; i++) {
+          const g = (q) => { const e = 1 - abs(q * 2 - 1); return -2.1 + 1.6 * Math.sqrt(max(0, 1 - (1 - e) ** 2 * 0.95)); }, q0 = i / 12, q1 = (i + 1) / 12, X = (q) => (k - 0.5 + q) * span;
           for (const f of [-1, 1]) { const q = [V(X(q0), g(q0), f * 0.12), V(X(q1), g(q1), f * 0.12), V(X(q1), -0.6, f * 0.12), V(X(q0), -0.6, f * 0.12)]; m.quad("trim", STONE, ...(f > 0 ? q : q.reverse())); }
           m.quad("trim", STONE, V(X(q0), g(q0), -0.12), V(X(q1), g(q1), -0.12), V(X(q1), g(q1), 0.12), V(X(q0), g(q0), 0.12));
         }
       });
-      if (n > 1) for (const e of [-1, 1]) for (const [px, pz] of [[x + e * W / 3, z + s * W], [x + s * W, z + e * W / 3]]) m.lathe("trim", STONE, px, y - RISE, pz, [[0.2, 0], [0.2, 0.2], [0.13, 0.3], [0.13, 3.6], [0.24, 3.95]], 8);
+      if (reached(side, n - 1)) for (const e of [-1, 1]) m.lathe("trim", STONE, side === "w" || side === "e" ? px : px + e * W / 3, y - RISE, side === "w" || side === "e" ? pz + e * W / 3 : pz, [[0.2, 0], [0.2, 0.2], [0.13, 0.3], [0.13, 3.6], [0.24, 3.95]], 8);
     }
     // Torches, and what hangs or stands along the four walls.
     for (const [side, yaw] of [["s", PI], ["e", -PI / 2], ["n", 0], ["w", PI / 2]]) {
       const P = (u, out = 0) => (side === "s" ? [x - u, z1 - out] : side === "n" ? [x + u, z0 + out] : side === "e" ? [x1 - out, z + u] : [x0 + out, z - u]);
-      const way = (side === "s" && n <= 2) || (side === "e" && n === 4) || (side === "w" && n === 7) || open_(side, n), odd = ODD[n + side];
+      const way = (side === "s" && n <= 2) || (side === "e" && n === 4) || (side === "w" && n === 7) || open_(side, n), odd = ODD[n + side], stands = reached(side, n);
       const lit = (side === "n" && n > 1) || (side === "w" && n > 4);
-      for (const u of [-8.2, 8.2]) { const [a, b] = P(u); if ((n + (u > 0 ? 1 : 0)) % 2 || way) torch(room, a, y + 2.5, b, yaw, 8.5); }
+      // Beside the third floor's stair everything hangs as high as the steps have climbed.
+      const lift = (u) => (side === "s" && n === 3 ? min(2.7, 3 * max(0, (ARM[0] - abs(u)) / (ARM[0] - ARM[1]))) : 0);
+      for (const u of [-8.2, 8.2]) { const [a, b] = P(u); if ((n + (u > 0 ? 1 : 0)) % 2 || way) torch(room, a, y + 2.5 + lift(u), b, yaw, 8.5); }
       const [dx, dz] = P(0);
       if (odd) m.at(dx, y, dz, yaw, () => { if (odd === "door") door(m, 2.1, 3.5, { colour: 0x8fb0b0 }); else m.at(0, 3.75, 0.12, 0, () => banner(m, 2.5, 3.9, [0x1f5a56, 0xd8a04a], 0.09)); });
       else if (side !== "s" && way) m.at(dx, y, dz, yaw, () => m.frame("trim", STONE, 2.4, 4, 0.34, 0.16, true, false));
-      else if (!way && (n * 3 + side.charCodeAt(0)) % 5 < 2) m.at(dx, y, dz, yaw, () => door(m, 2.1, 3.5));
-      else if (!way) hang(room, dx, y + 2.6, dz, yaw, 2.5, 3.2);
-      if (!way && (n + side.charCodeAt(0)) % 3 === 0) for (const u of [-1.9, 1.9]) { const [a, b] = P(u, 0.6); m.at(a, y, b, yaw, () => armour(m)); solidAt(a, y, b, 0.7, 2, 0.7); }
+      else if (!way && stands && (n * 3 + side.charCodeAt(0)) % 5 < 2) m.at(dx, y, dz, yaw, () => door(m, 2.1, 3.5));
+      else if (!way) hang(room, dx, y + 2.6 + lift(0), dz, yaw, 2.5, 3.2, SITTERS[(n * 4 + "nesw".indexOf(side) * 3) % 11]);
+      if (!way && stands && (n + side.charCodeAt(0)) % 3 === 0) for (const u of [-1.9, 1.9]) { const [a, b] = P(u, 0.6); m.at(a, y, b, yaw, () => armour(m)); solidAt(a, y, b, 0.7, 2, 0.7); }
       // Pictures, hung close, in all sizes, and one row above another.
       for (const s of [-1, 1]) {
         const spots = way && side === "s" ? [[6.4, 2.1, 1.3, 1.65], [6.4, 4.1, 1.1, 1.3], [9.9, 2.2, 1.5, 1.95], [9.9, 4.35, 1.2, 1.5]] : [[4.05, 1.95, 1.45, 1.9], [4.05, 4.1, 1.25, 1.55], [6.2, 2.2, 1.35, 1.75], [6.2, 4.3, 1.15, 1.45], ...(lit ? [] : [[10.3, 2.1, 1.5, 1.95], [10.3, 4.3, 1.2, 1.5]]), [8.2, 4.35, 0.95, 1.2]];
-        for (const [u, h, w, tall] of spots) { const [a, b] = P(s * u); hang(room, a, y + h, b, yaw, w, tall); }
+        for (const [u, h, w, tall] of spots) { const [a, b] = P(s * u); hang(room, a, y + h + lift(u), b, yaw, w, tall); }
       }
     }
     room.lamp(x, y + 3, z, 7, PALE);
   }
   chandelier(room, x, top - 7.5, z, 2.6, 5, 24);
-  // Below the first landing the well goes down to the ground floor.
-  for (const [px, pz, yaw] of [[x, z0, 0], [x0, z, PI / 2], [x1, z, -PI / 2]]) m.at(px, F0, pz, yaw, () => door(m, 2.6, 4));
-  room.lamp(x, F0 + 3, z, 10);
 
-  // The flights share one set of meshes.
-  const made = flightGeometry();
+  // The stairs that stay where they are.
+  m.at(x, 0, z, 0, () => {
+    for (const s of fixed) cut(m, s, level(s.n), { deep: s.n === 3 ? 0.4 : 0.5, arch: s.n === 3 ? 0.15 : 0.6, carpet: s.n === 5 ? 0x24324c : RED });
+    // Beneath the platform that hangs in the middle: a corbel, coming down to a boss.
+    m.lathe("trim", STONE, 0, level(4), 0, [[0.02, -2.7], [0.3, -2.55], [0.42, -2.25], [0.3, -2.05], [0.7, -1.7], [1.7, -1.0], [2.9, -0.62], [3.15, -0.5], [3.15, -0.05]], 24);
+  });
+  plate(m, box(-2.2, 2.2, 9, B), level(3) + 3);
+  for (const s of [-1, 1]) m.at(x + s * 2.05, level(3) + 3, z + 9.1, PI / 2, () => rail(m, 0.3));
+  // Where the two halves of the platform's edge are safe to lean on.
+  for (const s of [-1, 1]) m.at(x + s * 2.32, level(4), z + 1.98, s * 0.86, () => rail(m, 0.9));
+  for (const s of fixed) {
+    const y = level(s.n), h = (a, b) => { const k = s.height(a - x, b - z); return k < 0 ? -Infinity : y + k; }, pts = Array.from({ length: 13 }, (_, i) => s.edges(i / 12)).flat(), X = pts.map((q) => q[0]), Z = pts.map((q) => q[1]);
+    const area = [x + min(...X) - 0.3, x + max(...X) + 0.3, z + min(...Z) - 0.3, z + max(...Z) + 0.3];
+    deck(area, h);
+    // Nobody walks through one from the side or stands up inside it.
+    add({ y0: y - 1, y1: y + 9, slim: true, hit: (a, b, r, eye) => { const t = h(a, b); return eye < t + EYE - 0.75 && eye > t - 0.8; } }, area);
+  }
+
+  // Marble to begin with, then boards that have seen better days, then old dark oak and blue carpet.
+  const LOOKS = [{}, { step: "planks", under: "timber", rails: "timber", carpet: 0, deep: 0.3, arch: 0.12, tone: 0xd8c4a8 }, { step: "marble", carpet: 0x24324c }];
+  const made = flights.map((f, i) => swinging(f, LOOKS[i]));
   room.ready = () => {
-    const mould = made.build(room.mats);
-    for (const f of flights) {
-      f.group = mould.clone(); f.group.name = "Swinging stairs";
+    flights.forEach((f, i) => {
+      f.group = made[i].build(room.mats); f.group.name = "Swinging stairs";
       f.group.traverse((o) => { o.matrixAutoUpdate = o === f.group; });
-      f.group.position.set(x, f.y, z);
+      f.group.position.set(x + f.px, f.y, z + f.pz);
       room.group.add(f.group);
-    }
+    });
     swing(clock.value);
   };
-  deck([x - W - 0.2, x + W + 0.2, z - W - 0.2, z + W + 0.2], (X, Z, limit) => {
+  deck([x0, x1, z0, z1], (X, Z, limit) => {
     let best = -Infinity;
-    for (const f of flights) {
-      const [u, v] = along(f, X, Z);
-      if (abs(v) > WIDE - 0.05 || abs(u) > W + 0.2) continue;
-      const h = f.y + (RISE * Math.max(0, Math.min(1, (u / W + 1) / 2)));
-      if (h <= limit && h > best) best = h;
-    }
+    for (const f of flights) { const h = tread(f, X, Z); if (h <= limit && h > best) best = h; }
     return best;
   });
   const out = (side, y0, y1, gap, lo, hi) => { // an outer wall, with one way through it

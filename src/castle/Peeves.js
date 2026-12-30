@@ -11,6 +11,11 @@ const { sin, cos, PI, min, max, exp, hypot, atan2 } = Math, EYE = 1.72;
 const HAUNTS = new Set(["Grand Staircase", "Seventh Floor", "Entrance Hall", "Undercroft", "Great Hall", "Charms", "Potions", "History"]);
 const JEERS = ["“Finders, keepers! Losers, clangers!”", "“Is that your walk, or are you falling slowly?”", "“Grubb smells of soup! Tell him I said so!”", "“I have forty-one left socks. Ask me how!”", "“Duck! No? Suit yourself!”", "“This staircase goes to Tuesday! Hee hee!”"];
 
+// He is a rare sight. Minutes spent in the castle bring him a little nearer, and are remembered from one visit
+// to the next, so that nobody meets him merely by walking in. The first time comes sooner than the rest.
+const KEY = "peeves-due", minutes = (a, b) => (a + Math.random() * (b - a)) * 60;
+const due = () => { try { const v = parseFloat(localStorage.getItem(KEY)); return v >= 0 ? v : minutes(14, 26); } catch { return minutes(14, 26); } };
+const note = (v) => { try { localStorage.setItem(KEY, v.toFixed(0)); } catch { /* Then he forgets. */ } };
 export function peeves() {
   const group = new T.Group(), body = new T.Group(), calls = [];
   group.name = "Peeves"; group.visible = false; group.add(body); scene.add(group);
@@ -38,7 +43,7 @@ export function peeves() {
   group.traverse((o) => { o.layers.enable(1); if (o.isMesh) o.castShadow = false; });
 
   const at = new T.Vector3(), want = new T.Vector3();
-  let made = false, retry = 0, tumble = -9, state = "away", until = 6, next = 0, yaw = 0, near = 0, line = Math.floor(performance.now() / 1000) % JEERS.length, laugh = 0, threw = -9;
+  let made = false, retry = 0, tumble = -9, state = "away", until = due(), noted = until, hinted = false, bearing = 0, home = { x: 0, z: 0 }, next = 0, yaw = 0, near = 0, line = Math.floor(performance.now() / 1000) % JEERS.length, laugh = 0, threw = -9;
   // Spells find him too, though he makes light of most of them.
   let reel = -9;
   const me = { title: "Peeves", seen: -9, sits: false, spot: (v) => v.copy(at).setY(at.y - 0.9), strike(name) {
@@ -58,25 +63,30 @@ export function peeves() {
     update(dt, p, say) {
       const t = clock.value, room = roomAt(p.x, p.y, p.z), here = !!room && HAUNTS.has(room.name) && !p.fly;
       dt = min(0.1, dt);
-      if (!made && here && t > retry) { made = true; fetchModel("clatter").then(dress).catch((e) => { made = false; retry = t + 8; console.warn("Peeves is late", e); }); }
+      if (!made && here && until < 40 && t > retry) { made = true; fetchModel("clatter").then(dress).catch((e) => { made = false; retry = t + 8; console.warn("Peeves is late", e); }); }
       if (state === "away") {
-        if (!body.children.length) return;
         if (here) until -= dt;
+        if (noted - until > 20) { noted = until; note(max(0, until)); }
+        // Those who listen have a moment's warning.
+        if (here && !hinted && until < 25) { hinted = true; say("Somewhere along the passages, a faint jingle of bells"); calls.push({ x: p.x + 9, y: p.y + 2, z: p.z - 9, kind: "clang" }); }
+        if (!body.children.length) return;
         if (!here || until > 0) return;
-        state = "out"; until = 34; next = t + 3.5; near = 0;
+        state = "out"; until = 17; bearing = p.yaw; home.x = p.x; home.z = p.z; next = t + 3.5; near = 0;
         at.set(p.x + sin(p.yaw) * 5, p.y + 3, p.z - cos(p.yaw) * 5);
         group.visible = true; laugh = 1.6; calls.push({ x: at.x, y: at.y, z: at.z, kind: "cackle" });
         say("A jingle of bells  ·  Peeves is loose!");
       }
       me.seen = t;
       until -= dt;
+      // He keeps to the patch of air where he turned up. Nobody who walks off is followed.
+      if (hypot(p.x - home.x, p.z - home.z) > 7) until = min(until, 0);
       const leaving = !here || until < 0, floor = deckUnder(p.x, p.z, p.y);
       ground = (floor > -1e9 ? floor : p.y - EYE) + 0.08;
       near += ((leaving ? 0 : 1) - near) * (1 - exp(-dt * (leaving ? 3 : 2.4)));
-      if (leaving && near < 0.03) { state = "away"; until = 38; group.visible = false; for (const l of loot) l.free = 0; return; }
-      // He swoops to and fro in front of whoever he is plaguing, never quite within reach.
-      const a = p.yaw + 0.62 * sin(t * 0.55) + 0.2 * sin(t * 1.7), r = 3 + 0.8 * sin(t * 0.8);
-      want.set(p.x + sin(a) * r, (floor > -1e9 ? floor : p.y - EYE) + 1.55 + 0.4 * sin(t * 1.15) + (leaving ? 3 : 0), p.z - cos(a) * r);
+      if (leaving && near < 0.03) { state = "away"; until = noted = minutes(40, 80); note(until); hinted = false; group.visible = false; for (const l of loot) l.free = 0; return; }
+      // There he swoops to and fro, never quite within reach.
+      const a = bearing + 0.62 * sin(t * 0.55) + 0.2 * sin(t * 1.7), r = 3 + 0.8 * sin(t * 0.8);
+      want.set(home.x + sin(a) * r, (floor > -1e9 ? floor : p.y - EYE) + 1.55 + 0.4 * sin(t * 1.15) + (leaving ? 3 : 0), home.z - cos(a) * r);
       at.lerp(want, 1 - exp(-dt * 2.6));
       const to = atan2(p.x - at.x, p.z - at.z); let turn = to - yaw; turn -= 2 * PI * Math.round(turn / (2 * PI)); yaw += turn * (1 - exp(-dt * 5));
       laugh = max(0, laugh - dt);
