@@ -367,7 +367,7 @@ function move(dt) {
     ? 0
     : p.beak ? (p.fly ? 12 + 12 * surge : boost ? 5.6 : 1.9)
     : p.fly
-      ? 13 + 13 * surge
+      ? 21 + 19 * surge
       : sub
         ? (boost ? 6 : 3.4)
         : boost
@@ -432,7 +432,7 @@ function move(dt) {
   dx += recoil.x * (1 - decay);
   dz += recoil.y * (1 - decay);
   recoil.multiplyScalar(decay);
-  const rushing = p.fly && !auto && !p.beak && abs(speed) > 19 ? abs(speed) * dt : 0;
+  const rushing = p.fly && !auto && !p.beak && abs(speed) > 29 ? abs(speed) * dt : 0;
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
     let x = clamp(p.x + dx / steps, ...(atBurrow(p.z) ? [HOME.x - 300, HOME.x + 300] : [-1249, 1249])),
@@ -482,7 +482,7 @@ function move(dt) {
     speed = side = 0;
   } else if (p.fly) {
     if (!auto) vertical +=
-      (v * (7 + 7 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
+      (v * (10 + 9 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
     const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;

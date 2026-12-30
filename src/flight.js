@@ -166,13 +166,24 @@ export function broom() {
     }
   }
   const arms = [0, 1, 2, 3, 4].map(() => new T.Vector3());
-  let using = 0;
+  let using = 0, lean = 0.3, reachOut = 0.5;
   function follow(p, dt) {
     const f = seat, w = swim;
     const b = smooth(0, 1, astride);
     // Through his own eyes. On the broom they are a little ahead of the saddle, over his hands.
     if (p.pov && !p.watch) {
-      const up = 0.1 * f + 0.55 * b, on = 0.5 * f;
+      // The eyes go where his head goes as he leans into his speed, and looking down they
+      // are held out over his own collar, or he would see where his head should be.
+      const up = 0.1 * f + 0.55 * b, down = smooth(0.1, 1, -p.pitch);
+      let ahead = 0.5;
+      if (player?.head && f > 0.5 && dt > 0) {
+        player.head.getWorldPosition(probe).sub(player.root.position);
+        const now = probe.x * sin(p.yaw) - probe.z * Math.cos(p.yaw);
+        if (Math.abs(now) < 1.5) lean += (now - lean) * (1 - Math.exp(-dt * 5));
+        ahead = Math.max(0.5, lean + 0.12 + 0.26 * down);
+      }
+      reachOut += (ahead - reachOut) * (1 - Math.exp(-dt * 9));
+      const on = reachOut * f;
       camera.position.set(p.x + sin(p.yaw) * on, camera.position.y + up, p.z - Math.cos(p.yaw) * on);
       arm = 1; using = 0; shift = 0; glide.copy(camera.position);
       return f > 0.5 && !p.beak ? 0.7 : 0;

@@ -6,7 +6,7 @@ import { scene, camera, clock } from "../kit";
 import { locators, seeded } from "../land";
 import { rooms, roomAt, deckUnder, boxRoom, roundRoom, outer, level } from "./Frame";
 import { daylight, fetchStone } from "./Stone";
-import { fetchFurniture } from "./Served";
+import { fetchFurniture, prepare } from "./Served";
 import { entranceHall } from "./EntranceHall";
 import { greatHall } from "./GreatHall";
 import { grandStaircase, swing, carry, flights, GS } from "./Staircases";
@@ -87,21 +87,25 @@ export function hogwarts() {
   const indoorsFrom = (d) => [d < (phone ? 65 : 1e9) && "Entrance Hall", d < (phone ? 15 : 1e9) && "Great Hall"].filter(Boolean).map((n) => byName.get(n));
   const warmth = new T.Color(), lamps = [];
   let quiet = 0;
-  let room, deep = false, light = 0, fetched = false;
+  let room, deep = false, light = 0, fetched = false, stoned = false;
   return {
     shell, all, open, nuisance,
     get room() { return room; },
     get deep() { return deep; },
     update(dt, p, say) {
       const away = Math.hypot(p.x + 300, p.z + 185);
-      if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); } }
+      // The rooms behind the shop doors lie beside the castle, but whoever is in one has no use for its furniture.
+      if (roomAt(p.x, p.y, p.z)?.shop) { if (!stoned) { stoned = true; fetchStone(); } }
+      else if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); } }
       swing(clock.value); greenery(); repotting(dt, p, say);
       viewer.value.set(p.x, p.y, p.z);
       room = roomAt(p.x, p.y, p.z) ?? null;
       if (room) open(room);
       // The rooms behind the shop doors of Hogsmeade are made ready as somebody comes near.
       else if (p.z > 5040 || Math.hypot(p.x + 880, p.z + 70) < 110) {
-        if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); }
+        // Far from the castle only what these shops need is fetched. The pub's things come while he is still up the street.
+        if (p.z > 5040) { if (!stoned) { stoned = true; fetchStone(); } } else if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); }
+        for (const r of shut) if (!r.asked && r.porch && Math.hypot(p.x - r.porch[0], p.z - r.porch[1]) < (r.shop === "pub" ? 90 : 14)) { r.asked = true; prepare(r.m?.stands); }
         const next = shut.find((r) => !r.group && r.porch && Math.hypot(p.x - r.porch[0], p.z - r.porch[1]) < (p.z > 5040 ? 5.5 : 9));
         if (next) open(next);
       } else if (away < 160 && waiting.length && p.z > -152 && !p.fly && (quiet += dt) > 0.35) { quiet = 0; open(waiting[0]); }

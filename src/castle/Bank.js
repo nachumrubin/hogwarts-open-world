@@ -95,8 +95,7 @@ function signs(r) {
 // The goblins at the desks. Each has his own page to finish, and looks up from it only to be displeased.
 function clerks(r) {
   const seats = []; SEATS.forEach((q, i) => { for (const e of [-1, 1]) seats.push({ x: H.x + e * (FRONT - OUT + 0.8), z: H.z + q * SPAN, yaw: -e * PI / 2, e, id: i * 2 + (e > 0) }); });
-  // On a phone the farthest corners are left to a couple fewer.
-  const all = phone ? seats.filter((s) => s.id % 7 !== 6 || s.id === 6) : seats; let next = 0, busy = false, said = -9, coin = 6;
+  const all = seats; let next = 0, busy = false, said = -9, coin = 6;
   r.updates.push((dt, p, t) => {
     if (!busy && next < all.length) { busy = true; const s = all[next]; member("clerk" + (1 + s.id % 4)).then((g) => { next++; busy = false; s.who = g; g.actor.name = "Goblin clerk"; g.actor.position.set(s.x, H.y + BOOK + 0.02 - 0.9 * g.actor.scale.y, s.z); g.actor.rotation.y = s.yaw; r.group.add(g.actor); r.admit?.(g.actor); s.parts = []; g.actor.traverse((o) => { if (o.isMesh) s.parts.push(o); }); }).catch(() => { busy = false; }); }
     for (const s of all) {

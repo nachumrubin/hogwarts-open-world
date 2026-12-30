@@ -13,6 +13,12 @@ export function fetchModel(kind) {
   }
   return files.get(kind);
 }
+// What a room is furnished with, fetched before anybody goes in: what they would miss first, first, and a few at a time.
+export function prepare(stands) {
+  const main = (k) => /table|chair|bar|stool|counter|desk/.test(k), list = Object.keys(stands ?? {}).sort((a, b) => main(b) - main(a));
+  const next = () => { const kind = list.shift(); return kind && fetchModel(kind).catch(() => {}).then(next); };
+  for (let i = 0; i < 4; i++) next();
+}
 // How far each level of detail is good for, in metres.
 const REACH = { piano: [6, 20], suitcases: [4, 14], owlcage: [4, 14], trolley: [6, 20], trainseat: [5, 12], knight: [7, 18], platter: [3.4, 10], breakfast: [3.4, 10], pancakes: [3.4, 10], goblet: [2.2, 9], jug: [2.6, 9], throne: [5, 26], bed: [14, 40], leaf: [5, 24], lectern: [6, 26], readstand: [4, 18], appletree: [14, 40], stove: [6, 22], nightstand: [4, 14], cage: [5, 16], mandrake: [4, 14], succulent: [4, 14], clover: [4, 14], firebowl: [5, 18], candlestand: [5, 24], orb: [5, 16], cushion: [4, 14], hourglass: [8, 34], bookcase: [2.4, 5.5], bench: [3, 24], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
 // Furniture is lit by the room it stands in. mean: how light it is as a rule, against which a dye is judged.
