@@ -91,7 +91,7 @@ shape("pillow", P - [0, top, -.66], N, to(UV), F[(mean[:, 2] > -.92) & (mean[:, 
 P, N, UV, F, im = load("old-boots"); to = cell(im, 0, 1024, 512); F = lighter(P, N, UV, F, "2600q"); x = P[F][..., 0].mean(1)
 for e, w in ((-1, "boot-l"), (1, "boot-r")): f = F[np.sign(x) == e]; q = P[f].reshape(-1, 3); shape(w, (P - [mid(q)[0], q[:, 1].min(), mid(q)[2]]) * .19, N, to(UV), f)
 one("hoe", "hoe", "900q", (1536, 1024, 256), HOE, .74, lambda P: np.array([0, P[:, 1].min(), .08]))
-P, N, UV, F, im = load("open-book"); to = cell(im, 1792, 1024, 256); F = lighter(P, N, UV, F, "1500q"); P = (P - [0, P[:, 1].min(), mid(P)[2]]) * .24; x = P[F][..., 0].mean(1)
+P, N, UV, F, im = load("open-book"); to = cell(im, 1792, 1024, 256); P = (P - [0, P[:, 1].min(), mid(P)[2]]) * .24; x = P[F][..., 0].mean(1)
 for e, w in ((-1, "page-l"), (1, "page-r")): shape(w, P, N, to(UV), F[np.sign(x) == e])
 one("chicken", "rubber-chicken", "1300q", (1536, 1280, 256), SAME, .17, foot)
 P, N, UV, F, im = load("wall-mirror"); to = cell(im, 512, 1024, 512); F = lighter(P, N, UV, F, "2600q"); s = 1 / np.ptp(P[:, 1]); shape("mirror", (P - [mid(P)[0], mid(P)[1], P[:, 2].min()]) * s, N, to(UV), F)
