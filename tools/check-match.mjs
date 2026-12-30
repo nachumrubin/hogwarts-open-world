@@ -13,6 +13,8 @@ export default async function checkMatch(p, errors) {
         dispatchEvent(new KeyboardEvent("keyup", { code: "Space" }));
       move(0.05);
       moments.game.update(p);
+      // However fast the broom is, he stops when he gets there.
+      if (Math.hypot(p.x + 580, p.z - 50) < 60) break;
     }
     for (const code of ["KeyW", "ShiftLeft"])
       dispatchEvent(new KeyboardEvent("keyup", { code }));
