@@ -15,7 +15,12 @@ def load(k):
     def read(i, c):
         a = doc["accessors"][i]; v = doc["bufferViews"][a["bufferView"]]; t = np.dtype({5126: "<f4", 5125: "<u4", 5123: "<u2"}[a["componentType"]])
         return np.ndarray((a["count"], c), t, blob, v.get("byteOffset", 0) + a.get("byteOffset", 0), (v.get("byteStride") or c * t.itemsize, t.itemsize)).copy()
-    p = doc["meshes"][0]["primitives"][0]; at = p["attributes"]; t = doc["textures"][doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]; s = t.get("source", t.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))
+    p = doc["meshes"][0]["primitives"][0]; at = p["attributes"]; 
+    if "materials" not in doc:     # nothing but its shape
+        P, F = read(at["POSITION"], 3).astype(float), read(p["indices"], 1).astype(int).reshape(-1, 3); _, same = np.unique(P.round(5), axis=0, return_inverse=True); same = same.ravel(); n = np.zeros_like(P); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+        for k in range(3): np.add.at(n, same[F[:, k]], c)
+        return P, unit(n[same]), None, F, None
+    t = doc["textures"][doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]; s = t.get("source", t.get("extensions", {}).get("EXT_texture_webp", {}).get("source"))
     v = doc["bufferViews"][doc["images"][s]["bufferView"]]; o = v.get("byteOffset", 0)
     return read(at["POSITION"], 3).astype(float), read(at["NORMAL"], 3).astype(float), read(at["TEXCOORD_0"], 2).astype(float), read(p["indices"], 1).astype(int).reshape(-1, 3), Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB")
 def lighter(P, N, UV, F, want):
@@ -29,7 +34,7 @@ def fitted(P, N, s, about):   # s: metres to a unit, across, up and through
 
 def vivid(im, k):     # the same cloth before twenty years of washing
     a = np.asarray(im).astype(float); g = a.mean(-1, keepdims=True); return Image.fromarray((g + (a - g) * k).clip(0, 255).astype("u1"))
-SHEET = Image.new("RGB", (2048, 1024), (90, 80, 70)); ART = {}
+SHEET = Image.new("RGB", (2048, 1536), (90, 80, 70)); ART = {}
 def cell(im, x, y, s, dark=14):
     from scipy.ndimage import distance_transform_edt     # the black between the patches would creep in from afar
     a = np.asarray(im); bare = a.max(-1) < dark
@@ -37,6 +42,7 @@ def cell(im, x, y, s, dark=14):
     SHEET.paste(im.resize((s, s), Image.LANCZOS), (x, y))
     return lambda uv: (np.array([x, y]) + 1 + np.clip(uv, 0, 1) * (s - 2)) / np.array(SHEET.size)
 SHAPES = {}
+HOE = [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]
 def cut(P, N, UV, F, z):     # every face that lies across the line is parted along it
     P, N, UV = list(P), list(N), list(UV); out = []
     for f in F.tolist():
@@ -81,6 +87,22 @@ mean = P[F].mean(1)
 for j in range(7):
     lo, hi = A + (B - A) * j / 7, A + (B - A) * (j + 1) / 7; mine = (mean[:, 2] >= lo) & (mean[:, 2] < hi) & (mean[:, 1] > .1); shape(f"quilt{j}", (P - [0, top, (lo + hi) / 2]) * [1.015, 1, 1] + [0, .012, 0], N, to(UV), F[mine])
 shape("pillow", P - [0, top, -.66], N, to(UV), F[(mean[:, 2] > -.92) & (mean[:, 2] < -.42) & (mean[:, 1] > top - .06) & (np.abs(mean[:, 0]) < .56)])
+# A pair of boots, each by itself; the hoe, its head at the foot; a book in two halves, that it may flap; the chicken; the mirror's frame.
+P, N, UV, F, im = load("old-boots"); to = cell(im, 0, 1024, 512); F = lighter(P, N, UV, F, "2600q"); x = P[F][..., 0].mean(1)
+for e, w in ((-1, "boot-l"), (1, "boot-r")): f = F[np.sign(x) == e]; q = P[f].reshape(-1, 3); shape(w, (P - [mid(q)[0], q[:, 1].min(), mid(q)[2]]) * .19, N, to(UV), f)
+one("hoe", "hoe", "900q", (1536, 1024, 256), HOE, .74, lambda P: np.array([0, P[:, 1].min(), .08]))
+P, N, UV, F, im = load("open-book"); to = cell(im, 1792, 1024, 256); F = lighter(P, N, UV, F, "1500q"); P = (P - [0, P[:, 1].min(), mid(P)[2]]) * .24; x = P[F][..., 0].mean(1)
+for e, w in ((-1, "page-l"), (1, "page-r")): shape(w, P, N, to(UV), F[np.sign(x) == e])
+one("chicken", "rubber-chicken", "1300q", (1536, 1280, 256), SAME, .17, foot)
+P, N, UV, F, im = load("wall-mirror"); to = cell(im, 512, 1024, 512); F = lighter(P, N, UV, F, "2600q"); s = 1 / np.ptp(P[:, 1]); shape("mirror", (P - [mid(P)[0], mid(P)[1], P[:, 2].min()]) * s, N, to(UV), F)
+# Five jumpers with a letter on each, knitted from a patch of those that are folded.
+from PIL import ImageDraw, ImageFont
+P, N, _, F, _ = load("knitted-jumper"); F = lighter(P, N, np.zeros((len(P), 2)), F, "900s"); P, N = fitted(P, N, .78 / np.ptp(P[:, 0]), np.array([mid(P)[0], P[:, 1].max(), mid(P)[2]]))
+knit = np.asarray(load("folded-clothes")[4].resize((512, 512), Image.LANCZOS)).astype(float)[182:326, 140:262].mean(-1); knit = np.kron(np.ones((3, 3)), (knit / knit.mean()).T ** 3)[:256, :256]
+for i, (letter, wool, ink) in enumerate((("R", (122, 32, 48), (224, 176, 64)), ("G", (42, 74, 138), (224, 176, 64)), ("F", (42, 74, 138), (224, 176, 64)), ("P", (42, 90, 58), (232, 220, 192)), ("H", (58, 122, 74), (224, 192, 80)))):
+    m = Image.new("L", (256, 256)); ImageDraw.Draw(m).text((128, 112), letter, fill=255, anchor="mm", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 84)); k = np.asarray(m)[..., None] / 255
+    to = cell(Image.fromarray(((np.array(wool) * (1 - k) + np.array(ink) * k) * knit[..., None]).clip(0, 255).astype("u1")), *[(1024, 1024), (1280, 1024), (1024, 1280), (1280, 1280), (1792, 1280)][i], 256)
+    h = np.ptp(P[:, 1]); shape("jumper" + letter, P, N, to(np.c_[.5 + P[:, 0] / .82, .5 + (-P[:, 1] / h - .5) * .96]), F)
 # The plate had holes in it, so a sound one is turned, and has the picture of the old one put on it.
 P, N, UV, F, im = load("dinner-plate"); art = np.asarray(im).astype(float); rng = np.random.default_rng(1); t = P[F]; n_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); face = 1 if N[:, 2].mean() >= 0 else -1; best = None
 for face in (1, -1):

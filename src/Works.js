@@ -46,7 +46,8 @@ export class Works {
     fetchModel(box).then(({ scene }) => {
       const p = [], n = [], u = [], c = [], k = [], index = []; let map;
       for (const [name, id, tint] of this.shapes) {
-        const from = p.length / 3, { geometry: g, material } = scene.getObjectByName(name), { position: P, normal: N, uv: U } = g.attributes; map = material.map;
+        const it = scene.getObjectByName(name); if (!it) { console.warn("Not in the box", name); continue; }
+        const from = p.length / 3, { geometry: g, material } = it, { position: P, normal: N, uv: U } = g.attributes; map = material.map;
         for (let i = 0; i < P.count; i++) { p.push(P.getX(i), P.getY(i), P.getZ(i)); n.push(N.getX(i), N.getY(i), N.getZ(i)); u.push(U.getX(i), U.getY(i)); c.push(tint[0], tint[1] ?? tint[0], tint[2] ?? tint[0]); k.push(id); }
         for (let i = 0; i < g.index.count; i++) index.push(from + g.index.getX(i));
       }
