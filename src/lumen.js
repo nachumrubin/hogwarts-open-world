@@ -48,7 +48,7 @@ export function luminous(s, m) {
   }
  }`).replace("#include <tonemapping_fragment>", `
  // Light a little lighter, shade a little deeper, colours a little richer.
- if(airy.x>.01){vec3 g_=.17*pow(max(gl_FragColor.rgb,vec3(0.))/.17,vec3(1.2));g_=max(vec3(0.),mix(vec3(dot(g_,vec3(.25,.63,.12))),g_,1.1));gl_FragColor.rgb=mix(gl_FragColor.rgb,g_,airy.x*(.35+.65*airy.z));}
+ if(airy.x*airy.z>.01){vec3 g_=.17*pow(max(gl_FragColor.rgb,vec3(0.))/.17,vec3(1.2));g_=max(vec3(0.),mix(vec3(dot(g_,vec3(.25,.63,.12))),g_,1.1));gl_FragColor.rgb=mix(gl_FragColor.rgb,g_,airy.x*airy.z);}
  #include <tonemapping_fragment>`).replace("#include <fog_fragment>", `
  #ifdef USE_FOG
  vec3 ray_=airAt-cameraPosition;float low_=max(-1.,min(airAt.y,cameraPosition.y)/20.),high_=max(low_+.02,max(airAt.y,cameraPosition.y)/20.);
