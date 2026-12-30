@@ -173,7 +173,7 @@ function settle(renderer) {
 }
 // For stacks of pictures and still shapes that nothing reads again.
 export const drop = (texture) => { if (light) texture.onUpdate = () => { texture.onUpdate = null; texture.image.data = null; }; return texture; };
-export const spend = (g) => { if (light) for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { if (!g.boundingSphere) g.computeBoundingSphere(); this.array = new this.array.constructor(0); }); return g; };
+export const spend = (g) => { if (light) for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { if (!g.boundingSphere) g.computeBoundingSphere(); g.computeBoundingSphere = () => {}; this.array = new this.array.constructor(0); }); return g; };
 
 // Reeds, undergrowth and waterweed: nobody sees them from high on a broom.
 const low = [];

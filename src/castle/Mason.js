@@ -29,7 +29,7 @@ function sorted(b) {
 }
 export function plainer(eye) {
   for (const s of small) {
-    if (!s.at) { if (!s.mesh.parent?.parent) continue; s.g.computeBoundingSphere(); s.at = s.g.boundingSphere.center.clone().applyMatrix4(s.mesh.matrixWorld); }
+    if (!s.at) { if (!s.mesh.parent?.parent) continue; if (!s.g.boundingSphere) s.g.computeBoundingSphere(); s.at = s.g.boundingSphere.center.clone().applyMatrix4(s.mesh.matrixWorld); }
     const far = s.at.distanceTo(eye) - s.g.boundingSphere.radius > (s.far ? 140 : 160);
     if (far !== s.far) { s.far = far; s.g.setDrawRange(0, far ? s.large : Infinity); }
   }
