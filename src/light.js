@@ -143,6 +143,8 @@ let users = new Map(), todo = [], rest = 0;
 const ROOM = (careful ? 130 : 210) * 1048576, minis = new Map(), back = [], bound = [];
 let now = 0, turns = 0;
 export function watch(renderer) {
+  // Until its picture has come a surface shows a plain stone colour, where it would otherwise be black.
+  { const gl = renderer.getContext(); renderer.state.activeTexture(gl.TEXTURE0); renderer.state.bindTexture(gl.TEXTURE_2D, null); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([64, 58, 52, 255])); }
   if (!light) return;
   press.detectSupport(renderer);
   // Of the kinds this chip takes, the smallest: the loader would rather have one of twice the size.

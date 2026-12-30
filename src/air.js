@@ -1,4 +1,5 @@
 import { glimmer } from "./player/glim";
+import { AIR, dawnMist, lamps, lumen, luminous } from "./lumen";
 import { weathered, yearly, turf, sky as heaven, moonDir, moonFace } from "./season";
 import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
@@ -12,6 +13,7 @@ import { shadowRings, rings, farthest } from './shadows'
 import {createWater} from './world/WaterManager'
 export const lake=()=>createWater(skyPower,sunAngle,rain,sunDir)
 import { scene, camera, texture, clock, day, paint, light as trim } from "./kit";
+import { light as phone } from "./light";
 import {
   height,
   path,
@@ -42,7 +44,7 @@ export const veil = { value: 0 };
 export const burning = () => 0.1 + 0.9 * max(1 - day.value, skyPower.value * 0.6, rain.value * 0.45);
 // What a material did before the sky took it over, for those who make another out of it.
 export const unbound = new WeakMap();
-const lamplit = new T.Color(0xffdcae);
+const lamplit = new T.Color(0xffdcae), tinge = new T.Color(), gilt = new T.Color(0xffa85c);
 export function sky(renderer) {
   const front = { value: 0 };
   scene.fog = new T.FogExp2(0xffebd4, 0.0013);
@@ -50,6 +52,8 @@ export function sky(renderer) {
     ambient = new T.HemisphereLight();
   scene.add(ambient)
   const csm=new CSM({camera,parent:scene,cascades:3,maxFar:farthest,mode:"custom",customSplitsCallback:rings,shadowMapSize:1024,lightMargin:300})
+  // The wide rings are drawn seldom, so a computer can have them finer. A phone needs the memory.
+  if(!phone)csm.lights.forEach((light,i)=>{if(i)light.shadow.mapSize.setScalar(2048)})
   for(const light of csm.lights){
     light.shadow.bias=-.00023
     light.shadow.normalBias=.13
@@ -63,7 +67,7 @@ export function sky(renderer) {
     unbound.set(m,[original,m.customProgramCacheKey()])
     csm.setupMaterial(m)
     const setup=m.onBeforeCompile
-    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);year?.apply(shader);glimmer(shader);
+    m.onBeforeCompile=function(shader,r){original.call(this,shader,r);year?.apply(shader);glimmer(shader);luminous(shader,m);
       // The brightest sunlit surfaces roll off softly instead of clipping.
       shader.fragmentShader=shader.fragmentShader.replace("#include <tonemapping_fragment>","gl_FragColor.rgb=min(gl_FragColor.rgb,.55)+.45*(1.-exp(-max(gl_FragColor.rgb-.55,0.)/.45));\n#include <tonemapping_fragment>")
       setup.call(this,shader,r)}
@@ -92,12 +96,12 @@ export function sky(renderer) {
         moonFace,
         front,
         sunDir,
-        haze: { value: scene.fog.color }, veil,
+        haze: { value: scene.fog.color }, veil, airy: lumen.airy, airSun: lumen.airSun, airGlow: lumen.airGlow,
       },
       side: T.BackSide,
       depthWrite: false,
       vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front,veil;uniform vec3 moonDir,sunDir,haze;
+      fragmentShader: AIR + `varying vec3 dir; uniform sampler2D sky;uniform float day,sunAngle,skyPower,rain,submerged,shade,moonFace,front,veil;uniform vec3 moonDir,sunDir,haze;
  void main(){
  vec3 d=normalize(dir);float a=atan(d.x,-d.z)-sunAngle;
  vec2 uv=vec2(.61+a/6.283185,.50+max(0.,asin(d.y)-.14)/3.141593);
@@ -131,7 +135,8 @@ export function sky(renderer) {
  }
  col=mix(col,vec3(.46,.51,.55)*(.08+.92*day),front*.86);
  // The far land fades into the foot of the sky.
- col=mix(col,haze,.88*exp(-max(d.y,0.)*13.)*(1.-.45*skyPower));
+ vec3 air=airlight(d,haze);
+ col=mix(col,air,.88*exp(-max(d.y,0.)*13.)*(1.-.45*skyPower));
  col=mix(col,haze,veil);
  col=mix(col,vec3(.04,.29,.33)*(.3+day),submerged);
  // Under the hollow's roof the eye finds only dull scraps of sky.
@@ -154,7 +159,8 @@ export function sky(renderer) {
     day.value = light;
     skyPower.value = warm;
     // It rises in the north-east, stands in the south at noon and sets in the north-west, as in a Scottish summer.
-    sunAngle.value = PI - (PI - 0.66) * cos(t);
+    // Past noon it already stands to the west of south, so that it rakes across a front rather than flattening it.
+    sunAngle.value = PI - (PI - 0.66) * cos(t) - 0.62 * max(0, sin(t));
     rain.value = wet;
     trim(burning());
     const underwater = camera.position.y < 0;
@@ -176,7 +182,7 @@ export function sky(renderer) {
       .lerp(new T.Color(0xcdbfba), warm * 0.91)
       .lerp(new T.Color(0x9baeb6), wet * light);
     fog.density =
-      0.00131 +
+      0.00131 - (camera.position.z < 1300 ? 0.00017 * light * (1 - warm) : 0) +
       (1 - light) * 0.00068 +
       heaven.mist * 0.0035 + wet * 0.00105 + (heaven.snowing ? heaven.fall * 0.0032 : 0);
     if (underwater) {
@@ -184,20 +190,20 @@ export function sky(renderer) {
       fog.density = 0.005;
     }
     // The shade is lit by the blue of the sky, and a little by the ground.
-    ambient.color.set(0xaccbff).lerp(new T.Color(0xc3d9fa), light).lerp(new T.Color(0xc9c4e6), warm);
+    ambient.color.set(0xaccbff).lerp(new T.Color(0xc3d9fa), light).lerp(new T.Color(0xb3b6ee), warm);
     ambient.groundColor.set(0x82726e);
     // Barely any daylight reaches the floor of Aragog's Hollow.
     moonDir.value.set(cos(t), 0.44, 0.32 + 0.3 * (1 - light)).normalize();
     const dark = shadeAt(camera.position.x, camera.position.y, camera.position.z);
     shade.value = dark;
-    ambient.intensity = (0.43 + light * 1.2) * (1 - dark * 0.52) + fill.value * (0.35 + 1.15 * (1 - light));
+    ambient.intensity = (0.43 + light * (0.9 + 0.25 * dark)) * (1 - dark * 0.52) + fill.value * (0.35 + 1.15 * (1 - light));
     if (fill.value) ambient.color.lerp(lamplit, 0.75 * (1 - light));
     sun.color
       .set(0xb7d7ff)
       .lerp(new T.Color(0xfff3e0), light)
-      .lerp(new T.Color(0xffb763), warm);
+      .lerp(new T.Color(0xffa650), warm);
     // By a full moon you can see your shadow.
-    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * 4.1 * (1 - 0.32 * yearly.value.x)) * (1 - wet * 0.76) * (1 - dark * 0.45) * (underwater ? 0.58 : 1);
+    sun.intensity = (0.3 + 0.62 * heaven.moon * (1 - light) + light * (4.9 - 0.8 * dark) * (1 - 0.32 * yearly.value.x)) * (1 - wet * 0.76) * (1 - dark * 0.45) * (underwater ? 0.58 : 1);
     // At dusk the light passes from the sun to the moon.
     const up = smooth(0.05, 0.4, light), low = max(0.05, 0.17 + 1.1 * sin(t));
     sunDir.value.set(sin(sunAngle.value), 0.17 + 1.1 * sin(t), -cos(sunAngle.value)).normalize();
@@ -226,6 +232,12 @@ export function sky(renderer) {
       light.intensity=sun.intensity
       light.color.copy(sun.color)
     }
+    lumen.airSun.value.copy(csm.lightDirection).negate()
+    lumen.airHue.value.copy(sun.color).multiplyScalar(sun.intensity*(1-dark*.8))
+    lumen.airGlow.value.copy(fog.color).lerp(tinge.set(0xfff2dc).lerp(gilt,warm),light*(.42+.45*warm)*(1-wet*.85)*(1-dark)).multiplyScalar(1+.22*light*(1-wet))
+    lumen.airy.value.set(underwater?0:1-lumen.indoors,warm,light,light*.55*(1-wet)*(1-dark)*(underwater?0:1))
+    lumen.airMist.value=dawnMist(hour)*(1-dark)
+    lamps(camera.position,underwater?0:burning())
     camera.updateMatrixWorld()
     cast.update(clock.value)
   };

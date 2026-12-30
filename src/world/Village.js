@@ -17,6 +17,7 @@ import { shopNames } from "./ShopNames";
 import { leftAbout } from "./Left";
 import { villageLife } from "./VillageLife";
 import { highlands } from "./Highlands";
+import { lampposts } from "../lumen";
 import { KINDS, lots, inn, lamps, streets, bridges, brook, tarn, square, yard, terrace, centre, brookDistance, brookWidth, pavedDistance, lotDistance, winter, deckAt, vista } from "./VillageLand";
 
 // Chimney pots, in each model's own metres.
@@ -317,7 +318,7 @@ export function village(renderer) {
     seats = furniture(kit);
     lamps.forEach((l, i) => {
       l.y = height(l.x, l.z);
-      kit.put("street_lantern", l.x, l.y - 0.05, l.z, i * 0.9, 1.22);
+      kit.put("street_lantern", l.x, l.y - 0.05, l.z, i * 0.9, 1.22); lampposts.push([l.x, l.y + LIGHT, l.z, 0.45]);
       block(l.x, l.z, 0.3, 0.3, l.y - 1, 4);
     });
     const first = scene.children.length, small = planting();

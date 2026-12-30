@@ -14,6 +14,7 @@ import { ALLEY, BEYOND, inAlley, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, 
 import { LOTS } from "./AlleyLots";
 import { BRASS, IRON, SCALE, chance, hanging, house, lamplight, lantern, materials, one, register, reseed } from "./AlleyHouses";
 import { speak } from "../voices";
+import { lampposts } from "../lumen";
 import { brickArch } from "./BrickArch";
 import { shoppers, summon } from "./AlleyFolk";
 import { wonders } from "./Wonders";
@@ -207,7 +208,7 @@ export function alley(audioCalls) {
   ];
   // Lamplight on the stones at night.
   function lamps() {
-    const spots = []; for (const o of LOTS) if (o.name) { const [x, z] = o.out(o.dx - (o.door || 1) * 0.9, 1.1); spots.push([x, alleyGround(x, z) + 0.05, z, 2.6], [...((q) => [q[0], alleyGround(q[0], q[1]) + 0.05, q[1]])(o.out(o.dx ? -o.dx * 0.5 : 0, 1)), 3]); }
+    const spots = []; for (const o of LOTS) if (o.name) { const [x, z] = o.out(o.dx - (o.door || 1) * 0.9, 1.1); lampposts.push([x, alleyGround(x, z) + 2.3, z, 0.24]); spots.push([x, alleyGround(x, z) + 0.05, z, 2.6], [...((q) => [q[0], alleyGround(q[0], q[1]) + 0.05, q[1]])(o.out(o.dx ? -o.dx * 0.5 : 0, 1)), 3]); }
     const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, "rgba(255,170,80,.75)"); f.addColorStop(0.5, "rgba(255,140,60,.22)"); f.addColorStop(1, "rgba(255,130,50,0)"); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
     const mat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), o = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), mat, spots.length), at = new T.Object3D(); spots.forEach(([x, y, z, r], i) => { at.position.set(x, y, z); at.scale.setScalar(r); at.updateMatrix(); o.setMatrixAt(i, at.matrix); }); o.frustumCulled = false; o.renderOrder = 3; root.add(o);
     updates.push(() => { mat.opacity = lampPower.value * 0.6; o.visible = mat.opacity > 0.03; });

@@ -7,6 +7,7 @@ import { locators, seeded } from "../land";
 import { rooms, roomAt, deckUnder, boxRoom, roundRoom, outer, level } from "./Frame";
 import { daylight, fetchStone } from "./Stone";
 import { fetchFurniture, prepare } from "./Served";
+import { lumen } from "../lumen";
 import { entranceHall } from "./EntranceHall";
 import { greatHall } from "./GreatHall";
 import { grandStaircase, swing, carry, flights, GS } from "./Staircases";
@@ -130,6 +131,7 @@ export function hogwarts() {
     // Called after the sky has set the lights: indoors, people are lit by the room they are in.
     lighting() {
       daylight();
+      lumen.indoors = Math.min(1, light);
       if (light < 0.01 || !room) return;
       const { c } = room.lit(camera.position.x * 0.3 + viewer.value.x * 0.7, viewer.value.y, camera.position.z * 0.3 + viewer.value.z * 0.7), day = daylight.colour();
       warmth.setRGB(c[0] + c[3] * day.r, c[1] + c[3] * day.g, c[2] + c[3] * day.b);
