@@ -102,6 +102,8 @@ one("teacup", "teacup", "560q", (512, 256, 256), SAME, 1, foot)
 one("pancakes", "pancakes", "1500q", (768, 256, 256), SAME, 1, foot)
 P, N, UV, F, im = load("broom"); z = P[:, 2]; low = np.ptp(P[z < -.6][:, 0]) > np.ptp(P[z > .6][:, 0]); one("besom", "broom", "1500p", (768, 512, 256), [[1, 0, 0], [0, 0, 1], [0, -1, 0]] if low else [[1, 0, 0], [0, 0, -1], [0, 1, 0]], .8, foot)
 folder = sys.argv[1]
+one("scrub", "scrub-brush", "1500p", (512, 768, 256), SAME, .11, lambda P: np.array([0, P[:, 1].min(), 0]))
+one("hairbrush", "hairbrush", "1500p", (768, 768, 256), [[0, 0, -1], [-1, 0, 0], [0, 1, 0]], .165, lambda P: np.array([0, -.15, 0]))
 # Five jumpers with a letter on each, knitted from a patch of those that are folded.
 from PIL import ImageDraw, ImageFont
 P, N, _, F, _ = load("knitted-jumper"); F = lighter(P, N, np.zeros((len(P), 2)), F, "900s"); P, N = fitted(P, N, .78 / np.ptp(P[:, 0]), np.array([mid(P)[0], P[:, 1].max(), mid(P)[2]]))
