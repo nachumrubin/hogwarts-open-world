@@ -40,12 +40,16 @@ export function lancet(w, h, foot = true) {
 }
 export const square = (w, h) => [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]];
 
+// Real cloth is laid in the bin with the painted kind, and told from it by how far along its picture it starts:
+// linen, wool or pile, and how many metres one repeat covers. Only a room with `fabric` shows the difference.
+const WEFT = { linen: [1, 0.5], wool: [2, 0.4], pile: [3, 0.55] };
 export class Mason {
   // Notes a place for one of the modelled things in Served.js, standing at the origin.
   // `dye` is a colour to have it in, and how thoroughly.
   stand(kind, dye) { const at = this.m.clone(); at.dye = dye; ((this.stands ??= {})[kind] ??= []).push(at); return this; }
   constructor(scales) { this.scales = scales; this.bins = {}; this.m = new T.Matrix4(); this.n = new T.Matrix3(); this.stack = []; }
-  bin(mat) { const b = (this.bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }); if (b.packed) { b.packed = false; for (const k of "pnuci") b[k] = Array.from(b[k]); } return b; }
+  span(mat) { return WEFT[mat]?.[1] ?? this.scales[mat] ?? 2; }
+  bin(mat) { this.weft = (WEFT[mat]?.[0] ?? 0) * 64; if (this.weft) mat = "cloth"; const b = (this.bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }); if (b.packed) { b.packed = false; for (const k of "pnuci") b[k] = Array.from(b[k]); } return b; }
   // What has been drawn but will not be built for a while takes half the room this way.
   pack() { if (light) for (const b of Object.values(this.bins)) if (!b.packed) { for (const k of "pnuc") b[k] = Float32Array.from(b[k]); b.i = Uint32Array.from(b.i); b.packed = true; } }
   // Everything `draw` makes is pulled out of true by `fn`, which moves a point of the finished thing.
@@ -82,12 +86,12 @@ export class Mason {
   }
   vertex(b, p, n, u, v) {
     const q = p.clone().applyMatrix4(this.m); this.bend?.(q); const k = n.clone().applyMatrix3(this.n).normalize();
-    b.p.push(q.x, q.y, q.z); b.n.push(k.x, k.y, k.z); b.u.push(u, v); const s = this.dim ? this.dim(p) : 1; b.c.push(tint.r * s, tint.g * s, tint.b * s);
+    b.p.push(q.x, q.y, q.z); b.n.push(k.x, k.y, k.z); b.u.push(u + this.weft, v); const s = this.dim ? this.dim(p) : 1; b.c.push(tint.r * s, tint.g * s, tint.b * s);
     return b.p.length / 3 - 1;
   }
   // Texture coordinates from the place itself, seen along the normal.
   uv(mat, p, n) {
-    const s = 1 / (this.scales[mat] ?? 2);
+    const s = 1 / this.span(mat);
     if (abs(n.y) > 0.75) return [p.x * s, -p.z * s];
     const l = hypot(n.x, n.z) || 1;
     return [((p.x * n.z - p.z * n.x) / l) * s, (p.y / max(0.25, sqrt(1 - n.y * n.y))) * s];
@@ -95,7 +99,8 @@ export class Mason {
   poly(mat, colour, points, normal, uvs) {
     const b = this.bin(mat), n = normal ?? new T.Vector3().crossVectors(points[1].clone().sub(points[0]), points[2].clone().sub(points[0])).normalize();
     tint.set(colour);
-    const at = points.map((p, i) => this.vertex(b, p, n, ...(uvs ? uvs[i] : this.uv(mat, p, n))));
+    const at = points.map((p, i) => uvs ? uvs[i] : this.uv(mat, p, n)); if (mat === "cloth" || this.weft) { const [a, e] = at[0].map(Math.floor); for (const q of at) { q[0] -= a; q[1] -= e; } }
+    points.forEach((p, i) => { at[i] = this.vertex(b, p, n, ...at[i]); });
     for (let i = 2; i < at.length; i++) b.i.push(at[0], at[i - 1], at[i]);
     return this;
   }
@@ -123,7 +128,7 @@ export class Mason {
   }
   // Turned work: profile is [radius, height] from the bottom up. `inside` faces inwards.
   lathe(mat, colour, x, y, z, profile, seg = 16, { inside = false, from = 0, to = tau, flat = false } = {}) {
-    const b = this.bin(mat), s = 1 / (this.scales[mat] ?? 2), sign = inside ? -1 : 1, n = V(0, 0, 0), p = V(0, 0, 0);
+    const b = this.bin(mat), s = 1 / this.span(mat), sign = inside ? -1 : 1, n = V(0, 0, 0), p = V(0, 0, 0);
     tint.set(colour);
     // A whole number of repeats goes round, so there is no seam.
     const repeats = max(1, Math.round(max(...profile.map((q) => q[0])) * (to - from) * s));

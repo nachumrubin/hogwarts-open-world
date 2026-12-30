@@ -33,9 +33,9 @@ export class Works {
   }
   // `mats`: those of a room, or nothing for out of doors.
   build(mats) {
-    const g = new T.BufferGeometry(), p = [], n = [], c = [], k = [], index = [];
-    for (const [name, b] of Object.entries(this.m.bins)) { const from = p.length / 3; for (const v of b.p) p.push(v); for (const v of b.n) n.push(v); for (const v of b.c) c.push(v); for (const v of this.owner[name]) k.push(v); for (const v of b.i) index.push(from + v); }
-    g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setAttribute("part", new T.Float32BufferAttribute(k, 1)); g.setIndex(index);
+    const g = new T.BufferGeometry(), p = [], n = [], c = [], k = [], u = [], index = [];
+    for (const [name, b] of Object.entries(this.m.bins)) { const from = p.length / 3; for (const v of b.p) p.push(v); for (const v of b.n) n.push(v); for (const v of b.c) c.push(v); for (const v of b.u) u.push(v); for (const v of this.owner[name]) k.push(v); for (const v of b.i) index.push(from + v); }
+    g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setAttribute("part", new T.Float32BufferAttribute(k, 1)); g.setIndex(index); if (mats?.cloth.uniforms.fabric) g.setAttribute("uv", new T.Float32BufferAttribute(u, 2));
     this.m = this.owner = null;
     const own = { place: { value: this.place }, turn: { value: this.turn } }; let mat;
     mat = mats ? working(mats, own, this.n, MOVE) : led(own, this.n);

@@ -62,7 +62,7 @@ def one(name, k, want, spot, frame, scale, about):
     P, N, UV, F, im = load(k); P, N = turned(P, N, frame); to = cell(im, *spot, 130 if name == "bowl" else 14); F = lighter(P, N, UV, F, want); P, N = fitted(P, N, scale, about(P)); UV = to(UV); shape(name, P, N, UV, F); return P, N, UV, F
 SAME = np.eye(3); mid = lambda P: (P.min(0) + P.max(0)) / 2; foot = lambda P: np.array([mid(P)[0], P[:, 1].min(), mid(P)[2]])
 one("pan", "copper-pan", 900, (0, 0, 512), SAME, .63, lambda P: np.array([-.185, P[:, 1].min(), 0]))
-one("can", "watering-can", "1500p", (512, 0, 512), [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], .245, lambda P: np.array([-.15, -.19, 0]))
+one("can", "watering-can", "1500p", (512, 0, 256), [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], .245, lambda P: np.array([-.15, -.19, 0]))
 one("clothes", "folded-clothes", 1000, (1024, 0, 512), SAME, (.4, .3, .4), foot)
 one("board", "chess-board", "3600q", (0, 512, 512), SAME, (.274, .3, .274), foot)
 one("ironing", "ironing-board", "2400q", (1536, 512, 256), SAME, (.73, .73, .52), foot)
@@ -76,7 +76,7 @@ one("pin", "rolling-pin", "900q", (1536, 256, 256), [[0, 1, 0], [-1, 0, 0], [0, 
 one("knife", "kitchen-knife", "1200q", (1792, 256, 256), [[0, 1, 0], [0, 0, 1], [1, 0, 0]], (.2, .3, -.21), lambda P: np.array([0, P[:, 2 - 1].min(), .1]))
 P, N, UV, F = SHAPES["knife"]; SHAPES["knife"] = (P, N, UV, F[:, ::-1])
 # The owl comes apart at the shoulders.
-P, N, UV, F, im = load("tiny-owl"); to = cell(im, 512, 512, 512); F = lighter(P, N, UV, F, "2400p"); x = P[F][..., 0].mean(1); hub = np.array([.26, .1, -.12]); s = .15; wing = np.abs(x) > .27; low = P[F][..., 1].mean(1) < -.3; wing &= ~low
+P, N, UV, F, im = load("tiny-owl"); to = cell(im, 512, 512, 256); F = lighter(P, N, UV, F, "2400p"); x = P[F][..., 0].mean(1); hub = np.array([.26, .1, -.12]); s = .15; wing = np.abs(x) > .27; low = P[F][..., 1].mean(1) < -.3; wing &= ~low
 shape("owl", (P - [0, -.1, 0]) * s, N, to(UV), F[~wing])
 for e, w in ((-1, "wing-l"), (1, "wing-r")): shape(w, (P - hub * [e, 1, 1]) * s, N, to(UV), F[wing & (np.sign(x) == e)])
 # The quilt, in seven breadths, and the pillow, lifted off the bed that furnish.py makes.
@@ -95,6 +95,13 @@ P, N, UV, F, im = load("open-book"); to = cell(im, 1792, 1024, 256); P = (P - [0
 for e, w in ((-1, "page-l"), (1, "page-r")): shape(w, P, N, to(UV), F[np.sign(x) == e])
 one("chicken", "rubber-chicken", "1300q", (1536, 1280, 256), SAME, .17, foot)
 P, N, UV, F, im = load("wall-mirror"); to = cell(im, 512, 1024, 512); F = lighter(P, N, UV, F, "2600q"); s = 1 / np.ptp(P[:, 1]); shape("mirror", (P - [mid(P)[0], mid(P)[1], P[:, 2].min()]) * s, N, to(UV), F)
+# Things the shops have as well. The besom stands on its twigs.
+folder = here + "/../public/castle"; turnabout = [[-1, 0, 0], [0, 1, 0], [0, 0, -1]]
+one("teapot", "teapot", "1100q", (768, 0, 256), turnabout, 1.05, foot)
+one("teacup", "teacup", "560q", (512, 256, 256), SAME, 1, foot)
+one("pancakes", "pancakes", "1500q", (768, 256, 256), SAME, 1, foot)
+P, N, UV, F, im = load("broom"); z = P[:, 2]; low = np.ptp(P[z < -.6][:, 0]) > np.ptp(P[z > .6][:, 0]); one("besom", "broom", "1500p", (768, 512, 256), [[1, 0, 0], [0, 0, 1], [0, -1, 0]] if low else [[1, 0, 0], [0, 0, -1], [0, 1, 0]], .8, foot)
+folder = sys.argv[1]
 # Five jumpers with a letter on each, knitted from a patch of those that are folded.
 from PIL import ImageDraw, ImageFont
 P, N, _, F, _ = load("knitted-jumper"); F = lighter(P, N, np.zeros((len(P), 2)), F, "900s"); P, N = fitted(P, N, .78 / np.ptp(P[:, 0]), np.array([mid(P)[0], P[:, 1].max(), mid(P)[2]]))

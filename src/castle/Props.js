@@ -155,7 +155,7 @@ export function bookSpines() {
 }
 // Solid furniture, turned with the thing it belongs to.
 export const solidAt = (x, y, z, w, h, d, yaw = 0) => wall(x, z, w, d, y, y + h, yaw);
-export function rug(m, w, d, main = 0x5c1015, trim = GOLD, y = 0.015) {
-  const f = (a, b, c, k) => m.quad("cloth", c, V(-a, y + k, b), V(a, y + k, b), V(a, y + k, -b), V(-a, y + k, -b));
+export function rug(m, w, d, main = 0x5c1015, trim = GOLD, y = 0.015, mat = "cloth") {
+  const f = (a, b, c, k) => m.quad(mat, c, V(-a, y + k, b), V(a, y + k, b), V(a, y + k, -b), V(-a, y + k, -b));
   f(w / 2, d / 2, main, 0); f(w / 2 - 0.12, d / 2 - 0.12, trim, 0.004); f(w / 2 - 0.2, d / 2 - 0.2, main, 0.008);
 }

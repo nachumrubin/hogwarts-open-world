@@ -77,12 +77,12 @@ export function serve(room, kind, spots) {
       }).catch((e) => { state = 0; retry = t + 8; console.warn("Not served", kind, e); });
       return;
     }
-    // Sorted again a few times a second.
+    // Sorted again a few times a second. In a house of several floors, another floor is far away.
     if (t < next && next - t < 1 && !swinging.some((m) => m.swing.moved)) return;
     for (const m of swinging) m.swing.moved = false;
     next = t + 0.2;
     const full = [0, 0, 0], [near, far] = REACH[kind] ?? [6, 60];
-    spots.forEach((m, i) => { const d = Math.hypot(at[i].x - p.x, at[i].y - p.y, at[i].z - p.z), l = d < near ? 0 : d < far ? 1 : 2, n = full[l]++; meshes[l].setMatrixAt(n, m); meshes[l].geometry.attributes.dye?.setXYZW(n, ...dyes[i]); });
+    spots.forEach((m, i) => { const e = Math.abs(at[i].y - p.y), d = Math.hypot(at[i].x - p.x, room.storeys ? e + 5 * Math.max(0, e - 1.9) : e, at[i].z - p.z), l = d < near ? 0 : d < far ? 1 : 2, n = full[l]++; meshes[l].setMatrixAt(n, m); meshes[l].geometry.attributes.dye?.setXYZW(n, ...dyes[i]); });
     meshes.forEach((o, l) => { o.count = full[l]; o.instanceMatrix.needsUpdate = true; if (o.geometry.attributes.dye) o.geometry.attributes.dye.needsUpdate = true; });
   });
 }

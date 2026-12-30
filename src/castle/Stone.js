@@ -74,6 +74,9 @@ varying vec3 vOwn;
 #ifdef HAZE
 uniform vec4 haze,blaze;
 #endif
+#ifdef FABRIC
+uniform sampler2D fabric;
+#endif
 uniform sampler3D light,way;uniform vec3 lo,hi,skylight;uniform vec4 round_;uniform float clock,bump,gain,sheen;uniform vec3 tint;
 #ifdef UNDER
 uniform vec4 under[UNDER];
@@ -116,7 +119,16 @@ void main(){
   // Rubbed bright on top by hands and shoes, dull underneath.
   c*=.9+.14*N.y;}
 #endif
+#ifdef FABRIC
+ // Linen, wool or pile, by its photograph, close to and again from further off. Dyed whatever it was dyed.
+ float ch=floor(vUv.x/64.+.5);{vec3 k=vec3(1.-step(.5,abs(ch-1.)),1.-step(.5,abs(ch-2.)),1.-step(.5,abs(ch-3.)));
+  float a=2.*dot(texture2D(fabric,vUv).rgb,k),b=2.*dot(texture2D(fabric,vUv*.21+.37).rgb,k);
+  if(ch>.5){c*=a*mix(1.,b,.55)*(.95+.09*sin(vAt.x*1.7+1.6*sin(vAt.z*1.3+vAt.y))*sin(vAt.z*2.1-vAt.x*.6+vAt.y*1.9));c+=c*.45*pow(1.-abs(dot(N,normalize(cameraPosition-vAt))),4.);}}
+#endif
 #ifdef WOVEN
+#ifdef FABRIC
+ if(ch<.5)
+#endif
  // Threads close to, a mottled pile a little way off, and wear where feet go. Each fades before it could shimmer.
  {vec2 w=vUv*46.;float k=1.-smoothstep(.2,.65,max(length(dFdx(w)),length(dFdy(w))));
   float over=mod(floor(w.x)+floor(w.y),2.);vec2 h=abs(fract(w)-.5);
@@ -164,8 +176,8 @@ export function interior(cell) {
     const map = art ? picture(art) : name === "books" ? bookSpines() : name === "earth" ? texture("brown_mud_03") : name === "rock" && cell.shop === "vaults" ? texture("alley/rock") : null;
     mats[name] = new T.ShaderMaterial({
       name: "Castle " + name,
-      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }), ...(name === "cloth" && { WOVEN: 1 }), ...(cell.finished && { trim: { DRESSED: 1 }, marble: { VEINED: 1 }, wall: { AGED: 1 } }[name]), ...(cell.sheltering && (name === "cloth" || name === "floor") && { UNDER: cell.sheltering.length }) },
-      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: cell.finished ? 0.4 : 0.22, floor: cell.finished ? 0.32 : 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }), ...(cell.sheltering && { under: { value: cell.sheltering.map((u) => new T.Vector4(...u)) } }) },
+      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }), ...(name === "cloth" && { WOVEN: 1, ...(cell.fabric && { FABRIC: 1 }) }), ...(cell.finished && { trim: { DRESSED: 1 }, marble: { VEINED: 1 }, wall: { AGED: 1 } }[name]), ...(cell.sheltering && (name === "cloth" || name === "floor") && { UNDER: cell.sheltering.length }) },
+      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: cell.finished ? 0.4 : 0.22, floor: cell.finished ? 0.32 : 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(name === "cloth" && cell.fabric && { fabric: { value: picture("fabrics") } }), ...(art && { relief: { value: relief(art) } }), ...(cell.sheltering && { under: { value: cell.sheltering.map((u) => new T.Vector4(...u)) } }) },
       vertexShader: VERT, fragmentShader: FRAG, side: name === "cloth" ? T.DoubleSide : T.FrontSide,
     });
   }
@@ -206,8 +218,8 @@ export const furnished = (room, map, { gain = 1.5, sheen = 0.08, mean = 0.1, glo
 
 // And for things about the house that go about by themselves: see Works.js.
 export const working = (mats, own, n, move, map = null) => new T.ShaderMaterial({
-  name: "Castle works", vertexColors: true, defines: { PARTS: n, ...(map && { MAPPED: 1 }) }, side: T.DoubleSide, fragmentShader: FRAG, uniforms: { ...mats.plain.uniforms, ...own, sheen: { value: 0.16 }, ...(map && { map: { value: map }, gain: { value: 1.7 } }) },
-  vertexShader: "varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;\n" + move + "void main(){int i=int(part+.5);vAt=(modelMatrix*vec4(about(turn[i],position*place[i].w)+place[i].xyz,1.)).xyz;vN=normalize(mat3(modelMatrix)*about(turn[i],normal));\n#ifdef MAPPED\nvUv=uv;\n#else\nvUv=vec2(0.);\n#endif\nvC=color;gl_Position=projectionMatrix*viewMatrix*vec4(vAt,1.);}",
+  name: "Castle works", vertexColors: true, defines: { PARTS: n, ...(map ? { MAPPED: 1 } : mats.cloth.uniforms.fabric && { FABRIC: 1 }) }, side: T.DoubleSide, fragmentShader: FRAG, uniforms: { ...mats.plain.uniforms, ...own, sheen: { value: 0.16 }, ...(!map && mats.cloth.uniforms.fabric && { fabric: mats.cloth.uniforms.fabric }), ...(map && { map: { value: map }, gain: { value: 1.7 } }) },
+  vertexShader: "varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;\n" + move + "void main(){int i=int(part+.5);vAt=(modelMatrix*vec4(about(turn[i],position*place[i].w)+place[i].xyz,1.)).xyz;vN=normalize(mat3(modelMatrix)*about(turn[i],normal));\n#if defined(MAPPED)||defined(FABRIC)\nvUv=uv;\n#else\nvUv=vec2(0.);\n#endif\nvC=color;gl_Position=projectionMatrix*viewMatrix*vec4(vAt,1.);}",
 });
 
 // Leaded windows, as seen from inside: bright by day and a dim blue by night.
