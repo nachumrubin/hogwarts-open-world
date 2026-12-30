@@ -25,6 +25,9 @@ function moved(o) {
 }
 export function place(o, force = false) {
   if (!o.visible && !o.isBone) { if (force) o.matrixWorldNeedsUpdate = true; return; }
+  // Things that are never tested for being in view go through the test once, so that they too can
+  // wait until they are ready. See quiet.js.
+  if (o.frustumCulled === false && o.material && o.gated !== o.material) { o.always = true; o.frustumCulled = true; }
   // Somebody far off who has not taken a step in this picture is left as he was, joints and all.
   if (o.still === drawn.n) { if (force) o.matrixWorldNeedsUpdate = true; return; }
   if (o.updateMatrixWorld !== usual) { o.updateMatrixWorld(force); return; }

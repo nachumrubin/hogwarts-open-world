@@ -43,21 +43,23 @@ async function measure(file) {
   }
   return null;
 }
-const origin = new WeakMap();
-let decode;
+// Where a picture came from: a piece of a model's file, or an address of its own.
+const origin = new WeakMap(), file = async (from) => (typeof from === "string" ? (await fetch(from)).blob() : from);
+let decode, plain;
 if (light) {
-  const plain = globalThis.createImageBitmap.bind(globalThis);
+  plain = globalThis.createImageBitmap.bind(globalThis);
   // Two at a time. Each is unpacked at full size first, and many at once would be the worst moment.
   let busy = 0; const queue = [];
   const turn = () => (busy < 2 ? (busy++, null) : new Promise((go) => queue.push(go)));
   const next = () => (queue.length ? queue.shift()() : busy--);
-  decode = async (from, how) => {
+  decode = async (source, how) => {
     await turn();
     try {
+      const from = await file(source);
       const known = await measure(from);
       if (known && Math.max(...known) >= BIG) {
         const [resizeWidth, resizeHeight] = smaller(...known), b = await plain(from, { ...how, resizeWidth, resizeHeight, resizeQuality: "medium" });
-        origin.set(b, [from, how]);
+        origin.set(b, [source, how]);
         return b;
       }
       let b = await plain(from, how);
@@ -66,7 +68,7 @@ if (light) {
         b = await plain(whole, { resizeWidth, resizeHeight, resizeQuality: "medium", premultiplyAlpha: "none", colorSpaceConversion: "none" });
         whole.close();
       }
-      origin.set(b, [from, how]);
+      origin.set(b, [source, how]);
       return b;
     } finally { next(); }
   };
@@ -75,10 +77,10 @@ if (light) {
   const load = T.ImageLoader.prototype.load;
   T.ImageLoader.prototype.load = function (url, done, ...rest) {
     return load.call(this, url, (image) => {
-      if (Math.max(image.width, image.height) < BIG) return done?.(image);
+      if (Math.max(image.width, image.height) < BIG) { origin.set(image, [url]); return done?.(image); }
       const c = document.createElement("canvas"); [c.width, c.height] = smaller(image.width, image.height);
       const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(image, 0, 0, c.width, c.height);
-      done?.(c);
+      origin.set(c, [url]); done?.(c);
     }, ...rest);
   };
 }
@@ -88,10 +90,59 @@ if (light) {
 // What a texture shows, for drawing on a canvas, even after it has been let go.
 export const pictured = async (t) => (t.image?.from ? decode(...t.image.from) : t.image);
 let users = new Map(), todo = [], rest = 0;
+// The chip itself has no end of room either, and a walk round the whole map would fill it. What has
+// not been looked at for a while gives up its picture for a very small one, once there are too many.
+// As soon as it is seen again the full picture comes back, unpacked beside the game.
+const ROOM = (careful ? 130 : 210) * 1048576, minis = new Map(), back = [], bound = [];
+let now = 0, turns = 0;
+export function watch(renderer) {
+  if (!light) return;
+  const gl = renderer.getContext(), { bindTexture, activeTexture } = gl; let unit = gl.TEXTURE0;
+  gl.activeTexture = (u) => { unit = u; activeTexture.call(gl, u); };
+  gl.bindTexture = (kind, t) => { bound[unit - gl.TEXTURE0] = t; if (t) t.seen = now; bindTexture.call(gl, kind, t); };
+}
+const bytes = (i, t) => i.width * i.height * (t.isCompressedTexture ? 1.33 : 5.33);
+const seenAt = (renderer, all) => { let s = 0; for (const t of all) s = Math.max(s, renderer.properties.get(t).__webglTexture?.seen ?? 0); return s; };
+async function shrink(renderer, source, all) {
+  const held = source.data, { from, width, height } = held, k = 96 / Math.max(width, height); held.busy = true;
+  try {
+    const b = await plain(await file(from[0]), { ...from[1], resizeWidth: Math.max(1, Math.round(width * k)), resizeHeight: Math.max(1, Math.round(height * k)), resizeQuality: "medium" });
+    // Looked at meanwhile, or asked for by somebody else.
+    if (source.data !== held || now - seenAt(renderer, all) < 8000) { b.close(); return; }
+    source.data = b; minis.set(source, { from, all, at: now });
+    for (const t of all) { t.dispose(); t.needsUpdate = true; }
+  } catch { /* It keeps the picture it has. */ } finally { held.busy = false; }
+}
+function restore(renderer) {
+  if (back.length) {
+    const [source, all, b] = back.shift(), mini = source.data;
+    source.data = b; minis.delete(source); for (const t of all) { t.dispose(); t.needsUpdate = true; } mini.close?.();
+    return;
+  }
+  if (++turns % 5) return;
+  for (const [source, m] of minis) if (!m.busy && seenAt(renderer, m.all) > m.at) {
+    m.busy = true; decode(...m.from).then((b) => back.push([source, m.all, b]), () => { m.busy = false; });
+  }
+}
+function makeRoom(renderer) {
+  for (const t of bound) if (t) t.seen = now;
+  let sum = 0; const old = [];
+  for (const [source, all] of users) {
+    if (minis.has(source)) { for (const t of all) minis.get(source).all.add(t); continue; }
+    if (!seenAt(renderer, all) && ![...all].some((t) => renderer.properties.get(t).__webglTexture)) continue;
+    const i = source.data; if (!i?.width) continue;
+    sum += bytes(i, [...all][0]); if (i.from && !i.busy && Math.max(i.width, i.height) > 200) old.push([seenAt(renderer, all), source, all]);
+  }
+  store.pictures = sum;
+  old.sort((a, b) => a[0] - b[0]);
+  for (const [seen, source, all] of old.slice(0, 30)) { if (sum < ROOM || now - seen < 20000) break; sum -= bytes(source.data, [...all][0]); shrink(renderer, source, all); }
+}
+export const store = { pictures: 0, users: () => users, minis, get small() { return minis.size; } };
 export function forget(renderer, scene) {
   if (!light) return;
+  now = performance.now(); restore(renderer);
   if (!todo.length) {
-    if (users.size) { settle(renderer); users = new Map(); rest = performance.now() + 2500; }
+    if (users.size) { settle(renderer); makeRoom(renderer); users = new Map(); rest = performance.now() + 2500; }
     if (performance.now() < rest) return;
     todo = [...scene.children];
   }
@@ -106,20 +157,23 @@ export function forget(renderer, scene) {
 }
 function settle(renderer) {
   for (const [source, all] of users) {
+    if (minis.has(source)) continue;
     const held = source.data, current = (t) => renderer.properties.get(t).__version === t.version;
     if (held.from) {
       if (held.busy || [...all].every((t) => t.version === 0 || current(t))) continue;
       held.busy = true;
       decode(...held.from).then((b) => { source.data = b; for (const t of all) if (!current(t)) t.needsUpdate = true; });
-    } else if (held instanceof ImageBitmap && origin.has(held) && [...all].every((t) => t.version > 0 && current(t))) {
+    } else if (held && origin.has(held) && [...all].every((t) => t.version > 0 && current(t))) {
       source.data = { width: held.width, height: held.height, complete: false, from: origin.get(held) };
-      held.close();
+      // An address of its own is unpacked by the browser the other way up.
+      const [one] = all; if (source.data.from.length < 2) source.data.from = [source.data.from[0], { imageOrientation: one.flipY ? "flipY" : "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }];
+      held.close?.();
     }
   }
 }
 // For stacks of pictures and still shapes that nothing reads again.
 export const drop = (texture) => { if (light) texture.onUpdate = () => { texture.onUpdate = null; texture.image.data = null; }; return texture; };
-export const spend = (g) => { if (light) for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
+export const spend = (g) => { if (light) for (const a of [...Object.values(g.attributes), g.index]) a?.onUpload(function () { if (!g.boundingSphere) g.computeBoundingSphere(); this.array = new this.array.constructor(0); }); return g; };
 
 // Reeds, undergrowth and waterweed: nobody sees them from high on a broom.
 const low = [];
@@ -151,7 +205,7 @@ export async function plainly(mesh, triangles, error = 0.02) {
   if (index.length > 300) g.setIndex(new T.BufferAttribute(N < 65536 ? Uint16Array.from(index) : index, 1));
 }
 // The downloaded file itself is of no use once everything has been taken out of it.
-export const emptied = (gltf) => { if (light) setTimeout(() => { for (const e of Object.values(gltf.parser.extensions)) if (e?.body) e.body = null; }, 30000); return gltf; };
+export const emptied = (gltf) => { if (light) setTimeout(() => { for (const e of Object.values(gltf.parser.extensions)) if (e?.body) e.body = null; gltf.parser.cache.removeAll(); }, 12000); return gltf; };
 if (light) {
   const parse = GLTFLoader.prototype.parse;
   GLTFLoader.prototype.parse = function (data, path, done, fail) { return parse.call(this, data, path, (g) => { emptied(g); done(g); }, fail); };
@@ -160,10 +214,11 @@ if (light) {
 // In the forest the mist hides everything beyond a certain distance. A phone is not made to draw
 // what is lost in it: trees, rocks and growth, that is, for the land itself still shows as mist.
 export const haze = { far: Infinity };
+// The sun looks straight, without perspective, and what throws a shadow is still wanted.
+const { Frustum } = T, look = Frustum.prototype.setFromProjectionMatrix;
+Frustum.prototype.setFromProjectionMatrix = function (m, ...more) { const e = m.elements; this.eye = Math.abs(e[3]) + Math.abs(e[7]) + Math.abs(e[11]) > 0.5; return look.call(this, m, ...more); };
 if (light) {
-  const { Frustum } = T, usual = Frustum.prototype.intersectsObject, look = Frustum.prototype.setFromProjectionMatrix, ball = new T.Sphere();
-  // The sun looks straight, without perspective, and what throws a shadow is still wanted.
-  Frustum.prototype.setFromProjectionMatrix = function (m, ...more) { const e = m.elements; this.eye = Math.abs(e[3]) + Math.abs(e[7]) + Math.abs(e[11]) > 0.5; return look.call(this, m, ...more); };
+  const usual = Frustum.prototype.intersectsObject, ball = new T.Sphere();
   Frustum.prototype.intersectsObject = function (o) {
     if (!usual.call(this, o)) return false;
     if (!o.isInstancedMesh || !this.eye || haze.far > 1000 || !o.boundingSphere) return true;

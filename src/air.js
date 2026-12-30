@@ -26,6 +26,7 @@ import {
   max,
   min,
 } from "./land";
+import { before } from "./quiet";
 // Lamplight under a station roof.
 export const fill = { value: 0 };
 export const skyPower = { value: 0 },
@@ -69,6 +70,9 @@ export function sky(renderer) {
     m.customProgramCacheKey=()=>key
     m.needsUpdate=true
   }
+  const adopt=o=>{Array.isArray(o.material)?o.material.forEach(m=>bind(m,o)):bind(o.material,o)}
+  // Before anything's program is built, not after, or it would be built twice.
+  before.building=adopt
   let aspect=0,fov=0,checked=-10
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -212,7 +216,7 @@ export function sky(renderer) {
       csm.lightDirection.subVectors(sun.target.position,sun.position).normalize()
     }
     if(clock.value-checked>1){
-      scene.traverse(o=>Array.isArray(o.material)?o.material.forEach(m=>bind(m,o)):bind(o.material,o))
+      scene.traverse(adopt)
       checked=clock.value
     }
     if(aspect!==camera.aspect||Math.abs(fov-camera.fov)>.5){

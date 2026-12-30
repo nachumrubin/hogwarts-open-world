@@ -68,6 +68,7 @@ export function hogwarts() {
   footing.layers.set(INDOORS);
   scene.add(footing);
   locators.push((x, y, z) => roomAt(x, y, z)?.place);
+  for (const r of all) r.m?.pack();
   const waiting = all.filter((r) => !r.shop), shut = all.filter((r) => r.shop);
   // A room is built when it is first wanted, or in a quiet frame while the castle is near.
   function open(r) {

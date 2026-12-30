@@ -177,7 +177,7 @@ export function broom() {
       arm = 1; using = 0; shift = 0; glide.copy(camera.position);
       return f > 0.5 && !p.beak ? 0.7 : 0;
     }
-    eye.set(p.x, p.y - 0.18 * f - 0.3 * (1 - f) + 0.25 * w + 0.85 * b, p.z);
+    eye.set(p.x, (p.level ?? p.y) - 0.18 * f - 0.3 * (1 - f) + 0.25 * w + 0.85 * b, p.z);
     const back = 3.65 + 0.4 * f + 0.7 * w + 3 * b, up = 0.62 + 0.03 * f + 0.25 * w + 0.65 * b, side = 0.43 * (1 - f) * (1 - w) * (1 - b);
     // Over the right shoulder, the left, straight behind, from high up, or
     // from right above him when his back is against a wall.

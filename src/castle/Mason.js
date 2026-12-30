@@ -1,6 +1,6 @@
 // Cuts stone, wood and cloth into merged meshes, one for each material. Textures are
 // laid in metres, so blocks and boards stay the same size on every surface.
-import { light } from "../light";
+import { light, spend } from "../light";
 import * as T from "three";
 
 const { sin, cos, PI, abs, hypot, min, max, sqrt } = Math, tau = PI * 2;
@@ -45,7 +45,9 @@ export class Mason {
   // `dye` is a colour to have it in, and how thoroughly.
   stand(kind, dye) { const at = this.m.clone(); at.dye = dye; ((this.stands ??= {})[kind] ??= []).push(at); return this; }
   constructor(scales) { this.scales = scales; this.bins = {}; this.m = new T.Matrix4(); this.n = new T.Matrix3(); this.stack = []; }
-  bin(mat) { return (this.bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }); }
+  bin(mat) { const b = (this.bins[mat] ??= { p: [], n: [], u: [], c: [], i: [] }); if (b.packed) { b.packed = false; for (const k of "pnuci") b[k] = Array.from(b[k]); } return b; }
+  // What has been drawn but will not be built for a while takes half the room this way.
+  pack() { if (light) for (const b of Object.values(this.bins)) if (!b.packed) { for (const k of "pnuc") b[k] = Float32Array.from(b[k]); b.i = Uint32Array.from(b.i); b.packed = true; } }
   // Everything `draw` makes is pulled out of true by `fn`, which moves a point of the finished thing.
   crooked(fn, draw) { const was = this.bend; this.bend = fn; draw(this); this.bend = was; return this; }
   // Everything `draw` makes is placed at x, y, z and turned by yaw.
@@ -268,7 +270,7 @@ export class Mason {
       mesh.matrixAutoUpdate = false;
       setup?.(mesh, name);
       if (large && large < b.i.length * 0.8) small.push({ mesh, g, large, all: b.i.length });
-      group.add(mesh);
+      group.add(mesh); spend(g);
     }
     this.bins = {};
     return group;

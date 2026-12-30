@@ -2,6 +2,7 @@
 // instances. Every frame each instance is tested against the view and drawn at
 // the level of detail its distance deserves. tools/village.mjs packs the files.
 import * as T from "three";
+import { light } from "../light";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
@@ -144,6 +145,7 @@ export function villageKit(renderer) {
       const gltf = await loader.loadAsync(base + "village/" + name + ".glb"), source = gltf.scene.children[0].material;
       const m = weather(new T.MeshStandardMaterial({ map: source.map, roughness: 0.88, side: T.DoubleSide, bumpMap: source.map, bumpScale: 1.4 }), STYLE[name]);
       m.map.anisotropy = 4;
+      if (light) m.map.onUpdate = (t) => { t.onUpdate = null; for (const l of t.mipmaps) l.data = null; };
       m.name = name;
       for (const key of [name, name + "~"]) if (wanted.has(key)) build(key, gltf, m);
     }));

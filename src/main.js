@@ -1,7 +1,7 @@
-import { careful, forget, haze, light, stoop } from "./light";
+import { careful, forget, haze, light, stoop, store, watch } from "./light";
 import { drawn, place, strip } from "./placing";
 import { plainer } from "./castle/Mason";
-import { quiet, tend } from "./quiet";
+import { openGate, quiet, tend } from "./quiet";
 import { clouds } from "./world/Clouds";
 import { airborne } from "./world/Airborne";
 import { balance } from "./player/Balance";
@@ -75,6 +75,9 @@ const canvas = $("#world"),
     canvas,
     powerPreference: "high-performance",
   });
+watch(renderer);
+// Asking the driver for its report on every program makes the whole game wait for the answer.
+renderer.debug.checkShaderErrors = import.meta.env.DEV && location.search.includes("shaders");
 loadSolids();
 const p = {
   // On the train, or in a cart under Gringotts: somebody else does the steering.
@@ -557,9 +560,11 @@ function move(dt) {
   }
   shake = max(0, shake - dt);
   bob += dt * hypot(speed, side) * 2;
+  // His feet find every stone and tussock. The eye glides over them.
+  const eye = (p.level = glide(p, dt));
   camera.position.set(
     p.x,
-    p.y +
+    eye +
       (p.fly
         ? 0.067 * sin(clock.value * 2)
         : sub ? .035*sin(clock.value*2.2)*min(1,abs(p.y)*4) : sin(bob) * 0.033 * min(1, hypot(speed, side)) * (p.beak ? 0 : 1)),
@@ -575,6 +580,14 @@ function move(dt) {
     camera.fov += (f - camera.fov) * ease;
     camera.updateProjectionMatrix();
   }
+}
+const level = { y: 0, v: 0, on: false };
+function glide(p, dt) {
+  const walking = !p.fly && !p.aboard && !p.climb && !p.beak && p.y > 0.6;
+  if (!walking || !level.on || abs(p.y - level.y) > 1.2) { level.on = walking; level.y = p.y; level.v = 0; return p.y; }
+  const w = 11, n = Math.ceil(dt / 0.012) || 0, h = n ? dt / n : 0;
+  for (let i = 0; i < n; i++) { level.v += (w * w * (p.y - level.y) - 2 * w * level.v) * h; level.y += level.v * h; }
+  return level.y = clamp(level.y, p.y - 0.32, p.y + 0.32);
 }
 function tumble() {
   shake = 0.5; toast("You lose your balance!");
@@ -707,7 +720,7 @@ function draw(t = performance.now()) {
   if (school.deep || south(p.z)) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
 
   if (!ready) {
-    ready = true;
+    ready = true; setTimeout(openGate, 1500);
     $("#load").style.opacity = 0;
     setTimeout(() => $("#load").remove(), 650);
   }
@@ -728,7 +741,7 @@ const told = (name, l) => {
   return `${name} ${(1000 * l.length / gaps.reduce((a, b) => a + b)).toFixed(0)}/s · ${at(gaps, 0.5)}-${at(gaps, 0.95)}-${at(gaps, 1)} · ${at(work, 0.5)}-${at(work, 0.95)}`;
 };
 $("#settings")?.addEventListener("click", () => {
-  $("#report").textContent = [told("Air", tally.air), told("Ground", tally.land), `${light ? "Phone" : "Full"}${careful ? " careful" : ""} ${beat.step} · ${canvas.width}×${canvas.height} · ${renderer.info.memory.textures}/${renderer.info.memory.geometries}`].filter(Boolean).join("\n");
+  $("#report").textContent = [told("Air", tally.air), told("Ground", tally.land), `${light ? "Phone" : "Full"}${careful ? " careful" : ""} ${beat.step} · ${canvas.width}×${canvas.height} · ${renderer.info.memory.textures}/${renderer.info.memory.geometries} · ${(store.pictures / 1048576).toFixed(0)} MB${store.small ? ` (${store.small} put away)` : ""}`].filter(Boolean).join("\n");
 });
 function loop(t) {
   requestAnimationFrame(loop);
@@ -737,6 +750,7 @@ function loop(t) {
 }
 if (import.meta.env.DEV)
   window.debug = {
+    store,
     camera,
     renderer,
     scene,
