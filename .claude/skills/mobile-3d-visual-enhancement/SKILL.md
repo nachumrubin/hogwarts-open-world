@@ -8,6 +8,17 @@ description: >-
 
 Improve an existing game's visual fidelity per millisecond, not just its screenshot aesthetics. Preserve its original design, world layout, assets' identities, gameplay, controls, camera composition, and art direction unless changes are explicitly authorized. Target sustained performance on actual mobile hardware. Do not redesign the game or replace its world with a different scene to make the comparison look better.
 
+## The first rule: never at the cost of smoothness or memory
+
+This comes before everything else in this skill, and it was set by the project owner. The game is played on a phone, where it has crashed from lack of memory and jittered before. **A better picture is not worth having if it brings back jitter, stutter, crashes, long loading or higher memory use.**
+
+- Measure frame cost, draw calls, triangles and texture memory before and after every change, at the same view and settings. No measurement, no change.
+- Memory must not grow noticeably. Pay for anything new by freeing at least as much elsewhere, or do it with arithmetic in a shader that already runs, vertex colours, or pictures already loaded.
+- No new full-screen passes, render targets, real-time reflections or extra shadow-casting lights on phones.
+- Nothing heavy may happen during play: no shader compiled, picture unpacked or large shape built in the middle of walking or flying. Prepare it beforehand, a little at a time.
+- If a change costs more than it is worth, make it cheaper or leave it out, and say so. When picture and smoothness conflict, smoothness wins.
+- A computer or an emulator cannot prove that a phone is smooth. Say what was measured and where, and ask the owner to try it on the phone.
+
 ## Workflow
 
 1. **Discover the project.** Inspect project instructions, engine/renderer and exact versions, scene organization, asset format/pipeline, light and shadow configuration, color management, shaders/materials, post-processing, loading/streaming, LOD/culling, camera, quality tiers, existing tests, and profiler facilities. Prefer the project's established abstractions. If using Three.js, distinguish WebGPU from WebGL, inspect the installed version and actual renderer/material support, and consult official documentation for version-specific APIs rather than guessing. Do not migrate engines or add dependencies without a concrete benefit.

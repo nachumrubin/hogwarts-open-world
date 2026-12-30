@@ -13,7 +13,7 @@ const ART = { wall: "ashlar", trim: "ashlar", rubble: "rubble", floor: "flags", 
 // How strongly the relief shows, and how light the stone is.
 const LOOK = { wall: [1.1, 1.75], trim: [0.35, 2.05], rubble: [1.1, 1.5], floor: [0.8, 1.35], marble: [0.4, 1.35], planks: [0.8, 1.6], oak: [0.7, 1.35], timber: [1, 2.1], panel: [1, 2.3], earth: [0, 2.1], rock: [0, 2.9] };
 // Within it is a little greyer than the scans too, though the fires still warm it.
-const GREY = { ashlar: [0.9, 1.03, 1.28], rubble: [0.93, 1.02, 1.24] };
+const GREY = { ashlar: [0.95, 1.02, 1.17], rubble: [0.93, 1.02, 1.24] };
 const bumps = new Map();
 export function relief(name) {
   if (!bumps.has(name)) {
@@ -65,6 +65,9 @@ varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;
 uniform vec4 haze,blaze;
 #endif
 uniform sampler3D light,way;uniform vec3 lo,hi,skylight;uniform vec4 round_;uniform float clock,bump,gain,sheen;uniform vec3 tint;
+#ifdef UNDER
+uniform vec4 under[UNDER];
+#endif
 ${GLIM_HEAD}#ifdef MAPPED
 uniform sampler2D map,relief;
 #endif
@@ -78,11 +81,23 @@ void main(){
  c*=.9+.2*fract(sin(dot(floor(vUv*.5),vec2(12.9,78.2)))*437.5)*.5+.05;
 #ifdef BUMPED
  vec3 e=texture2D(relief,vUv).xyz*2.-1.;
+ // Joints and hollows are where the relief is steep, and hold a little shade.
+ c*=mix(.62,1.04,smoothstep(.62,.98,e.z));
  vec3 px=dFdx(vAt),py=dFdy(vAt);vec2 ux=dFdx(vUv),uy=dFdy(vUv);
  vec3 a=cross(py,N),b=cross(N,px),S=a*ux.x+b*uy.x,Q=a*ux.y+b*uy.y;
  float k=inversesqrt(max(max(dot(S,S),dot(Q,Q)),1e-20));
  n=normalize(N+bump*(S*k*e.x+Q*k*e.y));
 #endif
+#endif
+#ifdef WOVEN
+ // Threads close to, a mottled pile a little way off, and wear where feet go. Each fades before it could shimmer.
+ {vec2 w=vUv*46.;float k=1.-smoothstep(.2,.65,max(length(dFdx(w)),length(dFdy(w))));
+  float over=mod(floor(w.x)+floor(w.y),2.);vec2 h=abs(fract(w)-.5);
+  c*=1.-k*(.5*mix(h.x,h.y,over)+.06);
+  vec2 g=vUv*13.;float j=1.-smoothstep(.3,.9,max(length(dFdx(g)),length(dFdy(g))));
+  c*=1.+j*.3*(fract(sin(dot(floor(g),vec2(127.1,311.7)))*4375.5)-.5);
+  c*=.95+.09*sin(vAt.x*1.7+1.6*sin(vAt.z*1.3+vAt.y))*sin(vAt.z*2.1-vAt.x*.6+vAt.y*1.9);
+  c+=c*.5*pow(1.-abs(dot(N,normalize(cameraPosition-vAt))),4.);}
 #endif
  vec3 q=(vAt+N*.3-lo)/(hi-lo);
  vec4 L=texture(light,q);L*=L*${RANGE.toFixed(1)};
@@ -94,6 +109,12 @@ void main(){
  float ao=1.-.42*exp(-max(r.y,0.)*1.7)*(1.-abs(N.y));
  if(round_.w>0.)ao*=1.-.4*exp(-max(0.,round_.z-distance(vAt.xz,round_.xy))*1.6)*abs(N.y);
  else ao*=(1.-.4*exp(-max(r.x,0.)*1.6)*(1.-f.x))*(1.-.4*exp(-max(r.z,0.)*1.6)*(1.-f.y));
+#ifdef UNDER
+ // Under the tables and their benches.
+ if(N.y>.5)for(int i=0;i<UNDER;i++){vec4 u=under[i];vec2 g=abs(vAt.xz-u.xy);
+  float w=smoothstep(.3,-.3,g.x-u.z)*smoothstep(.5,-.4,g.y-u.w);if(w>0.)ao*=1.-.55*w;
+  if(u.z>12.)ao*=1.-.42*smoothstep(.3,-.3,g.x-u.z)*(1.-smoothstep(.1,.42,abs(g.y-1.02)));}
+#endif
  vec3 E=L.rgb*hold*face+skylight*L.a*face;
 #ifdef HAZE
  {vec3 b=blaze.xyz-vAt;float q=dot(b,b);E+=vec3(1.,.42,.13)*blaze.w*(.35+.65*max(0.,dot(n,b)/sqrt(q+.01)))/(1.+q*.012);}
@@ -102,7 +123,7 @@ ${GLIM_ROOM} vec3 o=c*E*ao;
  if(sheen>0.){vec3 v=normalize(cameraPosition-vAt);o+=(L.rgb+skylight*L.a)*sheen*pow(max(0.,dot(reflect(-v,n),d)),24.)*s;}
  o*=.6;o=1.-exp(-o*(1.+.35*o));
  // A little more depth between lit stone and shade.
- o=mix(o,o*o*(3.-2.*o),.55);
+ {float l=dot(o,vec3(.3,.55,.15));o*=mix(1.,l*(3.-2.*l),.55);}
 #ifdef HAZE
  o=mix(o,haze.rgb*(1.+1.3*smoothstep(350.,300.,vAt.y)),1.-exp(-distance(cameraPosition,vAt)*haze.w));
 #endif
@@ -116,8 +137,8 @@ export function interior(cell) {
     const map = art ? picture(art) : name === "books" ? bookSpines() : name === "earth" ? texture("brown_mud_03") : name === "rock" && cell.shop === "vaults" ? texture("alley/rock") : null;
     mats[name] = new T.ShaderMaterial({
       name: "Castle " + name,
-      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }) },
-      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }) },
+      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }), ...(name === "cloth" && { WOVEN: 1 }), ...(cell.sheltering && (name === "cloth" || name === "floor") && { UNDER: cell.sheltering.length }) },
+      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }), ...(cell.sheltering && { under: { value: cell.sheltering.map((u) => new T.Vector4(...u)) } }) },
       vertexShader: VERT, fragmentShader: FRAG, side: name === "cloth" ? T.DoubleSide : T.FrontSide,
     });
   }
@@ -167,7 +188,7 @@ function paneMaterial() {
   const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
   for (let y = -40; y < H + 40; y += 32) for (let x = 0; x <= W; x += 32) for (const k of [0, 1]) {
     const X = x + k * 16, Y = y + k * 16, v = 165 + r() * 75;
-    g.fillStyle = r() < 0.06 ? `rgb(${v},${v * 0.72},${v * 0.42})` : `rgb(${v * 0.93},${v},${v * 0.96})`;
+    g.fillStyle = r() < 0.045 ? `rgb(${v * 0.95},${v * 0.82},${v * 0.6})` : `rgb(${v * 0.93},${v},${v * 0.96})`;
     g.beginPath(); g.moveTo(X, Y - 16); g.lineTo(X + 16, Y); g.lineTo(X, Y + 16); g.lineTo(X - 16, Y); g.fill();
   }
   g.strokeStyle = "#1d1a18"; g.lineWidth = 2.4;
@@ -193,12 +214,12 @@ const FLOAT = "vec3 h=home.xyz;h.y+=lift*sin(clock*.55+home.x*3.1+home.z*1.7)*.1
 const fire = new T.ShaderMaterial({
   transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { clock },
   vertexShader: `attribute vec4 home;attribute float lift;uniform float clock;varying vec2 q;varying float seed;
-void main(){${FLOAT}q=position.xy;seed=fract(home.x*7.3+home.z*3.9);vec4 v=viewMatrix*vec4(h,1.);float near=smoothstep(.35,1.5,-v.z);v.xy+=q*home.w*7.*near;v.z+=home.w*.6;gl_Position=projectionMatrix*v;}`,
+void main(){${FLOAT}q=position.xy;seed=fract(home.x*7.3+home.z*3.9);vec4 v=viewMatrix*vec4(h,1.);float near=smoothstep(.35,1.5,-v.z);v.xy+=q*max(home.w,-v.z*.0017)*4.6*near;v.z+=home.w*.6;gl_Position=projectionMatrix*v;}`,
   fragmentShader: `varying vec2 q;varying float seed;uniform float clock;
-void main(){float t=clock*(5.+2.*seed)+seed*40.;vec2 p=q*7.;p.x+=sin(p.y*3.5-t)*.09*(p.y+.4);p.y+=.06*sin(t*1.7);
+void main(){float t=clock*(5.+2.*seed)+seed*40.;vec2 p=q*4.6;p.y-=.16;p.x+=sin(p.y*3.5-t)*.09*(p.y+.4);p.y+=.06*sin(t*1.7);
  float y=clamp((p.y+.5)/1.5,0.,1.),w=.33*sqrt(y)*(1.-y)*2.1+.0001;float body=smoothstep(w,w*.35,abs(p.x))*step(-.5,p.y)*step(p.y,1.);
- vec3 c=mix(vec3(1.,.42,.08),vec3(1.,.86,.5),smoothstep(.9,.1,y))*body*1.5;
- float r=length(q)*2.;c+=vec3(1.,.5,.17)*.34*pow(max(0.,1.-r),2.6)*(1.+.08*sin(t*2.1));
+ vec3 c=mix(vec3(1.,.42,.08),vec3(1.,.86,.5),smoothstep(.9,.1,y))*body*1.9;
+ float r=length(q)*2.;c+=vec3(1.,.52,.19)*.26*pow(max(0.,1.-r),2.2)*(1.+.08*sin(t*2.1));
  gl_FragColor=vec4(c,1.);
  #include <colorspace_fragment>
 }`,

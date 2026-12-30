@@ -10,6 +10,8 @@ import { loadHat } from "../people";
 
 export const GH = { x0: -284.5, x1: -222, z0: -178, z1: -152, wall: 16, ridge: 26 };
 export const TABLES = [["Slytherin", -174], ["Ravenclaw", -168.7], ["Hufflepuff", -161.3], ["Gryffindor", -156]];
+// Seen against the sky the timbers would be black, so they are paler than the panelling.
+const RAFTER = 0xe6cfb4;
 const heaven = new T.ShaderMaterial({
   name: "Enchanted ceiling", side: T.DoubleSide, uniforms: { clock, day, dusk: skyPower, wet: rain },
   vertexShader: "varying vec3 at;void main(){at=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}",
@@ -60,7 +62,7 @@ export function greatHall() {
   m.wall("wall", STONE, [x0, z0], [x0, z1], top, top, [], peak);
   m.wall("wall", STONE, [x1, z1], [x1, z0], top, top, [], peak);
   const east = [[-7.2, 3.6, 10.5], [0, 4.6, 13.2], [7.2, 3.6, 10.5]];
-  for (const [d, w, h] of east) m.at(x1 - 0.02, F + 4.4, mid + d, -Math.PI / 2, () => { m.pane("glass", 0xffffff, w, h, 0.03).frame("trim", STONE, w, h, 0.42, 0.34); }) && room.sun(x1 - 3, F + 9, mid + d, 26);
+  for (const [d, w, h] of east) m.at(x1 - 0.02, F + 4.4, mid + d, -Math.PI / 2, () => { m.pane("glass", 0xffffff, w, h, 0.03).frame("trim", STONE, w, h, 0.42, 0.34); }) && room.sun(x1 - 3, F + 9, mid + d, 16);
   m.at(x0, F, mid, Math.PI / 2, () => m.frame("trim", STONE, 4.6, 6.8, 0.42, 0.22, true, false));
   m.at(x0 + 0.05, F + 8.4, mid, Math.PI / 2, () => { m.frame("trim", STONE, 3.4, 6.4, 0.3, 0.2); m.pane("glass", 0xffffff, 3.4, 6.4, 0.02); });
   for (const x of xs) for (const s of [-1, 1]) {
@@ -78,13 +80,13 @@ export function greatHall() {
     for (const s of [-1, 1]) {
       const z = s < 0 ? z0 : z1, k = -s;
       m.box("trim", STONE, x, F + 6, z + k * 0.3, 1.05, 12, 0.6, "b").box("trim", STONE, x, F + 0.35, z + k * 0.38, 1.3, 0.7, 0.8).box("trim", STONE, x, F + 12.1, z + k * 0.45, 1.3, 0.5, 0.95);
-      m.beam("oak", DARK, [x, F + 12.3, z + k * 0.4], [x, top + 0.1, z + k * 4.4], 0.42, 0.5);
-      m.beam("oak", DARK, [x, top, z], [x, top, z + k * 5], 0.44, 0.5).beam("oak", DARK, [x, top, z + k * 4.6], [x, top + 5.2, z + k * 4.9], 0.36, 0.36);
-      m.beam("oak", DARK, [x, top - 0.1, z], [x, F + R - 0.1, mid], 0.4, 0.55).beam("oak", DARK, [x, top + 0.3, z + k * 4.6], [x, top + 5.6, mid + s * 2.4], 0.3, 0.42);
+      m.beam("oak", RAFTER, [x, F + 12.3, z + k * 0.4], [x, top + 0.1, z + k * 4.4], 0.42, 0.5);
+      m.beam("oak", RAFTER, [x, top, z], [x, top, z + k * 5], 0.44, 0.5).beam("oak", RAFTER, [x, top, z + k * 4.6], [x, top + 5.2, z + k * 4.9], 0.36, 0.36);
+      m.beam("oak", RAFTER, [x, top - 0.1, z], [x, F + R - 0.1, mid], 0.4, 0.55).beam("oak", RAFTER, [x, top + 0.3, z + k * 4.6], [x, top + 5.6, mid + s * 2.4], 0.3, 0.42);
       m.ball("gilt", GOLD, x, top - 0.35, z + k * 5, 0.42, 0.6);
       if (i && i < bays) { torch(room, x, F + 4.4, z + k * 0.62, s < 0 ? 0 : Math.PI, 8); wall(x, z + k * 0.35, 1.3, 0.8, F, top); }
     }
-    m.beam("oak", DARK, [x, top + 5.2, mid - 8.2], [x, top + 5.2, mid + 8.2], 0.36, 0.42);
+    m.beam("oak", RAFTER, [x, top + 5.2, mid - 8.2], [x, top + 5.2, mid + 8.2], 0.36, 0.42);
   }
   // The sky itself, just above the rafters.
   const g = new T.BufferGeometry(), y0 = top + 0.35, y1 = F + R + 0.3;
@@ -105,8 +107,10 @@ export function greatHall() {
     for (const s of [-1, 1]) wall(X, z + s * 1.02, long, 0.34, F, F + 0.44);
     for (let j = 0; j < 3; j++) m.at(X - 13.6 + j * 13.6, F + 15, z, Math.PI / 2, () => { banner(m, 1.9, 5.2, house); m.beam("plain", 0x1d1b1c, [-0.8, 0, 0], [-0.8, 1, 0], 0.03).beam("plain", 0x1d1b1c, [0.8, 0, 0], [0.8, 1, 0], 0.03); });
   });
-  m.slab("cloth", 0x5e0f14, x0, -233, F, F + 0.015, mid - 1.5, mid + 1.5, "dlrbf");
+  m.slab("cloth", 0x702428, x0, -233, F, F + 0.015, mid - 1.5, mid + 1.5, "dlrbf");
   for (const s of [-1, 1]) m.slab("cloth", GOLD, x0, -233, F, F + 0.02, mid + s * 1.34 - 0.05, mid + s * 1.34 + 0.05, "dlrbf");
+
+  room.sheltering = [...TABLES.map(([, z]) => [X, z, long / 2, 0.55]), [-227.2, mid, 0.5, 8.4]];
 
   // The staff table, on its platform.
   const D = 0.5, dais = -233;

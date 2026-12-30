@@ -12,6 +12,10 @@ import { robe, gaits } from "./player/Student";
 import { eyeMaterial, face } from "./face";
 import { hands } from "./handheld";
 import { enlist, under } from "./bewitched";
+import { lumen } from "./lumen";
+
+// Where everybody is, for the soft shade beneath those who stand on an indoor floor.
+export const stances = [];
 
 const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1c], Ravenclaw: [0x1b3a78, 0x9a7a4c], Slytherin: [0x17573a, 0xa9b1b5] };
 const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c) => new T.Color(c));
@@ -163,6 +167,8 @@ function prepare({ scene: model, animations }, id) {
     bones.FingersR.add(wand);
     const hang = robe(bones, body, light), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let held = 0;
+    const stance = { actor, d: 99, t: -9, ghost: false, levels };
+    stances.push(stance);
     // The player's own running stride, once his model has come.
     function running() {
       const clip = gaits.Jog;
@@ -177,13 +183,14 @@ function prepare({ scene: model, animations }, id) {
     // The shape for this distance, and the face. Returns the distance.
     function show(dt, t, talking) {
       const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
-      levels.forEach((m, i) => { m.visible = i === level; if (light) m.castShadow = d < 36; });
+      levels.forEach((m, i) => { m.visible = i === level; if (light) m.castShadow = !stance.ghost && d < (lumen.indoors > 0.5 ? 6 : 36); });
+      stance.d = d; stance.t = clock.value;
       live(dt, t, level === 0, talking);
       return d;
     }
     const holding = hands(number, body, bones);
     const self = {
-      actor, body, voice: id, seen: -9, hex: null, habit: null, slump: 0, startle: 0, modern: true, look, build, bones, show,
+      actor, body, stance, voice: id, seen: -9, hex: null, habit: null, slump: 0, startle: 0, modern: true, look, build, bones, show,
       // Puts a hand (-1 right, 1 left) at a place given in his own space, over whatever clip is playing.
       reach(side, x, y, z, k, tilt = 0) {
         if (away > NEAR * 1.8) return;

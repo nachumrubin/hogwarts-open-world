@@ -40,11 +40,11 @@ export function entranceHall() {
   for (let i = 0; i < N; i++) {
     const h = ((i + 1) / N) * STOREY, a = foot + ((head - foot) * i) / N, b = foot + ((head - foot) * (i + 1)) / N, w = half + Math.max(0, 5 - i) * 0.16;
     m.slab("marble", STONE, -300 - w, -300 + w, F, F + h, b, a, "db");
-    m.slab("cloth", 0x5e0f14, -301.5, -298.5, F + h, F + h + 0.012, b, a + 0.005, "dblr");
-    m.slab("cloth", 0x470b10, -301.5, -298.5, F + h - STOREY / N, F + h, a, a + 0.012, "dblru");
+    m.slab("cloth", 0x702428, -301.5, -298.5, F + h, F + h + 0.012, b, a + 0.005, "dblr");
+    m.slab("cloth", 0x561b1e, -301.5, -298.5, F + h - STOREY / N, F + h, a, a + 0.012, "dblru");
   }
   m.slab("marble", STONE, -300 - half, -300 + half, F, U, z0 - 2, head, "db");
-  m.slab("cloth", 0x5e0f14, -301.5, -298.5, U, U + 0.012, z0 - 2, head, "dblr");
+  m.slab("cloth", 0x702428, -301.5, -298.5, U, U + 0.012, z0 - 2, head, "dblr");
   stairs(-300 - half, -300 + half, head, foot, "z", U, F);
   flat(-300 - half, -300 + half, z0 - 2.3, head, U);
   // Solid underneath, but well below the treads, so nobody stubs a toe going up.

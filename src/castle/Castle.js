@@ -15,7 +15,8 @@ import { corridor, commonRoom, spiralRoom, dormitory, lady } from "./Gryffindor"
 import { libraryHall } from "./Library";
 import { hang, portrait, finish, loadPictures, viewer } from "./Portraits";
 import { outside } from "./Outside";
-import { seat, patch, highTable } from "./Seated";
+import { seat, patch, patches, highTable } from "./Seated";
+import { stances } from "../people";
 import { classrooms, doors } from "./Classrooms";
 import { undercroft, geodeRoom, orchardCellar, potions, ENTRY, DEEP } from "./Undercroft";
 import { orreryLoft, LOFT } from "./Loft";
@@ -68,6 +69,9 @@ export function hogwarts() {
   const footing = patch();
   footing.layers.set(INDOORS);
   scene.add(footing);
+  const footings = patches(stances);
+  footings.layers.set(INDOORS);
+  scene.add(footings);
   locators.push((x, y, z) => roomAt(x, y, z)?.place);
   for (const r of all) r.m?.pack();
   const waiting = all.filter((r) => !r.shop), shut = all.filter((r) => r.shop);
@@ -124,6 +128,7 @@ export function hogwarts() {
       const within = !!room && !room.open(p);
       if (within !== deep) { deep = within; camera.layers.set(deep ? INDOORS : 0); if (!deep) camera.layers.enable(INDOORS); }
       footing.visible = !!room;
+      footings.visible = !!room; if (room) footings.follow(clock.value);
       if (room) { const y = deckUnder(p.x, p.z, p.y); footing.position.set(p.x, y + 0.025, p.z); footing.material.uniforms.k.value = Math.max(0, 1 - (p.y - 1.72 - y)); }
       light += ((room ? 1 : 0) - light) * (1 - Math.exp(-dt * 5));
       if (room && !lamps.length) scene.traverse((o) => { if (o.isLight) { lamps.push(o); o.layers.enable(INDOORS); } });
