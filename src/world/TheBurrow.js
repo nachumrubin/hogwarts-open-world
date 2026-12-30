@@ -14,6 +14,7 @@ import { linesOf, speak } from "../voices";
 import { blade, sketch } from "./BogFloor";
 import { SCALE, casement, chance, chimney, lamplight, lantern, materials, one, reseed } from "./AlleyHouses";
 import { puffs, wisp } from "./Dragon";
+import { gardening, stakes, strings } from "./BurrowGarden";
 import { GARDEN, HOME, LANE, POND, REACH, WATER, atBurrow, burrowGround, lane, lie, path } from "./BurrowLand";
 
 const { sin, cos, PI, abs, min, max, hypot, atan2, floor, random, exp, round } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
@@ -222,11 +223,12 @@ export function theBurrow() {
   for (const [a, b] of [[[-30, 37], [path(38) - 1.1, 38]], [[path(38) + 1.1, 38], [27, 36]], [[27, 36], [30, 6]]]) { const l = hypot(b[0] - a[0], b[1] - a[1]), u = (a[0] + b[0]) / 2, v = (a[1] + b[1]) / 2; block(X(u), Z(v), l, 0.5, HOME.y - 2, 3.1, atan2(-(b[1] - a[1]), b[0] - a[0])); }
   barriers.push((x, y, z, r) => atBurrow(z) && (hypot(x - HOME.x, z - HOME.z) > REACH + (y > HOME.y + 40 ? 60 : 0) || (y < HOME.y + 1.6 && hypot(x - X(POND.u), (z - Z(POND.v)) * 1.25) < POND.r - 1.2 + r)));
 
+  stakes();
   function raise() {
     up = true; const mats = materials();
     seeded(4711, () => {
       root.add(turf()); stock = stage(root); crowns(root); countryside(); const cards = new T.Group(); flush(true, cards); root.add(cards);
-      const m = new Mason(SCALE), soft = new Mason(SCALE); m.at(HOME.x, HOME.y, HOME.z, 0, () => soft.at(HOME.x, HOME.y, HOME.z, 0, () => { house(m); oak(m); garden(m, stock, soft); })); const g = m.build(mats), beds = soft.build(mats); beds.traverse((o) => { o.name = "Grass"; o.castShadow = !phone; o.receiveShadow = true; }); root.add(beds); g.traverse((o) => { o.castShadow = o.receiveShadow = !/lamp|pane/.test(o.name); }); root.add(g); grass(root);
+      const m = new Mason(SCALE), soft = new Mason(SCALE); m.at(HOME.x, HOME.y, HOME.z, 0, () => soft.at(HOME.x, HOME.y, HOME.z, 0, () => { house(m); oak(m); garden(m, stock, soft); strings(m); })); const g = m.build(mats), beds = soft.build(mats); beds.traverse((o) => { o.name = "Grass"; o.castShadow = !phone; o.receiveShadow = true; }); root.add(beds); g.traverse((o) => { o.castShadow = o.receiveShadow = !/lamp|pane/.test(o.name); }); root.add(g); grass(root);
     });
     const water = new T.Mesh(new T.CircleGeometry(POND.r, 32).rotateX(-PI / 2).scale(1, 1, 0.8), new T.MeshPhongMaterial({ color: 0x3f5648, specular: 0x9ab0b8, shininess: 80, transparent: true, opacity: 0.86 })); water.position.set(X(POND.u), HOME.y + WATER, Z(POND.v)); root.add(water);
     // What the board says.
@@ -236,6 +238,7 @@ export function theBurrow() {
     moving.push((dt, p, t) => { if ((puff -= dt) < 0) { puff = 0.28; const q = POTS[floor(random() * 4)]; smoke.emit(from.set(X(q[0]), HOME.y + q[1], Z(q[2])), go.set(0.5 + random() * 0.3, 0.9 + random() * 0.4, 0.2), 5.5, 0.7, 3.6); } const k = 0.28 + 0.45 * day.value; smoke.update(dt, (f, tone, i) => { tone[i] = 0.74 * k; tone[i + 1] = 0.74 * k; tone[i + 2] = 0.77 * k; tone[i + 3] = 0.42 * min(1, f * 6) * (1 - f); }); });
     const loose = (o) => { o.name = "Held"; root.add(o); return o; }, wash = [["R", "#7a2030", "#e0b040"], ["G", "#2a4a8a", "#e0b040"], ["F", "#2a4a8a", "#e0b040"], ["P", "#2a5a3a", "#e8dcc0"], ["H", "#3a7a4a", "#e0c050"]].map(([a, b, c], i) => { const o = jumper(a, b, c); o.position.set(X(-12 + i * 1.42), Y(-9, 9) + 2.12 - 0.12 * sin((i + 0.6) / 5 * PI), Z(9)); return loose(o); }), line = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 7.6, 4).rotateZ(PI / 2), plain); line.material = new T.MeshLambertMaterial({ color: 0xd8d0c0 }); line.position.set(X(-9.2), Y(-9, 9) + 2.12, Z(9)); root.add(line);
     moving.push((dt, p, t) => wash.forEach((o, i) => { o.rotation.x = -0.18 + 0.22 * sin(t * 1.9 + i * 1.1) + 0.1 * sin(t * 4.3 + i * 2); o.rotation.y = 0.08 * sin(t * 1.3 + i); }));
+    moving.push(gardening(root, calls, (line) => { say ??= line; }));
     // The hens go where they like, and never where you are.
     const hens = Array.from({ length: phone ? 6 : 9 }, (_, i) => { const { g: o, own } = hen(i), a = i * 2.4; loose(o); return { o, own, size: 0.92 + 0.05 * (i % 4), u: 5 + sin(a) * 3, v: 11 + cos(a) * 4, a, goal: null, t: i, peck: 0 }; });
     moving.push((dt, p, t) => hens.forEach((h, i) => {

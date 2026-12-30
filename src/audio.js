@@ -569,6 +569,12 @@ export function ambience() {
       note(1500 + Math.random() * 900, 0.16, 0.16 * v, 1.5, 0, pan, 0.004); note(700, 0.3, 0.05 * v, 1.2, 0.03, pan, 0.01);
     } else if (kind === "creak") {
       const f = 210 + Math.random() * 160; for (let j = 0; j < 16; j++) rasp(f * (1 + 0.02 * j), 0.07, 0.16 * v * sin((j / 15) * 3.1), pan, j * (0.055 + 0.02 * Math.random()));
+    } else if (kind === "chop") {
+      for (let j = 0; j < 5; j++) { puff(520, 0.05, 0.4 * v, pan, j * 0.19, 1.6, 0.003); puff(2600, 0.03, 0.16 * v, pan, j * 0.19, 2, 0.002); }
+    } else if (kind === "pour") {
+      for (let j = 0; j < 14; j++) note(380 + j * 28 + Math.random() * 160, 0.09, 0.03 * v, 1.3, j * 0.09 + Math.random() * 0.03, pan, 0.01); puff(1500, 1.2, 0.07 * v, pan, 0, 0.7, 0.2);
+    } else if (kind === "snip") {
+      for (const at of [0, 0.24, 0.48]) { puff(4600, 0.05, 0.2 * v, pan, at, 3, 0.003); note(2900, 0.12, 0.012 * v, 1, at + 0.02, pan, 0.002); }
     } else if (kind === "scribble") {
       for (let j = 0; j < 11; j++) puff(3600 + Math.random() * 1800, 0.05 + Math.random() * 0.05, 0.12 * v, pan, j * 0.1 + Math.random() * 0.04, 2.2, 0.012);
     } else if (kind === "scratch") {

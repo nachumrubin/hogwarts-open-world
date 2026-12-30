@@ -204,6 +204,12 @@ export const furnished = (room, map, { gain = 1.5, sheen = 0.08, mean = 0.1, glo
   uniforms: { ...room.mats.plain.uniforms, gain: { value: gain }, sheen: { value: sheen }, mean: { value: mean }, glow: { value: glow }, ...(map && { map: { value: map } }) },
 });
 
+// And for things about the house that go about by themselves: see Works.js.
+export const working = (mats, own, n, move) => new T.ShaderMaterial({
+  name: "Castle works", vertexColors: true, defines: { PARTS: n }, side: T.DoubleSide, fragmentShader: FRAG, uniforms: { ...mats.plain.uniforms, ...own, sheen: { value: 0.16 } },
+  vertexShader: "varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;\n" + move + "void main(){int i=int(part+.5);vAt=(modelMatrix*vec4(about(turn[i],position*place[i].w)+place[i].xyz,1.)).xyz;vN=normalize(mat3(modelMatrix)*about(turn[i],normal));vUv=vec2(0.);vC=color;gl_Position=projectionMatrix*viewMatrix*vec4(vAt,1.);}",
+});
+
 // Leaded windows, as seen from inside: bright by day and a dim blue by night.
 let panes;
 function paneMaterial() {

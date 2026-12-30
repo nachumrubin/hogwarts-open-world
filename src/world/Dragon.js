@@ -59,10 +59,10 @@ export function puffs(root, count, additive, map = glowTexture(), alpha = "r") {
   const list = Array.from({ length: count }, () => ({ at: V(), v: V(), age: 9, life: 1 }));
   let next = 0;
   return {
-    emit(from, v, life, a, b) {
+    emit(from, v, life, a, b, hue) {
       const q = list[next++ % count];
       q.at.copy(from); q.v.copy(v);
-      Object.assign(q, { age: 0, life, a, b });
+      Object.assign(q, { age: 0, life, a, b, hue });
     },
     update(dt, look) {
       scale.value = 0.5 * innerHeight * camera.projectionMatrix.elements[5];
