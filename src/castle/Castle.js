@@ -8,7 +8,7 @@ import { rooms, roomAt, deckUnder, boxRoom, roundRoom, outer, level } from "./Fr
 import { daylight, fetchStone } from "./Stone";
 import { fetchFurniture, prepare } from "./Served";
 import { lumen } from "../lumen";
-import { entranceHall } from "./EntranceHall";
+import { entranceHall, EH } from "./EntranceHall";
 import { greatHall } from "./GreatHall";
 import { grandStaircase, swing, carry, flights, GS } from "./Staircases";
 import { corridor, commonRoom, spiralRoom, dormitory, lady } from "./Gryffindor";
@@ -65,16 +65,19 @@ export function hogwarts() {
   highTable(byName.get("Great Hall"));
   ways(byName.get("Shack"));
   shopDoors(); alleyDoors(); vaultDoors(bank); burrowDoors(weasleys, all);
-  // From the staircase the halls and the grounds are only ever seen through its one great arch.
-  const arch = new T.Box3(), looking = new T.Frustum(), sight = new T.Matrix4();
-  const archInView = () => {
+  // What lies beyond a great doorway is only drawn while the doorway itself is in view.
+  const way = new T.Box3(), looking = new T.Frustum(), sight = new T.Matrix4();
+  // The middle of its sill, half its width, its height, and which way through it is outward.
+  const inView = (x, y, z, half, h, ox, oz) => {
     const c = camera.position;
-    if (c.z > GS.z + GS.half - 0.5) return true;
-    const far = 1.5 + 0.22 * Math.hypot(c.x - GS.x, c.y - level(1) - 3, c.z - GS.z - GS.half); // with room to spare for a quick turn
-    arch.min.set(GS.x - 3.2 - far, level(1) - far, GS.z + GS.half - 1); arch.max.set(GS.x + 3.2 + far, level(1) + 7.4 + far, GS.z + GS.half + 1);
+    if ((c.x - x) * ox + (c.z - z) * oz > -0.5) return true;
+    const far = 1.5 + 0.22 * Math.hypot(c.x - x, c.y - y - 3, c.z - z), u = ox ? 1 : half + far, v = oz ? 1 : half + far; // with room to spare for a quick turn
+    way.min.set(x - u, y - far, z - v); way.max.set(x + u, y + h + far, z + v);
     camera.updateMatrixWorld();
-    return looking.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(arch);
+    return looking.setFromProjectionMatrix(sight.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(way);
   };
+  const archInView = () => inView(GS.x, level(1), GS.z + GS.half, 3.2, 7.4, 0, 1);
+  const frontInView = () => inView(-300, level(0), EH.z1, 2.5, 7.2, 0, 1), feastInView = () => inView(EH.x1, level(0), -165, 2.3, 6.8, 1, 0);
   const nuisance = peeves(), lesson = flyingLesson();
   const footing = patch();
   footing.layers.set(INDOORS);
@@ -125,7 +128,7 @@ export function hogwarts() {
         if (next) open(next);
       } else if (away < 160 && waiting.length && p.z > -152 && !p.fly && (quiet += dt) > 0.35) { quiet = 0; open(waiting[0]); }
       if (room && !room.shop && waiting.length && (quiet += dt) > 1.2) { quiet = 0; open(waiting[0]); }
-      const shutOff = room === well && !archInView(), seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { if (shutOff && r.name === "Entrance Hall") return false; const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? indoorsFrom(Math.hypot(p.x + 300, p.z + 146)) : []);
+      const shutOff = room === well && !archInView(), noFeast = room === hall && !feastInView(), seen = new Set(room ? [room, ...room.sees.map((n) => byName.get(n)).filter((r) => { if ((shutOff && r === hall) || (noFeast && r.name === "Great Hall")) return false; const way = r.way?.other === room ? r.way : room.way?.other === r ? room.way : null; return !way || way.open > 0; })] : away < 230 && p.z > -160 && p.y < (p.fly ? 92 : 110) && (!p.fly || away < 75) ? indoorsFrom(Math.hypot(p.x + 300, p.z + 146)) : []);
       for (const r of seen) if (!r.group && (r === room || room || waiting[0] === r)) open(r);
       for (const r of all) {
         if (!r.group) continue;
@@ -135,7 +138,7 @@ export function hogwarts() {
       }
       nuisance.update(dt, p, say); lesson(dt, p, say);
       if (lady.say) { say(lady.say); lady.say = null; }
-      const within = !!room && (shutOff || (room === well && camera.matrixWorld.elements[10] > 0.8) || !room.open(p));
+      const within = !!room && (shutOff || (room === hall && !frontInView()) || (room === well && camera.matrixWorld.elements[10] > 0.8) || !room.open(p));
       if (within !== deep) { deep = within; camera.layers.set(deep ? INDOORS : 0); if (!deep) camera.layers.enable(INDOORS); }
       footing.visible = !!room;
       footings.visible = !!room; if (room) footings.follow(clock.value);

@@ -98,10 +98,12 @@ export function banner(m, w, h, house, folds = 0.05) {
   for (const s of [-1, 1]) m.ball("gilt", GOLD, s * w * 0.58, 0.03, 0, 0.14);
 }
 // Turned stone rail along x from -w/2 to w/2, with a post at either end.
-export function rail(m, w, mat = "marble", h = 1.02, posts = true) {
+export function rail(m, w, mat = "marble", h = 1.02, posts = true, on) {
   const n = Math.max(1, Math.round(w / 0.44));
-  m.box(mat, STONE, 0, 0.07, 0, w, 0.14, 0.3, "d").box(mat, STONE, 0, h - 0.07, 0, w, 0.14, 0.32);
-  for (let i = 0; i < n; i++) m.lathe(mat, STONE, ((i + 0.5) / n - 0.5) * w, 0.14, 0, [[0.06, 0], [0.05, 0.1], [0.105, 0.28], [0.045, 0.56], [0.065, h - 0.28]], 5);
+  if (on) m.foot(w, 0.3, { on, reach: 0.6 });
+  m.box(mat, 0xe4dccf, 0, 0.07, 0, w, 0.14, 0.3, "d").box(mat, STONE, 0, h - 0.07, 0, w, 0.14, 0.32);
+  // The balusters are dim at the foot and under the hand rail, where dust lies and light does not.
+  m.shaded((p) => 1 - 0.5 * Math.exp(-(p.y - 0.14) * 7) - 0.45 * Math.exp((p.y - h + 0.14) * 9), () => { for (let i = 0; i < n; i++) m.lathe(mat, STONE, ((i + 0.5) / n - 0.5) * w, 0.14, 0, [[0.06, 0], [0.05, 0.1], [0.105, 0.28], [0.045, 0.56], [0.065, h - 0.28]], 5); });
   if (posts) for (const s of [-1, 1]) m.box(mat, STONE, (s * w) / 2, h * 0.55, 0, 0.42, h * 1.1, 0.42, "d").ball(mat, STONE, (s * w) / 2, h * 1.1 + 0.16, 0, 0.36);
 }
 // Benches and tables are set end to end to make up the length.

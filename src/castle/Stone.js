@@ -58,9 +58,19 @@ function volume(cell) {
 }
 
 const VERT = `varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;attribute vec3 color;
-void main(){vec4 w=modelMatrix*vec4(position,1.);vAt=w.xyz;vN=normalize(mat3(modelMatrix)*normal);vUv=uv;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`;
+#ifdef VEINED
+varying vec3 vOwn;
+#endif
+void main(){vec4 w=modelMatrix*vec4(position,1.);vAt=w.xyz;vN=normalize(mat3(modelMatrix)*normal);
+#ifdef VEINED
+ vOwn=position;
+#endif
+vUv=uv;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `precision highp sampler3D;
 varying vec3 vAt,vN;varying vec2 vUv;varying vec3 vC;
+#ifdef VEINED
+varying vec3 vOwn;
+#endif
 #ifdef HAZE
 uniform vec4 haze,blaze;
 #endif
@@ -76,6 +86,10 @@ void main(){
  vec3 c=vC;
 #ifdef MAPPED
  vec3 t=texture2D(map,vUv).rgb;
+#ifdef DRESSED
+ // Cut and rubbed smooth: the same stone, with its roughness mostly gone.
+ t=mix(texture2D(map,vUv*.5,4.).rgb,t,.42);t=mix(vec3(dot(t,vec3(.3,.6,.1))),t,.8)*vec3(1.2,1.18,1.16);
+#endif
  c*=t*gain*tint;
  // Big blocks of slightly different tone, so the repeat is never plain to see.
  c*=.9+.2*fract(sin(dot(floor(vUv*.5),vec2(12.9,78.2)))*437.5)*.5+.05;
@@ -88,6 +102,19 @@ void main(){
  float k=inversesqrt(max(max(dot(S,S),dot(Q,Q)),1e-20));
  n=normalize(N+bump*(S*k*e.x+Q*k*e.y));
 #endif
+#endif
+#ifdef AGED
+ // Centuries of smoke and damp, in stains as big as a man, taken from the picture itself seen from far off.
+ {float s=texture2D(map,vUv*.17+.31,3.).g/0.147;c*=vec3(.76,.77,.81)*mix(.62,1.38,smoothstep(.72,1.28,s));}
+#endif
+#ifdef VEINED
+ // Marble: a grey cloud in it, long veins, and thin ones across. They fade before they could shimmer.
+ {vec3 g=vOwn;float w=sin(g.x*1.9+g.z*1.3)+sin(g.y*2.3-g.z*1.7)+.6*sin(g.x*5.1-g.y*4.3+g.z*3.7),u=g.x*.9+g.y*1.6-g.z*1.1+w*.62,f=1.-smoothstep(.08,.4,fwidth(u));
+  float big=pow(1.-abs(sin(u*1.7)),9.),thin=pow(1.-abs(sin(u*5.3+w*2.1+g.y*2.)),14.);
+  c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.55)*mix(vec3(.98,1.,1.03),vec3(1.24,1.21,1.16),.5+.5*sin(w*1.4+g.y));
+  c*=1.-f*(vec3(.58,.54,.47)*big+vec3(.34,.33,.3)*thin);
+  // Rubbed bright on top by hands and shoes, dull underneath.
+  c*=.9+.14*N.y;}
 #endif
 #ifdef WOVEN
  // Threads close to, a mottled pile a little way off, and wear where feet go. Each fades before it could shimmer.
@@ -137,8 +164,8 @@ export function interior(cell) {
     const map = art ? picture(art) : name === "books" ? bookSpines() : name === "earth" ? texture("brown_mud_03") : name === "rock" && cell.shop === "vaults" ? texture("alley/rock") : null;
     mats[name] = new T.ShaderMaterial({
       name: "Castle " + name,
-      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }), ...(name === "cloth" && { WOVEN: 1 }), ...(cell.sheltering && (name === "cloth" || name === "floor") && { UNDER: cell.sheltering.length }) },
-      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: 0.22, floor: 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }), ...(cell.sheltering && { under: { value: cell.sheltering.map((u) => new T.Vector4(...u)) } }) },
+      defines: { ...thick, ...(map && { MAPPED: 1 }), ...(art && { BUMPED: 1 }), ...(name === "cloth" && { WOVEN: 1 }), ...(cell.finished && { trim: { DRESSED: 1 }, marble: { VEINED: 1 }, wall: { AGED: 1 } }[name]), ...(cell.sheltering && (name === "cloth" || name === "floor") && { UNDER: cell.sheltering.length }) },
+      uniforms: { ...own, tint: { value: new T.Vector3(...(GREY[art] ?? [1, 1, 1])) }, bump: { value: bump }, gain: { value: gain }, sheen: { value: { marble: cell.finished ? 0.4 : 0.22, floor: cell.finished ? 0.32 : 0.07, oak: 0.1, timber: 0.1, panel: 0.08, gilt: 0.4 }[name] ?? 0 }, ...(map && { map: { value: map } }), ...(art && { relief: { value: relief(art) } }), ...(cell.sheltering && { under: { value: cell.sheltering.map((u) => new T.Vector4(...u)) } }) },
       vertexShader: VERT, fragmentShader: FRAG, side: name === "cloth" ? T.DoubleSide : T.FrontSide,
     });
   }

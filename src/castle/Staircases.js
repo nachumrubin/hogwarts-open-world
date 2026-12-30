@@ -65,24 +65,26 @@ export const climbing = (p) => fixed.some((s) => { const h = s.height(p.x - GS.x
 // Cuts one flight: treads, carpet, a stone arch beneath and a balustrade on either hand.
 function cut(m, { rise, steps: N, edges, lift = 0 }, y, { step = "marble", under = "trim", carpet = RED, deep = 0.45, arch = 0.5, rails = "marble", tone = STONE } = {}) {
   const at = (k, e, h) => { const [a, b] = edges(k); return V(a[0] + (b[0] - a[0]) * e, h, a[1] + (b[1] - a[1]) * e); };
-  const face = (mat, colour, pts, want) => { const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])); m.poly(mat, colour, n.dot(want) < 0 ? pts.reverse() : pts); };
+  const face = (mat, colour, pts, want, shade) => { const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])), all = n.dot(want) < 0 ? pts.slice().reverse() : pts; if (shade) m.shaded((p) => shade[pts.indexOf(p)] ?? 1, () => m.poly(mat, colour, all)); else m.poly(mat, colour, all); };
   const up = V(0, 1, 0), down = V(0, -1, 0), base = y + lift, low = (k) => base + k * rise - deep - arch * abs(k * 2 - 1) ** 2.2 * (k > 0.5 ? 0.3 : 1);
   for (let i = 0; i < N; i++) {
     const a = i / N, b = (i + 1) / N, h = base + b * rise, was = base + a * rise, back = at(a, 0.5, 0).sub(at(b, 0.5, 0));
-    face(step, tone, [at(a, 0, h), at(a, 1, h), at(b, 1, h), at(b, 0, h)], up);
-    face(step, tone, [at(a, 0, was), at(a, 1, was), at(a, 1, h), at(a, 0, h)], back);
+    face(step, tone, [at(a, 0, h), at(a, 1, h), at(b, 1, h), at(b, 0, h)], up, [1, 1, 0.55, 0.55]);
+    face(step, tone, [at(a, 0, was), at(a, 1, was), at(a, 1, h), at(a, 0, h)], back, [0.5, 0.5, 0.9, 0.9]);
     if (carpet) {
       const e = back.clone().setLength(0.012), c = (q) => q.add(e);
-      face("cloth", carpet, [c(at(a, 0.22, h + 0.012)), c(at(a, 0.78, h + 0.012)), at(b, 0.78, h + 0.012), at(b, 0.22, h + 0.012)], up);
-      face("cloth", 0x561b1e, [c(at(a, 0.22, was)), c(at(a, 0.78, was)), c(at(a, 0.78, h + 0.012)), c(at(a, 0.22, h + 0.012))], back);
+      face("cloth", carpet, [c(at(a, 0.22, h + 0.012)), c(at(a, 0.78, h + 0.012)), at(b, 0.78, h + 0.012), at(b, 0.22, h + 0.012)], up, [1.06, 1.06, 0.6, 0.6]);
+      face("cloth", 0x561b1e, [c(at(a, 0.22, was)), c(at(a, 0.78, was)), c(at(a, 0.78, h + 0.012)), c(at(a, 0.22, h + 0.012))], back, [0.6, 0.6, 1, 1]);
     }
     face(under, tone, [at(a, 0, low(a)), at(a, 1, low(a)), at(b, 1, low(b)), at(b, 0, low(b))], down);
     for (const s of [0, 1]) face(under, tone, [at(a, s, low(a)), at(b, s, low(b)), at(b, s, h), at(a, s, h)], at(a, s, 0).sub(at(a, 1 - s, 0)));
   }
+  // Ribs across the underside.
+  if (arch > 0.2) for (let i = 1; i < 6; i++) { const k = i / 6; m.beam(under, 0xe6dccb, at(k, 0.04, low(k) - 0.02).toArray(), at(k, 0.96, low(k) - 0.02).toArray(), 0.34, 0.26); }
   for (const s of [0, 1]) {
     const wide = at(0, 0, 0).distanceTo(at(0, 1, 0)), e = s ? 1 - 0.14 / wide : 0.14 / wide, P = (k, h) => at(k, e, base + k * rise + h).toArray(), M = Math.ceil(N / 3);
     for (let i = 0; i < M; i++) m.beam(rails, tone, P(i / M, 1.12), P((i + 1) / M, 1.12), 0.26, 0.13);
-    for (let i = 0; i < N; i++) { const k = (i + 0.5) / N, q = at(k, e, 0); m.lathe(rails, tone, q.x, base + (i + 1) / N * rise, q.z, [[0.06, 0], [0.045, 0.1], [0.095, 0.3], [0.04, 0.6], [0.06, 1.0]], 5); }
+    for (let i = 0; i < N; i++) { const k = (i + 0.5) / N, q = at(k, e, 0), foot = base + (i + 1) / N * rise; m.shaded((p) => 1 - 0.5 * Math.exp((foot - p.y) * 7) - 0.4 * Math.exp((p.y - foot - 1) * 9), () => m.lathe(rails, tone, q.x, foot, q.z, [[0.06, 0], [0.045, 0.1], [0.095, 0.3], [0.04, 0.6], [0.06, 1.0]], 5)); }
     for (const k of [0, 1]) { const q = at(k, e, 0); m.box(rails, tone, q.x, base + k * rise + 0.6, q.z, 0.34, 1.3, 0.34).ball(rails, tone, q.x, base + k * rise + 1.42, q.z, 0.34); }
   }
 }
@@ -120,6 +122,20 @@ const RAILS = {
   7: both([[9, -4.2, 9, 12.3], [9, -9, 9, -8.1], [8.8, -7.9, 7, -7.9]]).concat([[-8.8, -9, 8.8, -9]]),
 };
 const inside = (o, p, q) => { let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const [a, b] = o[i], [d, e] = o[j]; if (b > q !== e > q && p < ((d - a) * (q - b)) / (e - b) + a) c = !c; } return c; };
+// Whether a floor lies at a spot on level n, kept as a grid of half metres.
+const CELLS = 50, laid = {};
+for (const n in FLOORS) laid[n] = Uint8Array.from({ length: CELLS * CELLS }, (_, i) => { const p = ((i % CELLS) + 0.5) / 2 - B, q = (floor(i / CELLS) + 0.5) / 2 - B; return FLOORS[n].some((o) => inside(o, p, q)) ? 1 : 0; });
+// How much of a lamp's light gets past the floors that lie between it and a spot.
+function between(X, Y, Z, x, y, z) {
+  let k = 1;
+  const lo = min(Y, y), hi = max(Y, y);
+  for (let n = 2; n <= LAST; n++) {
+    const h = level(n) - 0.2; if (h < lo || h > hi) continue;
+    const e = (h - y) / (Y - y), i = floor((x + (X - x) * e - GS.x + B) * 2), j = floor((z + (Z - z) * e - GS.z + B) * 2);
+    if (i >= 0 && j >= 0 && i < CELLS && j < CELLS && laid[n][j * CELLS + i]) k *= 0.16;
+  }
+  return k;
+}
 function plate(m, o, y) {
   const { x, z } = GS, X = o.map((q) => q[0]), Z = o.map((q) => q[1]), area = [x + min(...X), x + max(...X), z + min(...Z), z + max(...Z)];
   const hub = [X.reduce((a, b) => a + b) / o.length, Z.reduce((a, b) => a + b) / o.length], clockwise = o.reduce((s, [a, b], i) => { const [c, d] = o[(i + 1) % o.length]; return s + a * d - b * c; }, 0) > 0;
@@ -141,8 +157,10 @@ const reached = (side, n) => n === 1 || side === "w" || side === "e" || (side ==
 export function grandStaircase(hang) {
   const { x, z, well: W, half: H } = GS, F0 = level(0), F1 = level(1), top = level(LAST) + GS.top;
   const x0 = x - H, x1 = x + H, z0 = z - H, z1 = z + H;
-  const room = new Room("Grand Staircase", { place: "The Grand Staircase", lo: [x0, F1, z0], hi: [x1, top, z1], sees: ["Entrance Hall", "Seventh Floor", "Library"], open: (p) => p.y < level(2) + 1, gloom: [0.13, 0.095, 0.066] });
+  const room = new Room("Grand Staircase", { place: "The Grand Staircase", lo: [x0, F1, z0], hi: [x1, top, z1], sees: ["Entrance Hall", "Seventh Floor", "Library"], open: (p) => p.y < level(2) + 1, gloom: [0.088, 0.078, 0.074] });
+  room.finished = true;
   const { m } = room;
+  room.between = between;
   const light = (n, at) => ({ at, y: level(n) + 0.9, w: 1.7, h: 4, deep: 0.6 });
   const north = [], west = [], windows = [];
   for (let n = 2; n <= LAST; n++) for (const s of [-1, 1]) { north.push(light(n, x + s * 10.7)); windows.push([x + s * 10.7, n, z0, 0]); if (n > 4) { west.push(light(n, z + s * 10.7)); windows.push([z + s * 10.7, n, x0, 1]); } }
@@ -155,11 +173,11 @@ export function grandStaircase(hang) {
   for (const [u, n, side, way] of windows) {
     m.at(way ? side - 0.5 : u, level(n) + 0.9, way ? u : side - 0.5, way ? PI / 2 : 0, () => m.pane("glass", 0xffffff, 1.7, 4));
     m.at(way ? side : u, level(n) + 0.9, way ? u : side, way ? PI / 2 : 0, () => m.frame("trim", STONE, 1.7, 4, 0.22, 0.12));
-    room.sun(way ? side + 1.5 : u, level(n) + 3, way ? u : side + 1.5, 9);
+    room.sun(way ? side + 1.5 : u, level(n) + 3, way ? u : side + 1.5, 6);
   }
   m.vault("trim", 0xe9e2d6, x0, x1, z0, z1, top - 6.4, 6, 1, 1, 0xd8cfc0, 0.42);
   // Four great shafts run the whole height.
-  for (const i of [-1, 1]) for (const j of [-1, 1]) m.pillar(STONE, x + i * (W + 0.35), F1, z + j * (W + 0.35), 0.44, top - 6.2 - F1, 12);
+  for (const i of [-1, 1]) for (const j of [-1, 1]) m.pillar(STONE, x + i * (W + 0.35), F1, z + j * (W + 0.35), 0.44, top - 6.2 - F1, 10, { shafts: 4, bands: [2, 3, 4, 5, 6, 7].map((n) => level(n) - F1 - 0.32) });
   // A star of brass and marble lies in the middle of the first floor, under everything.
   m.lathe("marble", 0xe8dcc8, x, F1, z, [[4.3, 0.006], [0.02, 0.006]], 40).lathe("gilt", GOLD, x, F1, z, [[4.3, 0.012], [4.1, 0.012]], 40);
   for (let i = 0; i < 8; i++) { const a = i / 4 * PI, r = i % 2 ? 2.4 : 3.8, P = (b, q) => V(x + sin(b) * q, F1 + 0.014, z + cos(b) * q); m.poly("gilt", GOLD, [P(0, 0), P(a - PI / 8, 0.95), P(a, r)]).poly("marble", 0x6a5a50, [P(0, 0), P(a, r), P(a + PI / 8, 0.95)]); }
@@ -167,12 +185,14 @@ export function grandStaircase(hang) {
   for (let n = 1; n <= LAST; n++) {
     const y = level(n);
     for (const o of FLOORS[n]) plate(m, o, y);
-    for (const [a, b, c, d] of RAILS[n] ?? []) m.at(x + (a + c) / 2, y, z + (b + d) / 2, atan2(b - d, c - a), () => rail(m, hypot(c - a, d - b)));
+    for (const [a, b, c, d] of RAILS[n] ?? []) m.at(x + (a + c) / 2, y, z + (b + d) / 2, atan2(b - d, c - a), () => rail(m, hypot(c - a, d - b), undefined, undefined, undefined, (p, q) => FLOORS[n].some((o) => inside(o, p - x, q - z))));
     // Arches carry the galleries, on slim shafts where there is a floor to stand them on.
     if (n > 1) for (const [side, px, pz, yaw] of [["w", x - W, z, PI / 2], ["e", x + W, z, PI / 2], ["n", x, z - (n === 5 ? 9.6 : W), 0], ["s", x, z + W, 0]]) {
       if (!reached(side, n)) continue;
       m.at(px, y, pz, yaw, () => {
         m.box("trim", STONE, 0, -0.32, 0, W * 2, 0.62, 0.34);
+        // Two moulded courses break the edge.
+        m.box("trim", 0xe6dccb, 0, -0.08, 0, W * 2, 0.13, 0.5).box("trim", 0xe6dccb, 0, -0.58, 0, W * 2, 0.1, 0.44);
         const span = (W * 2) / 3;
         for (let k = -1; k <= 1; k++) for (let i = 0; i < 12; i++) {
           const g = (q) => { const e = 1 - abs(q * 2 - 1); return -2.1 + 1.6 * Math.sqrt(max(0, 1 - (1 - e) ** 2 * 0.95)); }, q0 = i / 12, q1 = (i + 1) / 12, X = (q) => (k - 0.5 + q) * span;
@@ -189,20 +209,28 @@ export function grandStaircase(hang) {
       const lit = (side === "n" && n > 1) || (side === "w" && n > 4);
       // Beside the third floor's stair everything hangs as high as the steps have climbed.
       const lift = (u) => (side === "s" && n === 3 ? min(2.7, 3 * max(0, (ARM[0] - abs(u)) / (ARM[0] - ARM[1]))) : 0);
-      for (const u of [-8.2, 8.2]) { const [a, b] = P(u); if ((n + (u > 0 ? 1 : 0)) % 2 || way) torch(room, a, y + 2.5 + lift(u), b, yaw, 8.5); }
+      for (const u of [-8.2, 8.2]) { const [a, b] = P(u); if ((n + (u > 0 ? 1 : 0)) % 2 || way) torch(room, a, y + 2.5 + lift(u), b, yaw, 17); }
       const [dx, dz] = P(0);
       if (odd) m.at(dx, y, dz, yaw, () => { if (odd === "door") door(m, 2.1, 3.5, { colour: 0x8fb0b0 }); else m.at(0, 3.75, 0.12, 0, () => banner(m, 2.5, 3.9, [0x1f5a56, 0xd8a04a], 0.09)); });
       else if (side !== "s" && way) m.at(dx, y, dz, yaw, () => m.frame("trim", STONE, 2.4, 4, 0.34, 0.16, true, false));
       else if (!way && stands && (n * 3 + side.charCodeAt(0)) % 5 < 2) m.at(dx, y, dz, yaw, () => door(m, 2.1, 3.5));
       else if (!way) hang(room, dx, y + 2.6 + lift(0), dz, yaw, 2.5, 3.2, SITTERS[(n * 4 + "nesw".indexOf(side) * 3) % 11]);
-      if (!way && stands && (n + side.charCodeAt(0)) % 3 === 0) for (const u of [-1.9, 1.9]) { const [a, b] = P(u, 0.6); m.at(a, y, b, yaw, () => armour(m)); solidAt(a, y, b, 0.7, 2, 0.7); }
+      if (!way && stands && (n + side.charCodeAt(0)) % 3 === 0) for (const u of [-1.9, 1.9]) { const [a, b] = P(u, 0.6); m.at(a, y, b, yaw, () => { armour(m); m.foot(0.7, 0.6, { reach: 0.5, y: 0.011 }); }); solidAt(a, y, b, 0.7, 2, 0.7); }
       // Pictures, hung close, in all sizes, and one row above another.
       for (const s of [-1, 1]) {
         const spots = way && side === "s" ? [[6.4, 2.1, 1.3, 1.65], [6.4, 4.1, 1.1, 1.3], [9.9, 2.2, 1.5, 1.95], [9.9, 4.35, 1.2, 1.5]] : [[4.05, 1.95, 1.45, 1.9], [4.05, 4.1, 1.25, 1.55], [6.2, 2.2, 1.35, 1.75], [6.2, 4.3, 1.15, 1.45], ...(lit ? [] : [[10.3, 2.1, 1.5, 1.95], [10.3, 4.3, 1.2, 1.5]]), [8.2, 4.35, 0.95, 1.2]];
         for (const [u, h, w, tall] of spots) { const [a, b] = P(s * u); hang(room, a, y + h + lift(u), b, yaw, w, tall); }
       }
     }
-    room.lamp(x, y + 3, z, 7, PALE);
+    // Shade gathers along the foot of every wall, about the pillars and beneath the armour.
+    const deep = { reach: 1.1, deep: 0.7 };
+    for (const [side, yaw] of [["w", PI / 2], ["e", -PI / 2], ["n", 0], ["s", PI]]) if (reached(side, n)) {
+      const X = side === "w" ? x0 : side === "e" ? x1 : x, Z = side === "n" ? z0 : side === "s" ? z1 : z, gap = side === "s" && n === 1 ? 3.3 : open_(side, n) || (side === "e" && n === 4) || (side === "w" && n === 7) ? 1.3 : 0;
+      const inn = (p, q) => abs(p - x) < H + 0.01 && abs(q - z) < H + 0.01;
+      m.at(X, y, Z, yaw, () => { if (gap) for (const s of [-1, 1]) m.at(s * (gap + H) / 2, 0, 0, 0, () => m.foot(H - gap, 0.02, { ...deep, on: inn })); else m.foot(H * 2, 0.02, { ...deep, on: (p, q) => abs(p - x) < H + 0.8 && abs(q - z) < H + 0.8 && (side === "w" ? p > X : side === "e" ? p < X : side === "n" ? q > Z : q < Z) }); });
+    }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) m.at(x + i * (W + 0.35), y, z + j * (W + 0.35), 0, () => m.foot(n === 1 ? 1.5 : 0.92, 0, { reach: 0.8, on: (p, q) => FLOORS[n].some((o) => inside(o, p - x, q - z)) }));
+    room.lamp(x, y + 3, z, 2.2, PALE);
   }
   chandelier(room, x, top - 7.5, z, 2.6, 5, 24);
 

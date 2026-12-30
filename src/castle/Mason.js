@@ -5,7 +5,7 @@ import * as T from "three";
 
 const { sin, cos, PI, abs, hypot, min, max, sqrt } = Math, tau = PI * 2;
 const V = (x, y, z) => new T.Vector3(x, y, z);
-const tint = new T.Color();
+const tint = new T.Color(), UP = V(0, 1, 0);
 
 // Half of a pointed arch as points from the springing to the tip, for a width of 1.
 const LIMB = [];
@@ -50,6 +50,25 @@ export class Mason {
   pack() { if (light) for (const b of Object.values(this.bins)) if (!b.packed) { for (const k of "pnuc") b[k] = Float32Array.from(b[k]); b.i = Uint32Array.from(b.i); b.packed = true; } }
   // Everything `draw` makes is pulled out of true by `fn`, which moves a point of the finished thing.
   crooked(fn, draw) { const was = this.bend; this.bend = fn; draw(this); this.bend = was; return this; }
+  // Everything `draw` makes is darkened by `fn`, asked at each point in the coordinates it is drawn in. The
+  // shade is laid down once with the colour of the stone, and costs nothing afterwards.
+  shaded(fn, draw) { const was = this.dim; this.dim = fn; draw(this); this.dim = was; return this; }
+  // The shade that a thing w by d (or a round one: d = 0, w across) casts where it meets the floor. It is
+  // a rim of the floor itself, laid a hair above it. `on(x, z)`: whether there is floor there at all.
+  foot(w, d, { reach = 0.8, deep = 0.72, y = 0.007, mat = "floor", colour = 0xffffff, on } = {}) {
+    const was = this.m, a = w / 2, b = d / 2, line = d ? [[-a, -b], [-a, b], [a, b], [a, -b]] : Array.from({ length: 14 }, (_, i) => [sin(i / 7 * PI) * a, cos(i / 7 * PI) * a]);
+    // Two rims: dark close in, then fading away.
+    const rim = (e) => line.map(([p, q]) => V(d ? p + Math.sign(p) * e : p * (1 + e / a), y, d ? q + Math.sign(q) * e : q * (1 + e / a)).applyMatrix4(was)), rims = [rim(0), rim(reach * 0.32), rim(reach)], dark = [1 - deep, 1 - deep * 0.42, 1];
+    this.m = new T.Matrix4(); this.n.getNormalMatrix(this.m);
+    for (let i = 0; i < line.length; i++) for (const r of [0, 1]) {
+      const j = (i + 1) % line.length, q = [rims[r][i], rims[r][j], rims[r + 1][j], rims[r + 1][i]], shade = [dark[r], dark[r], dark[r + 1], dark[r + 1]];
+      if (on && !(on(rims[2][i].x, rims[2][i].z) && on(rims[2][j].x, rims[2][j].z))) continue;
+      const up = (q[1].z - q[0].z) * (q[2].x - q[0].x) - (q[1].x - q[0].x) * (q[2].z - q[0].z) > 0;
+      this.shaded((e) => shade[q.indexOf(e)], () => this.poly(mat, colour, up ? q : q.slice().reverse(), UP));
+    }
+    this.m = was; this.n.getNormalMatrix(was);
+    return this;
+  }
   // Everything `draw` makes is placed at x, y, z and turned by yaw.
   at(x, y, z, yaw, draw, scale = 1, pitch = 0, roll = 0) {
     this.stack.push(this.m);
@@ -63,7 +82,7 @@ export class Mason {
   }
   vertex(b, p, n, u, v) {
     const q = p.clone().applyMatrix4(this.m); this.bend?.(q); const k = n.clone().applyMatrix3(this.n).normalize();
-    b.p.push(q.x, q.y, q.z); b.n.push(k.x, k.y, k.z); b.u.push(u, v); b.c.push(tint.r, tint.g, tint.b);
+    b.p.push(q.x, q.y, q.z); b.n.push(k.x, k.y, k.z); b.u.push(u, v); const s = this.dim ? this.dim(p) : 1; b.c.push(tint.r * s, tint.g * s, tint.b * s);
     return b.p.length / 3 - 1;
   }
   // Texture coordinates from the place itself, seen along the normal.
@@ -248,9 +267,12 @@ export class Mason {
     return this;
   }
   // A clustered pillar with base and capital.
-  pillar(colour, x, y, z, r, h, seg = 12) {
+  pillar(colour, x, y, z, r, h, seg = 12, { shafts = 0, bands = [] } = {}) {
     this.lathe("trim", colour, x, y, z, [[r * 1.7, 0], [r * 1.7, r * 0.5], [r * 1.35, r * 0.7], [r * 1.35, r], [r, r * 1.3]], seg);
-    this.lathe("wall", colour, x, y, z, [[r, r * 1.3], [r, h - r * 1.6]], seg);
+    const R = shafts ? r * 0.84 : r;
+    this.shaded((p) => 0.72 + 0.28 * min(1, (p.y - y - r * 1.2) / 0.5), () => this.lathe(shafts ? "trim" : "wall", colour, x, y, z, [[R, r * 1.3], [R, r * 1.3 + 0.5], [R, h - r * 1.6]], seg));
+    for (let i = 0; i < shafts; i++) { const a = ((i + 0.5) / shafts) * tau; this.lathe("trim", 0xe6dccb, x + sin(a) * R, y, z + cos(a) * R, [[r * 0.27, r * 1.3], [r * 0.27, h - r * 1.6]], 6); }
+    for (const b of bands) this.lathe("trim", colour, x, y, z, [[r * 0.9, b - 0.16], [r * 1.24, b - 0.09], [r * 1.24, b + 0.05], [r * 0.9, b + 0.16]], seg);
     this.lathe("trim", colour, x, y, z, [[r, h - r * 1.6], [r * 1.15, h - r * 1.5], [r * 1.1, h - r * 1.3], [r * 1.65, h - r * 0.4], [r * 1.65, h]], seg);
     return this;
   }
