@@ -3,6 +3,7 @@
 import * as T from "three";
 import { Mason } from "./castle/Mason";
 import { SCALE, working } from "./castle/Stone";
+import { fetchModel } from "./castle/Served";
 import { camera, clock, glowTexture } from "./kit";
 import { enlist } from "./bewitched";
 
@@ -10,8 +11,16 @@ const { sin, cos, max, min, exp, hypot, abs, random } = Math;
 export const MOVE = `attribute float part;uniform vec4 place[PARTS],turn[PARTS];
 vec3 about(vec4 q,vec3 p){return p+2.*cross(q.xyz,cross(q.xyz,p)+q.w*p);}
 `;
+// Out of doors they are lit as everything else is.
+function led(own, n, map = null) {
+  const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map }); mat.defines = { PARTS: n };
+  mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, own); s.vertexShader = MOVE + s.vertexShader.replace("#include <beginnormal_vertex>", "int id_=int(part+.5);vec3 objectNormal=about(turn[id_],normal);").replace("#include <begin_vertex>", "vec3 transformed=about(turn[id_],position*place[id_].w)+place[id_].xyz;"); };
+  mat.customProgramCacheKey = () => "works" + n; return mat;
+}
 export class Works {
-  constructor() { this.m = new Mason(SCALE); this.owner = {}; this.n = 0; this.place = []; this.turn = []; }
+  constructor() { this.m = new Mason(SCALE); this.owner = {}; this.n = 0; this.place = []; this.turn = []; this.shapes = []; }
+  // One of the modelled things out of a box (tools/toolbox.py), as light and of such a colour as `tint` says.
+  model(name, tint = 1) { this.shapes.push([name, this.n, [tint].flat()]); return this.part(() => {}); }
   // Drawn about its own origin. Returns the function that puts it somewhere: turned about y, then x, then z.
   part(draw) {
     const id = this.n++, at = new T.Vector4(0, 0, 0, 0), to = new T.Vector4(0, 0, 0, 1); draw(this.m); this.place.push(at); this.turn.push(to);
@@ -29,13 +38,21 @@ export class Works {
     g.setAttribute("position", new T.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(c, 3)); g.setAttribute("part", new T.Float32BufferAttribute(k, 1)); g.setIndex(index);
     this.m = this.owner = null;
     const own = { place: { value: this.place }, turn: { value: this.turn } }; let mat;
-    if (mats) mat = working(mats, own, this.n, MOVE);
-    else {
-      mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); mat.defines = { PARTS: this.n };
-      mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, own); s.vertexShader = MOVE + s.vertexShader.replace("#include <beginnormal_vertex>", "int id_=int(part+.5);vec3 objectNormal=about(turn[id_],normal);").replace("#include <begin_vertex>", "vec3 transformed=about(turn[id_],position*place[id_].w)+place[id_].xyz;"); };
-      mat.customProgramCacheKey = () => "works" + this.n;
-    }
-    const o = new T.Mesh(g, mat); o.name = "Held"; o.frustumCulled = false; return o;
+    mat = mats ? working(mats, own, this.n, MOVE) : led(own, this.n);
+    const o = new T.Mesh(g, mat); o.name = "Held"; o.frustumCulled = false; if (this.shapes.length) this.unpack(o, own, mats); return o;
+  }
+  // What is modelled comes when it has been fetched: again one mesh, and one picture between the lot.
+  unpack(o, own, mats, box = "burrow-tools") {
+    fetchModel(box).then(({ scene }) => {
+      const p = [], n = [], u = [], c = [], k = [], index = []; let map;
+      for (const [name, id, tint] of this.shapes) {
+        const from = p.length / 3, { geometry: g, material } = scene.getObjectByName(name), { position: P, normal: N, uv: U } = g.attributes; map = material.map;
+        for (let i = 0; i < P.count; i++) { p.push(P.getX(i), P.getY(i), P.getZ(i)); n.push(N.getX(i), N.getY(i), N.getZ(i)); u.push(U.getX(i), U.getY(i)); c.push(tint[0], tint[1] ?? tint[0], tint[2] ?? tint[0]); k.push(id); }
+        for (let i = 0; i < g.index.count; i++) index.push(from + g.index.getX(i));
+      }
+      map.anisotropy = 4; const g = new T.BufferGeometry(); for (const [name, a, size] of [["position", p, 3], ["normal", n, 3], ["uv", u, 2], ["color", c, 3], ["part", k, 1]]) g.setAttribute(name, new T.Float32BufferAttribute(a, size)); g.setIndex(index);
+      const q = new T.Mesh(g, mats ? working(mats, own, this.n, MOVE, map) : led(own, this.n, map)); q.name = "Held"; q.frustumCulled = false; q.layers.mask = o.layers.mask; o.add(q); this.shapes = null;
+    }).catch((e) => { console.warn("Left in the box", e); setTimeout(() => this.unpack(o, own, mats, box), 8000); });
   }
 }
 // One household job. It keeps its own time, so that a spell can stop it, or set it going like mad.

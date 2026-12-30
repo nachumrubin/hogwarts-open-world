@@ -111,6 +111,9 @@ KINDS = {
     "terraced-houses": dict(size=44, axis=0, levels=["12000q", "7000q", "1560s"], pictured=True, picture=1024), "warehouse": dict(size=19, axis=1, levels=["11000q", "5000q", "1170s"], pictured=True, picture=1024), "ruined-tower": dict(size=13, axis=1, levels=["7000q", "4000q", "910s"], pictured=True, picture=1024),
     "signal-box": dict(size=4.6, axis=0, levels=["9000q", "4000q", "910s"], pictured=True, picture=512), "signal": dict(size=4.6, axis=1, levels=["5000q", "2600q", "650s"], pictured=True, picture=512), "telegraph-pole": dict(size=7.6, axis=1, levels=[1200, "480q", "160s"], pictured=True, picture=512),
     "hay-bale": dict(size=1.5, axis=1, levels=[1500, "600q", "300s"], pictured=True, picture=512), "shed": dict(size=11, axis=0, levels=[2600, "1700q", "400s"], pictured=True, picture=512), "windmill": dict(size=17, axis=1, levels=["11000q", "5000q", "1200s"], pictured=True, picture=1024),
+    # For the Burrow.
+    "kitchen-island": dict(fit=(1.66, .84, .31), levels=[5000, "1800q", "400s"], pictured=True, picture=1024), "cottage-bed": dict(fit=(1.36, 1.1, 2.1), vivid=2.4, levels=[3800, "1700q", "500s"], pictured=True, picture=1024),
+    "foxglove": dict(size=.95, axis=1, levels=["3400p", "1100p", "300s"], pictured=True, picture=512),
     "hen": dict(size=.42, axis=1, levels=[4400, "1700q", "500s"], pictured=True, picture=512), "kitchen-sink": dict(fit=(1.65, 1.25, .84), levels=[9000, "3200q", "700s"], pictured=True, picture=1024),
     "farm-table": dict(fit=(2.9, .79, 1.12), levels=[7000, "2600q", "600s"], pictured=True, picture=1024), "writing-stand": dict(size=1.28, axis=1, levels=[9000, "3000q", "700s"], pictured=True, picture=1024),
     "cow": dict(size=1.45, axis=1, levels=[4000, "1600q", "520s"], pictured=True, picture=512), "highland-cow": dict(size=1.3, axis=1, levels=[4000, "1600q", "520s"], pictured=True, picture=512), "sheep": dict(size=.95, axis=1, levels=[3600, "1440q", "468s"], pictured=True, picture=512), "stag": dict(size=1.95, axis=1, levels=[5000, "2000q", "650s"], pictured=True, picture=512, turn="quarter"),
@@ -224,6 +227,7 @@ def drape(im):
         for f in t[part]: q = [tuple((UV[i] % 1) * im.size[0]) for i in f]; pen.polygon(q, fill=255); pen.line(q + q[:1], fill=255, width=5)
         k = (np.asarray(mask) / 255 * np.clip((132 - lum) / 14, 0, 1) * np.clip((34 - (a[..., 0] - a[..., 2])) / 8, 0, 1))[..., None]; a = a * (1 - k) + k * (lum / light)[..., None] * np.array(colour)
     return Image.fromarray(a.clip(0, 255).astype("u1"))
+def vivid(im): a = np.asarray(im).astype(float); g = a.mean(-1, keepdims=True); return Image.fromarray((g + (a - g) * K.get("vivid", 1)).clip(0, 255).astype("u1"))
 def tinted(im): a = np.asarray(im).astype(float).mean(-1, keepdims=True); return Image.fromarray((np.minimum(1.5, a / np.median(a)) ** .8 * np.array(K["dyed_all"], float)).clip(0, 255).astype("u1"))
 def picture(ref, size, lift=None):
     v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
@@ -246,6 +250,7 @@ def picture(ref, size, lift=None):
     if K.get("dyed"):
         a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.12) / .2, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
         im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 160 + .1) * np.array(K["dyed"])).clip(0, 255).astype("u1"))
+    if K.get("vivid"): im = vivid(im)
     global FLAT; FLAT = im.resize((256, 256), Image.BOX) if not K.get("bones") else None
     f = io.BytesIO(); im.save(f, "JPEG", quality=86, optimize=True); return {"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"}
 m = doc["materials"][0]; images = [picture(m["pbrMetallicRoughness"]["baseColorTexture"], K["picture"], K.get("lift"))]
@@ -255,7 +260,7 @@ def copied(f):
     from scipy.spatial import cKDTree
     t = f.reshape(-1, 3); cols = int(np.ceil(np.sqrt((len(t) + 1) // 2))); size = 256 if cols <= 18 else 512; cell = size / cols; rng = np.random.default_rng(1)
     v = doc["bufferViews"][doc["images"][(lambda q: q["source"] if "source" in q else q["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
-    art = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((1024, 1024), Image.BOX); art = np.asarray(tinted(art) if K.get("dyed_all") else art).astype(float)
+    art = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((1024, 1024), Image.BOX); art = np.asarray(tinted(art) if K.get("dyed_all") else vivid(art) if K.get("vivid") else art).astype(float)
     whole = F.reshape(-1, 3); p, u = Q[whole], UV[whole]; n_ = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); area = np.linalg.norm(n_, axis=1); n_ = n_ / np.maximum(1e-12, area)[:, None]
     k = rng.choice(len(whole), 260000, p=area / area.sum()); w = rng.random((len(k), 2)); w = np.where(w.sum(1, keepdims=True) > 1, 1 - w, w); w = np.c_[1 - w.sum(1), w]; reach = np.ptp(Q, 0).max() * .06
     near = cKDTree(np.c_[np.einsum("ij,ijk->ik", w, p[k]), n_[k] * reach]); at = np.einsum("ij,ijk->ik", w, u[k]) % 1; paint = art[(at[:, 1] * 1023).astype(int), (at[:, 0] * 1023).astype(int)]
