@@ -2,7 +2,7 @@
 // instances. Every frame each instance is tested against the view and drawn at
 // the level of detail its distance deserves. tools/village.mjs packs the files.
 import * as T from "three";
-import { light } from "../light";
+import { light, pressing } from "../light";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "meshoptimizer/decoder";
@@ -139,17 +139,17 @@ export function villageKit(renderer) {
     const manager = new T.LoadingManager();
     // The single-file copy of the game carries these inside itself.
     if (packed) manager.setURLModifier((url) => packed[url.split("/").pop()] ?? url);
-    const pictures = new KTX2Loader(manager).setTranscoderPath(base + "basis/").detectSupport(renderer);
+    const pictures = !packed && pressing || new KTX2Loader(manager).setTranscoderPath(base + "basis/").detectSupport(renderer);
     const loader = new GLTFLoader(manager).setKTX2Loader(pictures).setMeshoptDecoder(MeshoptDecoder);
     await Promise.all(ALL.map(async (name) => {
       const gltf = await loader.loadAsync(base + "village/" + name + ".glb"), source = gltf.scene.children[0].material;
       const m = weather(new T.MeshStandardMaterial({ map: source.map, roughness: 0.88, side: T.DoubleSide, bumpMap: source.map, bumpScale: 1.4 }), STYLE[name]);
       m.map.anisotropy = 4;
-      if (light) m.map.onUpdate = (t) => { t.onUpdate = null; for (const l of t.mipmaps) l.data = null; };
+      if (light && packed) m.map.onUpdate = (t) => { t.onUpdate = null; for (const l of t.mipmaps) l.data = null; };
       m.name = name;
       for (const key of [name, name + "~"]) if (wanted.has(key)) build(key, gltf, m);
     }));
-    pictures.dispose();
+    pictures.dispose?.();
     root.userData.ready = true;
   }
   // A barrel within reach, which can be hidden while something else stands there.

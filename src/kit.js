@@ -1,4 +1,4 @@
-import { light as phone } from "./light";
+import { light as phone, pressedArt } from "./light";
 import * as T from "three";
 import { tau, cos, sin, abs, hypot, clamp } from "./land";
 export const scene = new T.Scene(),
@@ -15,7 +15,7 @@ export function texture(key) {
     const path = artPath(key);
     const t = globalThis.hostedLab && globalThis.queueLabArt
       ? globalThis.queueLabArt(path, loader)
-      : loader.load(path);
+      : (phone && !globalThis.highlandSport && pressedArt(key)) || loader.load(path);
     t.colorSpace = T.SRGBColorSpace;
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.anisotropy = 2;

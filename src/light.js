@@ -3,6 +3,9 @@
 // chip has its own. Add ?full or ?light to the address to choose by hand.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "meshoptimizer/decoder";
+import packed from "./phone.json";
 
 const asked = new URLSearchParams(location.search);
 export const light = asked.has("light") || (!asked.has("full") && matchMedia("(pointer: coarse)").matches);
@@ -85,10 +88,54 @@ if (light) {
   };
 }
 
+// Phones have models of their own, made by tools/phone.mjs. Their pictures stay compressed on the
+// graphics chip: at full size they take half the room that the others took at half their size.
+if (light) MeshoptDecoder.useWorkers(1);
+const own = new Set(packed), base = import.meta.env.BASE_URL;
+export function lighter(url) {
+  if (!light || globalThis.highlandSport || typeof url !== "string" || /^(blob|data):/.test(url)) return url;
+  const [folder, name] = url.split(/[?#]/)[0].split("/").slice(-2);
+  for (const f of [`${folder}/${name}`, `assets/${name}`, `assets/${name?.replace(/-[\w-]{8}\.glb$/, ".glb")}`]) if (own.has(f)) return base + "phone/" + f;
+  return url;
+}
+let ready; const chip = new Promise((go) => { ready = go; });
+const press = light && new KTX2Loader(new T.LoadingManager()).setTranscoderPath(base + "basis/").setWorkerLimit(2);
+const unpress = (by, data) => new Promise((done, fail) => by.parse(data, done, fail));
+const opened = async (blob) => { await chip; return unpress(press, await blob.arrayBuffer()); };
+const SMALL = 256, tiny = (l) => Math.max(l.width, l.height) <= SMALL;
+export const pressing = light && {
+  load(url, done, _, fail) {
+    fetch(url).then((r) => r.blob()).then(async (blob) => {
+      const t = await opened(blob);
+      Object.assign(t.image, { from: [blob], levels: t.mipmaps, bytes: t.mipmaps.reduce((n, l) => n + l.data.byteLength, 0) });
+      done(t);
+    }).catch(fail);
+  },
+};
+// The same for a picture by itself. It can be used at once, and shows as soon as it is there.
+export function pressedArt(key) {
+  if (!own.has(`art/${key}.ktx2`)) return null;
+  const t = new T.CompressedTexture([], 1, 1), url = `${base}phone/art/${key}.ktx2`, all = T.DefaultLoadingManager;
+  t.minFilter = T.LinearMipmapLinearFilter; all.itemStart(url);
+  pressing.load(url, (x) => { t.source.data = x.source.data; t.mipmaps = x.mipmaps; t.format = x.format; t.type = x.type; t.needsUpdate = true; all.itemEnd(url); }, null, () => { all.itemError(url); all.itemEnd(url); });
+  return t;
+}
+const refill = async (i) => { const t = await opened(i.from[0]); t.mipmaps.forEach((l, n) => { i.levels[n].data = l.data; }); i.complete = true; };
+// For a canvas they have to be unpacked altogether, which is seldom wanted.
+let spare, idle;
+async function unpacked(blob) {
+  if (!spare) { spare = new KTX2Loader(new T.LoadingManager()).setTranscoderPath(base + "basis/").setWorkerLimit(1); spare.workerConfig = {}; }
+  clearTimeout(idle);
+  const { data, width, height } = (await unpress(spare, await blob.arrayBuffer())).mipmaps[0], c = document.createElement("canvas"); c.width = width; c.height = height;
+  c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, width * height * 4), width, height), 0, 0);
+  clearTimeout(idle); idle = setTimeout(() => { spare.dispose(); spare = null; }, 9000);
+  return c;
+}
+
 // Lets go of the pictures and shapes that the graphics chip has taken. If one is wanted again,
 // for a copy with other settings, it is unpacked afresh from the file.
 // What a texture shows, for drawing on a canvas, even after it has been let go.
-export const pictured = async (t) => (t.image?.from ? decode(...t.image.from) : t.image);
+export const pictured = async (t) => (t.image?.levels ? unpacked(t.image.from[0]) : t.image?.from ? decode(...t.image.from) : t.image);
 let users = new Map(), todo = [], rest = 0;
 // The chip itself has no end of room either, and a walk round the whole map would fill it. What has
 // not been looked at for a while gives up its picture for a very small one, once there are too many.
@@ -97,13 +144,23 @@ const ROOM = (careful ? 130 : 210) * 1048576, minis = new Map(), back = [], boun
 let now = 0, turns = 0;
 export function watch(renderer) {
   if (!light) return;
+  press.detectSupport(renderer);
+  // Of the kinds this chip takes, the smallest: the loader would rather have one of twice the size.
+  if (press.workerConfig.etc2Supported) press.workerConfig.bptcSupported = false;
+  ready();
   const gl = renderer.getContext(), { bindTexture, activeTexture } = gl; let unit = gl.TEXTURE0;
   gl.activeTexture = (u) => { unit = u; activeTexture.call(gl, u); };
   gl.bindTexture = (kind, t) => { bound[unit - gl.TEXTURE0] = t; if (t) t.seen = now; bindTexture.call(gl, kind, t); };
 }
-const bytes = (i, t) => i.width * i.height * (t.isCompressedTexture ? 1.33 : 5.33);
+const bytes = (i, t) => i.bytes ?? i.width * i.height * (t.isCompressedTexture ? 1.33 : 5.33);
 const seenAt = (renderer, all) => { let s = 0; for (const t of all) s = Math.max(s, renderer.properties.get(t).__webglTexture?.seen ?? 0); return s; };
 async function shrink(renderer, source, all) {
+  if (source.data.levels) {
+    // The small sizes that come with it are kept, and will do.
+    const i = source.data; minis.set(source, { from: i.from, all, at: now }); i.complete = true;
+    for (const t of all) { t.mipmaps = i.levels.filter(tiny); t.dispose(); t.needsUpdate = true; }
+    return;
+  }
   const held = source.data, { from, width, height } = held, k = 96 / Math.max(width, height); held.busy = true;
   try {
     const b = await plain(await file(from[0]), { ...from[1], resizeWidth: Math.max(1, Math.round(width * k)), resizeHeight: Math.max(1, Math.round(height * k)), resizeQuality: "medium" });
@@ -116,12 +173,14 @@ async function shrink(renderer, source, all) {
 function restore(renderer) {
   if (back.length) {
     const [source, all, b] = back.shift(), mini = source.data;
-    source.data = b; minis.delete(source); for (const t of all) { t.dispose(); t.needsUpdate = true; } mini.close?.();
+    if (b) source.data = b; minis.delete(source); for (const t of all) { if (!b) t.mipmaps = [...mini.levels]; t.dispose(); t.needsUpdate = true; } if (b) mini.close?.();
     return;
   }
   if (++turns % 5) return;
   for (const [source, m] of minis) if (!m.busy && seenAt(renderer, m.all) > m.at) {
-    m.busy = true; decode(...m.from).then((b) => back.push([source, m.all, b]), () => { m.busy = false; });
+    m.busy = true;
+    if (source.data.levels) refill(source.data).then(() => back.push([source, m.all, null]), () => { m.busy = false; });
+    else decode(...m.from).then((b) => back.push([source, m.all, b]), () => { m.busy = false; });
   }
 }
 function makeRoom(renderer) {
@@ -131,7 +190,7 @@ function makeRoom(renderer) {
     if (minis.has(source)) { for (const t of all) minis.get(source).all.add(t); continue; }
     if (!seenAt(renderer, all) && ![...all].some((t) => renderer.properties.get(t).__webglTexture)) continue;
     const i = source.data; if (!i?.width) continue;
-    sum += bytes(i, [...all][0]); if (i.from && !i.busy && Math.max(i.width, i.height) > 200) old.push([seenAt(renderer, all), source, all]);
+    sum += bytes(i, [...all][0]); if (i.from && !i.busy && Math.max(i.width, i.height) > (i.levels ? SMALL : 200)) old.push([seenAt(renderer, all), source, all]);
   }
   store.pictures = sum;
   old.sort((a, b) => a[0] - b[0]);
@@ -159,7 +218,19 @@ function settle(renderer) {
   for (const [source, all] of users) {
     if (minis.has(source)) continue;
     const held = source.data, current = (t) => renderer.properties.get(t).__version === t.version;
-    if (held.from) {
+    if (held.levels) {
+      const taken = [...all].every((t) => t.version > 0 && current(t));
+      if (held.busy) continue;
+      if (!taken && held.complete !== false && ![...all].some((t) => renderer.properties.get(t).__webglTexture)) {
+        // Fetched, but nobody has been near it. It waits at half its size, and is whole a moment after it is first seen.
+        held.since ??= now;
+        if (now - held.since > 15000 && held.levels.length > 3 && held.width >= 512) { held.levels[0].data = null; for (const t of all) t.mipmaps = held.levels.slice(1); minis.set(source, { from: held.from, all, at: now }); }
+        continue;
+      }
+      if (taken === (held.complete === false)) continue;
+      if (taken) { held.complete = false; for (const l of held.levels) if (!tiny(l)) l.data = null; }
+      else { held.busy = true; refill(held).then(() => { for (const t of all) if (!current(t)) t.needsUpdate = true; }).finally(() => { held.busy = false; }); }
+    } else if (held.from) {
       if (held.busy || [...all].every((t) => t.version === 0 || current(t))) continue;
       held.busy = true;
       decode(...held.from).then((b) => { source.data = b; for (const t of all) if (!current(t)) t.needsUpdate = true; });
@@ -207,8 +278,9 @@ export async function plainly(mesh, triangles, error = 0.02) {
 // The downloaded file itself is of no use once everything has been taken out of it.
 export const emptied = (gltf) => { if (light) setTimeout(() => { for (const e of Object.values(gltf.parser.extensions)) if (e?.body) e.body = null; gltf.parser.cache.removeAll(); }, 12000); return gltf; };
 if (light) {
-  const parse = GLTFLoader.prototype.parse;
-  GLTFLoader.prototype.parse = function (data, path, done, fail) { return parse.call(this, data, path, (g) => { emptied(g); done(g); }, fail); };
+  const { parse, load } = GLTFLoader.prototype;
+  GLTFLoader.prototype.load = function (url, ...rest) { return load.call(this, lighter(url), ...rest); };
+  GLTFLoader.prototype.parse = function (data, path, done, fail) { if (!this.ktx2Loader) this.setKTX2Loader(pressing); if (!this.meshoptDecoder) this.setMeshoptDecoder(MeshoptDecoder); return parse.call(this, data, path, (g) => { emptied(g); done(g); }, fail); };
 }
 
 // In the forest the mist hides everything beyond a certain distance. A phone is not made to draw
