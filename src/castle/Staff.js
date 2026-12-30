@@ -48,9 +48,9 @@ export const STAFF = {
   george: { name: "George", file: "twin", scale: 1, coat: 0xc8601c, hair: 5, navy: true, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
   borgin: { name: "Mr Borgin", file: "dealer", scale: 0.97, eyes: "brown", says: ["“Can I help you? No? Then do not touch.”"] },
   // The Burrow.
-  molly: { name: "Mrs Weasley", file: "witchmother", scale: 0.98, coat: 0x8a4a52, hair: 5, ginger: true, eyes: "brown", says: ["“You look half starved, dear.”"] },
-  arthur: { name: "Mr Weasley", file: "clerk", scale: 1.02, coat: 0x3f6a4a, hair: 5, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
-  ron: { name: "Ron", file: "boy2", scale: 1.02, coat: 0x8a2a2a, hair: 5, eyes: "blue", says: ["“It’s a bit small.”"] },
+  molly: { name: "Mrs Weasley", file: "molly", scale: 1, eyes: "brown", says: ["“You look half starved, dear.”"] },
+  arthur: { name: "Mr Weasley", file: "arthur", scale: 1, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
+  ron: { name: "Ron", file: "ron", scale: 1, eyes: "blue", says: ["“It’s a bit small.”"] },
   ginny: { name: "Ginny", file: "girl2", scale: 0.94, coat: 0x3a6a5a, hair: 5, eyes: "brown", says: ["“Shh. Good bit.”"] },
   percy: { name: "Percy", file: "boy", scale: 1.04, coat: 0x2c3550, hair: 5, eyes: "blue", says: ["“Some of us are working.”"] },
   griphook: { name: "Griphook", file: "goblin", scale: 0.67, coat: 0x6a1c1c, much: 0.5, eyes: "hazel", says: ["“You have your key, I suppose?”"] },

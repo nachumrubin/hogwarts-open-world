@@ -63,7 +63,7 @@ const BUILD = { lips: [0, 1.537, 0.034, 0.0125], tie: [1.316, 0.029], mouth: 1.4
 function dyed(material, look, build) {
   const m = material.clone();
   m.onBeforeCompile = dyeing(look, build);
-  m.customProgramCacheKey = () => (build.cloth && look.coat ? "person in colour" : build.cloth ? "villager" : "person");
+  m.customProgramCacheKey = () => (build.cloth && look.coat ? "person in colour" : build.cloth ? "villager" : build.ruddy ? "person, ruddy" : "person");
   return m;
 }
 // The same dyes for any material. A mesh that was baked in a pose keeps its standing shape in `rest`.
@@ -84,7 +84,7 @@ export function dyeing(look, build, rest = "position", wool = null) {
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
  // Calm the painted blush, but leave the lips their colour.
  vec2 lip_=(vRest.xy-lips_.xy)/lips_.zw;
- float blush_=smoothstep(.6,.42,c_.g/max(c_.r,.001))*flesh*step(.5,vDye.b)*smoothstep(.85,1.25,length(lip_));
+ ${build.ruddy ? "// Ginger hair and red wool are no blush.\n float blush_=0.*" : "float blush_="}smoothstep(.6,.42,c_.g/max(c_.r,.001))*flesh*step(.5,vDye.b)*smoothstep(.85,1.25,length(lip_));
  c_=mix(c_,vec3(c_.r*1.03,c_.r*.565,c_.r*.44),blush_*.85);
  // Fine hair over skin is neither, so on the face anything light takes the tint.
  flesh=max(flesh,max(smoothstep(.05,.16,l_),step(vDye.g,.5))*step(lips_.y-.012,vRest.y));
