@@ -1,0 +1,14 @@
+interface:
+  display_name: Mobile 3D Visual Enhancement
+  short_description: Implement six mobile-friendly rendering upgrades
+  default_prompt: Use $mobile-3d-visual-enhancement to implement and benchmark visual
+    improvements in my existing 3D game.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
