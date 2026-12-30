@@ -48,11 +48,12 @@ export const STAFF = {
   george: { name: "George", file: "twin", scale: 1, coat: 0xc8601c, hair: 5, navy: true, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
   borgin: { name: "Mr Borgin", file: "dealer", scale: 0.97, eyes: "brown", says: ["“Can I help you? No? Then do not touch.”"] },
   // The Burrow.
-  molly: { name: "Mrs Weasley", file: "molly", scale: 1, eyes: "brown", says: ["“You look half starved, dear.”"] },
+  molly: { name: "Mrs Weasley", file: "molly", scale: 1, rests: true, eyes: "brown", says: ["“You look half starved, dear.”"] },
   arthur: { name: "Mr Weasley", file: "arthur", scale: 1, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
   ron: { name: "Ron", file: "ron", scale: 1, eyes: "blue", says: ["“It’s a bit small.”"] },
   ginny: { name: "Ginny", file: "girl2", scale: 0.94, coat: 0x3a6a5a, hair: 5, eyes: "brown", says: ["“Shh. Good bit.”"] },
   percy: { name: "Percy", file: "percy", scale: 1, eyes: "blue", says: ["“Some of us are working.”"] },
+  bill: { name: "Bill", file: "bill", scale: 1, rests: true, eyes: "blue", says: ["“Mum’s in full swing.”"] },
   griphook: { name: "Griphook", file: "goblin", scale: 0.67, coat: 0x6a1c1c, much: 0.5, eyes: "hazel", says: ["“You have your key, I suppose?”"] },
   ...Object.fromEntries([[0x24262c, 0.98], [0x243a2c, 0.96], [0x4a1a1e, 1], [0x26304a, 0.97]].map(([coat, scale], i) => ["clerk" + (i + 1), { name: "The goblin at the desk", file: "goblin", scale, coat, much: 0.6, eyes: ["hazel", "brown", "grey", "brown"][i], says: ["“Next.”"] }])),
   teller: { name: "The goblin at the counter", file: "goblin", scale: 0.65, eyes: "brown", says: ["“Next.”"] },
@@ -120,7 +121,8 @@ export function post(room, id, { x, y, z, yaw, sit = 0, reach = 3.6, teach = 0 }
       room.say = `${who.name}  ·  ${said ? "“" + said.text + "”" : who.says[line % who.says.length]}`;
     }
     const talking = talk ? talk.speaking : near ? t < until : (t + x) % 17 < 9;
-    person.habit = !sit && !near && (teach ? !who.shows && !talking : (t + x) % 29 < 16) ? "read" : teach && !who.shows ? "books" : null;
+    // Hands in pockets, or on hips, hold no books.
+    person.habit = !sit && !near && !who.rests && (teach ? !who.shows && !talking : (t + x) % 29 < 16) ? "read" : teach && !who.shows ? "books" : null;
     if (sit) return person.pose(dt, false, false, t, 1, talking ? "Sit talk" : "Sit");
     // Up and down the platform between one thought and the next.
     let moving = false;

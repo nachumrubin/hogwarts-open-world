@@ -14,6 +14,7 @@ import { linesOf, speak } from "../voices";
 import { blade, sketch } from "./BogFloor";
 import { SCALE, casement, chance, chimney, lamplight, lantern, materials, one, reseed } from "./AlleyHouses";
 import { puffs, wisp } from "./Dragon";
+import { gnomes, waddle } from "./Gnomes";
 import { gardening, stakes, strings } from "./BurrowGarden";
 import { GARDEN, HOME, LANE, POND, REACH, WATER, atBurrow, burrowGround, lane, lie, path } from "./BurrowLand";
 
@@ -192,8 +193,6 @@ function anglia(mats) {
   const S = (e, y, z, w) => V(e * w, y, z), lo = 0.93, hi = 1.4, f0 = 0.62, f1 = 0.28, b0 = -0.98, b1 = -1.16; const glass = 0x24343c; m.quad("paint", glass, S(-1, lo, f0, 0.62), S(1, lo, f0, 0.62), S(1, hi, f1, 0.54), S(-1, hi, f1, 0.54)).quad("paint", glass, S(1, lo, b0, 0.62), S(-1, lo, b0, 0.62), S(-1, hi, b1, 0.54), S(1, hi, b1, 0.54)); for (const e of [-1, 1]) { const q = [S(e, lo, f0, 0.62), S(e, lo, b0, 0.62), S(e, hi, b1, 0.54), S(e, hi, f1, 0.54)]; m.poly("paint", glass, e > 0 ? q : q.reverse()); for (const [z0, z1] of [[f0, f1], [-0.25, -0.3], [b0, b1]]) m.beam("paint", C, [e * 0.63, lo, z0], [e * 0.55, hi, z1], 0.05); m.beam("gilt", CH, [e * 0.735, 0.92, 0.7], [e * 0.735, 0.92, -1.6], 0.025); } m.box("paint", W, 0, 1.43, -0.45, 1.14, 0.07, 1.62);
   m.box("gilt", CH, 0, 0.42, 1.95, 1.5, 0.11, 0.08).box("gilt", CH, 0, 0.42, -1.95, 1.5, 0.11, 0.08).box("gilt", 0x8a9094, 0, 0.6, 1.91, 0.76, 0.16, 0.03).box("paint", 0xf4f0e0, 0, 0.36, 2.0, 0.5, 0.12, 0.02); return m.build(mats);
 }
-// A gnome: mostly potato.
-function gnome(mats) { const m = new Mason(SCALE), S = 0xb08a68; m.ball("cloth", S, 0, 0.27, 0, 0.21, 0.22, 0.2, 9).ball("cloth", 0x8a6a4e, 0, 0.11, 0, 0.17, 0.2, 0.15, 7).ball("cloth", S, 0, 0.25, 0.11, 0.06, 0.07, 0.07, 6); for (const e of [-1, 1]) m.ball("plain", 0x14100c, e * 0.045, 0.3, 0.09, 0.03).ball("cloth", 0x7a5c44, e * 0.05, 0.02, 0.03, 0.08, 0.05, 0.13, 6).beam("cloth", S, [e * 0.08, 0.16, 0], [e * 0.15, 0.08, 0.04], 0.035); return m.build(mats); }
 // A hen that puts one foot before the other and stoops for what she finds.
 const PLUMAGE = [0xffffff, 0xb87848, 0xfff4e4, 0x8a6a5a, 0xd89a68];
 function hen(i) {
@@ -243,20 +242,31 @@ export function theBurrow() {
     // The car. It rises a hand off the grass when it thinks itself unobserved.
     const car = anglia(mats); car.position.set(X(-12), Y(-12, 1.5) + 0.02, Z(1.5)); car.rotation.y = 0.7; car.traverse((o) => { o.castShadow = true; }); root.add(car); block(X(-12), Z(1.5), 1.6, 4, HOME.y - 1, 2.6, 0.7); let lift = 0;
     moving.push((dt, p, t) => { const d = hypot(p.x - car.position.x, p.z - car.position.z), want = d > 9 && d < 60 ? 0.35 + 0.1 * sin(t * 1.4) : 0; lift += (want - lift) * (1 - exp(-dt * (want ? 0.7 : 4))); car.position.y = Y(-12, 1.5) + 0.02 + lift; car.rotation.z = lift * 0.12 * sin(t * 0.9); if (d < 3 && !car.told) { car.told = true; say = "A Ford Anglia  ·  It was not on the ground a moment ago"; calls.push({ kind: "clang", x: car.position.x, y: car.position.y, z: car.position.z }); } });
-    // Gnomes: up out of their holes to look, and back; and over the hedge, by way of the twins.
-    const HOLES = [[8.5, 13], [9.6, 16.5], [7, 19], [-6, 14.5], [-8, 19], [10.6, 1.2], [-3, 22]].map(([u, v], i) => { const o = loose(gnome(mats)); const mound = new T.Mesh(new T.ConeGeometry(0.34, 0.2, 9), new T.MeshLambertMaterial({ color: 0x5a4230 })); mound.position.set(X(u), Y(u, v) + 0.03, Z(v)); mound.receiveShadow = true; root.add(mound); return { o, u, v, t: i * 1.3, k: 0 }; });
-    moving.push((dt, p, t) => HOLES.forEach((h, i) => { const dx = p.x - X(h.u), dz = p.z - Z(h.v), d = hypot(dx, dz), want = d > 2.6 && sin(t * 0.55 + i * 1.9) > -0.1 ? 1 : 0; h.k += (want - h.k) * (1 - exp(-dt * (want ? 3 : 12))); h.o.position.set(X(h.u), Y(h.u, h.v) - 0.36 + 0.42 * h.k, Z(h.v)); h.o.rotation.y = d < 14 ? atan2(dx, dz) : sin(t * 0.8 + i) * 2; h.o.visible = h.k > 0.05; if (d < 3 && !h.told && h.k > 0.3) { h.told = true; calls.push({ kind: "gnome", x: X(h.u), y: HOME.y + 0.4, z: Z(h.v) }); } }));
-    const thrown = loose(gnome(mats)); thrown.visible = false; const lads = [["fred", 17.5, 17.5, 1.9], ["george", 20, 14.4, 1.4]].map(([id, u, v, a], i) => { const l = { u, v, a, t: 3 + i * 5, at: -9, face: a, id }; member(id).then((g) => { l.who = g; g.actor.position.set(X(u), Y(u, v), Z(v)); root.add(g.actor); }).catch(() => {}); return l; });
+    // Gnomes: up out of their holes to look, and back; two on errands of their own from hole to hole; and over the hedge, by way of the twins.
+    const crowd = gnomes(root, 10, !phone), HOLES = [[8.5, 13], [9.6, 16.5], [7, 19], [-6, 14.5], [-8, 19], [10.6, 1.2], [-3, 22]].map(([u, v], i) => { const mound = new T.Mesh(new T.ConeGeometry(0.34, 0.2, 9), new T.MeshLambertMaterial({ color: 0x5a4230 })); mound.position.set(X(u), Y(u, v) + 0.03, Z(v)); mound.receiveShadow = true; root.add(mound); return { o: crowd.all[i], u, v, k: 0 }; });
+    moving.push((dt, p, t) => HOLES.forEach((h, i) => { const dx = p.x - X(h.u), dz = p.z - Z(h.v), d = hypot(dx, dz), want = d > 2.6 && sin(t * 0.55 + i * 1.9) > -0.1 ? 1 : 0; h.k += (want - h.k) * (1 - exp(-dt * (want ? 3 : 12))); h.o.scale.setScalar(0.88 + 0.06 * (i % 5)); h.o.position.set(X(h.u), Y(h.u, h.v) - 0.4 + 0.46 * h.k, Z(h.v)); h.o.rotation.set(0, d < 14 ? atan2(dx, dz) : sin(t * 0.8 + i) * 2, 0.07 * sin(t * 1.7 + i * 2)); h.o.wave = sin(t * (d < 6 ? 11 : 3) + i) * (d < 6 ? 0.9 : 0.4); h.o.visible = h.k > 0.05; if (d < 3 && !h.told && h.k > 0.3) { h.told = true; calls.push({ kind: "gnome", x: X(h.u), y: HOME.y + 0.4, z: Z(h.v) }); } }));
+    const errands = [[0, 1, 2], [3, 4, 6]].map((ring, i) => ({ o: crowd.all[7 + i], ring, on: 0, u: HOLES[ring[0]].u, v: HOLES[ring[0]].v, k: 0, wait: 2 + i * 3, way: 0, face: 0 }));
+    moving.push((dt, p, t) => { for (const g of errands) {
+      const d = hypot(p.x - X(g.u), p.z - Z(g.v)), scared = d < 3.2;
+      if (g.wait > 0) { g.k = max(0, g.k - dt * 3); if ((g.wait -= dt) <= 0) { if (d < 5) g.wait = 1; else g.on = (g.on + 1 + (random() < 0.4 ? 1 : 0)) % 3; } }
+      else {
+        const h = HOLES[g.ring[g.on]], du = h.u - g.u, dv = h.v - g.v, far = hypot(du, dv), pace = scared ? 2.1 : 0.62; g.k = min(1, g.k + dt * 2.5); if (scared && !(t < g.hush)) { g.hush = t + 6; calls.push({ kind: "gnome", x: X(g.u), y: Y(g.u, g.v) + 0.3, z: Z(g.v) }); }
+        if (far < 0.12) g.wait = 4 + random() * 7; else if (g.k > 0.6) { const s = min(far, pace * dt); g.u += du / far * s; g.v += dv / far * s; g.way += s * (scared ? 0.6 : 1); g.o.turn = atan2(X(h.u) - X(g.u), Z(h.v) - Z(g.v)); }
+      }
+      const w = (g.o.turn ?? 0) - g.face; g.face += atan2(sin(w), cos(w)) * (1 - exp(-dt * 6)); g.o.position.set(X(g.u), Y(g.u, g.v) - 0.44 * (1 - g.k), Z(g.v)); g.o.rotation.set(0, g.face, 0); waddle(g.o, g.way, scared && g.wait <= 0); g.o.visible = g.k > 0.03;
+    } });
+    const thrown = crowd.all[9]; const lads = [["fred", 17.5, 17.5, 1.9], ["george", 20, 14.4, 1.4]].map(([id, u, v, a], i) => { const l = { u, v, a, t: 3 + i * 5, at: -9, face: a, id }; member(id).then((g) => { l.who = g; g.actor.position.set(X(u), Y(u, v), Z(v)); root.add(g.actor); }).catch(() => {}); return l; });
     moving.push((dt, p, t) => {
       for (const l of lads) if (l.who) {
         const d = hypot(p.x - X(l.u), p.z - Z(l.v)), near = d < 3.4 && !p.fly; if (near && t > (l.next ?? 0)) { l.next = t + 16; const s = speak(l.id, linesOf(l.id, "home") ? "home" : "hello", { x: X(l.u), y: Y(l.u, l.v) + 1.5, z: Z(l.v) }); l.talk = t + (s?.long ?? 3); say = s ? `${l.who.title}  ·  “${s.text}”` : say; }
         const talking = t < (l.talk ?? 0); if (!near && !talking && t > l.t) { l.t = t + 9 + random() * 5; l.at = t; }
         const w = t - l.at, want = (near ? atan2(p.x - X(l.u), p.z - Z(l.v)) : l.a) - l.face; l.face += atan2(sin(want), cos(want)) * (1 - exp(-dt * 4)); l.who.actor.rotation.y = l.face; l.who.pose(dt, false, false, t + l.u, 1, talking ? "Talk" : "Idle");
         // Round and round, and let go.
-        if (w < 2.4) { const a = w * 7.5, hold = w < 1.7, y = 1.5 + 0.35 * sin(a), z = 0.35 + 0.25 * cos(a); l.who.reach(-1, -0.25, hold ? y : 1.7, hold ? z : 0.55, min(1, w * 4, (2.4 - w) * 4)); thrown.visible = true; if (hold) { l.who.palm(thrown.position); thrown.position.y -= 0.12; thrown.rotation.set(a, 0, 0); } else if (!l.gone) { l.gone = true; l.fly = { t, x: thrown.position.x, y: thrown.position.y, z: thrown.position.z }; calls.push({ kind: "gnome", x: thrown.position.x, y: thrown.position.y, z: thrown.position.z }); } } else l.gone = false;
+        if (w < 2.4) { const a = w * 7.5, hold = w < 1.7, y = 1.5 + 0.35 * sin(a), z = 0.35 + 0.25 * cos(a); l.who.reach(-1, -0.25, hold ? y : 1.7, hold ? z : 0.55, min(1, w * 4, (2.4 - w) * 4)); thrown.visible = true; if (hold) { l.who.palm(thrown.position); thrown.wave = 1.2 * sin(t * 19); thrown.step = sin(t * 23); thrown.rotation.set(a + PI, 0, 0); } else if (!l.gone) { l.gone = true; l.fly = { t, x: thrown.position.x, y: thrown.position.y, z: thrown.position.z }; calls.push({ kind: "gnome", x: thrown.position.x, y: thrown.position.y, z: thrown.position.z }); } } else l.gone = false;
         if (l.fly) { const f = (t - l.fly.t) / 1.9; if (f > 1) { l.fly = null; thrown.visible = false; } else { thrown.visible = true; thrown.position.set(l.fly.x + sin(l.a) * 24 * f, l.fly.y + 15 * f - 16.5 * f * f, l.fly.z + cos(l.a) * 24 * f); thrown.rotation.set(t * 9, t * 5, 0); } }
       }
     });
+    moving.push((dt, p, t) => crowd.update(t));
     // The rest of the ground, as far as cards and crowns go, throws no shadow on a phone.
     if (phone) root.traverse((o) => { if (o.parent?.parent === root && o.geometry?.attributes.position.count > 60000) o.castShadow = false; });
   }

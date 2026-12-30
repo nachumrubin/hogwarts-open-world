@@ -115,6 +115,7 @@ KINDS = {
     "cabbage": dict(size=.42, axis=0, levels=[4589, "1500q", "300s"], pictured=True, picture=512), "poppies": dict(size=.8, axis=1, levels=["4800p", "1500p", "300s"], pictured=True, picture=512), "gold-poppies": dict(size=.7, axis=1, levels=["4800p", "1500p", "300s"], pictured=True, picture=512),
     "runner-beans": dict(size=2.05, axis=1, levels=["2600p", "1000p", "300s"], pictured=True, picture=512),
     "kitchen-island": dict(fit=(1.66, .84, .31), levels=[5000, "1800q", "400s"], pictured=True, picture=1024), "cottage-bed": dict(fit=(1.36, 1.1, 2.1), vivid=2.4, levels=[3800, "1700q", "500s"], pictured=True, picture=1024),
+    "gnome": dict(size=.42, axis=1, levels=["8000q", "3000q", "700s"], pictured=True, picture=1024, mend=True),
     "foxglove": dict(size=.95, axis=1, levels=["3400p", "1100p", "300s"], pictured=True, picture=512),
     "hen": dict(size=.42, axis=1, levels=[4400, "1700q", "500s"], pictured=True, picture=512), "kitchen-sink": dict(fit=(1.65, 1.25, .84), levels=[9000, "3200q", "700s"], pictured=True, picture=1024),
     "farm-table": dict(fit=(2.9, .79, 1.12), levels=[7000, "2600q", "600s"], pictured=True, picture=1024), "writing-stand": dict(size=1.28, axis=1, levels=[9000, "3000q", "700s"], pictured=True, picture=1024),
@@ -207,6 +208,26 @@ if K["levels"]:
         if slack != K["levels"]:
             subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lods.mjs"), d, *map(str, slack)], check=True)
             LEVELS = [np.fromfile(f"{d}/o{i}", "<u4") for i in range(len(slack))]
+
+if K.get("mend"):     # a face simplified along the edge of its patch of the picture shows a corner of somebody else's patch: draw it in towards its own
+    from PIL import ImageDraw
+    t = F.reshape(-1, 3); patch = np.arange(len(UV))
+    while True:
+        low = patch.copy(); m = patch[t].min(1)
+        for c in range(3): np.minimum.at(low, t[:, c], m)
+        low = low[low]
+        if (low == patch).all(): break
+        patch = low
+    whose = Image.new("I", (2048, 2048), -1); pen = ImageDraw.Draw(whose)
+    for f in t: pen.polygon([tuple(v) for v in UV[f] * 2048], fill=int(patch[f[0]]), outline=int(patch[f[0]]))
+    whose = np.asarray(whose); grid = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
+    def strays(q, own): at_ = np.clip(np.einsum("gc,fcd->fgd", grid, q) * 2048, 0, 2047).astype(int); seen = whose[at_[..., 1], at_[..., 0]]; return ((seen != own[:, None]) & (seen >= 0)).any(1)
+    for l, t in enumerate(LEVELS[:2]):
+        t = t.reshape(-1, 3).copy(); own = patch[t[:, 0]]; bad = strays(UV[t], own) | (patch[t] != own[:, None]).any(1); old, own = t[bad], own[bad]; best = np.repeat(UV[old[:, :1]], 3, 1); todo = np.ones(len(old), bool)
+        for k in (.8, .6, .4, .25, .1):
+            for c in range(3): q = UV[old[:, c:c + 1]] * (1 - k) + UV[old] * k; good = todo & (patch[old] == patch[old[:, :1]]).all(1) & ~strays(q, own); best[good] = q[good]; todo &= ~good
+        print("mended", bad.sum(), "flat", todo.sum()); t[bad] = len(Q) + np.arange(len(old) * 3).reshape(-1, 3); LEVELS[l] = t.astype("<u4").ravel()
+        Q, N, UV = np.concatenate([Q, Q[old.ravel()]]), np.concatenate([N, N[old.ravel()]]), np.concatenate([UV, best.reshape(-1, 2).astype("<f4")]); patch = np.concatenate([patch, patch[old.ravel()]])
 
 if K.get("turn") == "wall" and kind == "torch": Q[:, 2] -= Q[:, 2].min()
 if "seat" in K: a, b = K["seat"]; h = Q[:, 1].max(); Q[:, 1] = np.interp(Q[:, 1], [0, a * h, h], [0, b, h])
