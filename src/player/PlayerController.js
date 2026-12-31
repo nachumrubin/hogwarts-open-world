@@ -50,7 +50,7 @@ export function canStep(p, x, z) {
   // Buckbeak is broader than a boy, and keeps out of doors and out of the water.
   if (p.beak && !p.fly && (hit(x, p.y, z, 0.75) || deckUnder(x, z, p.y) > -Infinity || roomAt(x, p.y, z) || height(x, z) < 0.15)) return false;
   // Nobody flies in at the front door.
-  if (p.fly && roomAt(x, p.y, z)) return false;
+  if (p.fly) { const r = roomAt(x, p.y, z); if (r && !r.airy) return false; }
   // Nor does anybody walk off a floor of the castle into thin air.
   if (!p.fly && p.y > 70 && deckUnder(x, z, p.y) === -Infinity) { const floor = deckUnder(p.x, p.z, p.y), earth = height(x, z); if (floor > earth + 1.6 && p.y - 1.72 > earth + 1.6) return false; }
   if (!p.fly && (deckUnder(x, z, p.y) > -Infinity || roomAt(p.x, p.y, p.z))) return sound(p, x, z);

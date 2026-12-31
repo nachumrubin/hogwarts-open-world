@@ -23,7 +23,8 @@ import { orreryLoft, LOFT } from "./Loft";
 import { doorway, warp, stepThrough } from "./Doorway";
 import { enliven, hurry } from "./Climb";
 import { peeves } from "./Peeves";
-import { forbidden, mirrorRoom, wayIn, calls as growls } from "./Erised";
+import { forbidden, mirrorRoom, wayIn, TRAP, mirrorDoor, calls as growls } from "./Erised";
+import { trials, doors as tried, drop, ladder, blackDoor, won } from "./Trials";
 import { flyingLesson } from "./FlyingLesson";
 import { post } from "./Staff";
 import { burrow, shackRoom, ways } from "./Burrow";
@@ -44,7 +45,7 @@ export function hogwarts() {
   scene.add(shell.group);
   const greenery = growGreenhouses(), repotting = mandrakes();
   const bank = vaultRooms(), alleys = alleyShops(), weasleys = burrowRooms();
-  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), ...alleys, ...bank, weasleys, orchardCellar(hang), potions(hang), orreryLoft(hang), forbidden(), mirrorRoom()], byName = new Map(all.map((r) => [r.name, r]));
+  const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), ...alleys, ...bank, weasleys, orchardCellar(hang), potions(hang), orreryLoft(hang), forbidden(), ...trials(), mirrorRoom()], byName = new Map(all.map((r) => [r.name, r]));
   const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
   for (const [r, n, side] of doors) { well.sees.push(r.name); doorway(well, r, GS.x + (side === "w" ? -GS.half : GS.half), level(n), GS.z, side === "w" ? Math.PI / 2 : -Math.PI / 2); }
   doorway(hall, byName.get("Undercroft Stair"), ENTRY.x, level(0), ENTRY.z, Math.PI / 2);
@@ -56,7 +57,12 @@ export function hogwarts() {
   warp([GS.x, level(5), GS.z - GS.half + 0.75, 0], [LOFT.x + Math.sin(LOFT.door) * (LOFT.r - 0.85), LOFT.y, LOFT.z + Math.cos(LOFT.door) * (LOFT.r - 0.85), LOFT.door + Math.PI], "The north door opens on the west tower", "Back on the fifth floor, more or less");
   // The door in the corner of the third floor that everybody was told to keep away from.
   warp([GS.x + 10.75, level(3), GS.z + GS.half - 0.75, Math.PI], wayIn, "Alohomora  ·  The door on the third floor clicks open", "Out again, and quickly  ·  Third floor");
-  doorway(byName.get("Third Floor"), byName.get("Mirror Room"), wayIn[0], DEEP, -227, 0);
+  // Down through the trapdoor, by way of everything the teachers thought of, to the mirror. The way out again is short.
+  for (const [from, to, z, may, w = 2.4, h = 4] of tried) doorway(byName.get(from), byName.get(to), drop[0], blackDoor[1], z, 0, w, h, 0x9a8878, may, true);
+  warp(TRAP, drop, "Down, down, down  ·  Through the trapdoor", "", (end) => end === 0);
+  warp(ladder, wayIn, "Hand over hand up the rope ladder  ·  The third-floor corridor", "", (end) => end === 0);
+  warp(blackDoor, mirrorDoor, "Through the black fire, and it does not burn", "", (end) => end === 0 && won.onward);
+  warp(mirrorDoor, wayIn, "A stair nobody mentioned  ·  Back on the third floor", "", (end) => end === 0);
   enliven(well, flights);
   post(byName.get("Library"), "inkpen", { x: -282.7, y: level(4), z: -200.6, yaw: Math.PI / 2 });
   post(hall, "grubb", { x: -309.6, y: level(0), z: -166.6, yaw: 1.2 });

@@ -1,10 +1,13 @@
 """What stands in the chambers under the third floor: the giant chessmen, cut from the likenesses of people
-and creatures already in the game, and the mountain troll, modelled here.
+already in the game, the mountain troll, and the winged keys.
 
-  python3 -I tools/trials.py chess public/castle/chessmen.glb     (needs numpy, and node for the simplifying)
-  python3 -I tools/trials.py troll public/castle/troll.glb        (needs scikit-image as well)
+  python3 -I tools/trials.py chess public/castle/chessmen.glb STONE-HORSE.glb     (needs numpy, and node for the simplifying)
+  python3 -I tools/trials.py troll public/castle/troll.glb MOUNTAIN-TROLL.glb EYES     (Pillow as well; EYES: [[x, y, z], [x, y, z]])
+  python3 -I tools/trials.py key public/castle/winged-key.glb WINGED-KEY.glb
+  python3 -I tools/trials.py vials public/castle/vials.glb FOLDER-OF-POTIONS     (and `frame public/castle/erised-frame.glb ERISED-FRAME.glb`)
+  python3 -I tools/trials.py harp public/castle/harp.glb GOLDEN-HARP.glb
 
-Chessmen are meshes named pawn, rook and so on with a box-projected picture; the troll is L0 and L1 in vertex colours.
+Chessmen are meshes named pawn, rook and so on with a box-projected picture; the troll is L0 and L1, the key fine and plain, each with one picture.
 """
 import gzip, json, os, struct, subprocess, sys, tempfile
 import numpy as np
@@ -30,9 +33,9 @@ def weld(P, F, step=1e-4):
 def islands(P, F):
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     return connected_components(coo_matrix((np.ones(len(F) * 2), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), shape=(len(P),) * 2), directed=False)[1]
-def lighter(P, F, *wants):
+def lighter(P, F, *wants, uv=None):
     with tempfile.TemporaryDirectory() as d:
-        P.astype("<f4").tofile(d + "/p"); np.hstack([normals(P, F), np.zeros((len(P), 2))]).astype("<f4").tofile(d + "/a"); F.astype("<u4").tofile(d + "/i")
+        P.astype("<f4").tofile(d + "/p"); np.hstack([normals(P, F), np.zeros((len(P), 2)) if uv is None else uv]).astype("<f4").tofile(d + "/a"); F.astype("<u4").tofile(d + "/i")
         subprocess.run(["node", HERE + "/lods.mjs", d, *map(str, wants)], check=True)
         out = []
         for i in range(len(wants)):
@@ -82,7 +85,18 @@ def split(P, F, crease=.62):
             near = [t for t in by[k] if un[t] @ un[i] > crease]; n = fn[near].sum(0); G[i, c] = len(Q); Q.append(P[k]); N.append(n / max(1e-12, np.linalg.norm(n)))
     Q, N = np.array(Q), np.array(N); _, first, back = np.unique(np.round(np.hstack([Q, N]) * 5e3).astype(np.int64), axis=0, return_index=True, return_inverse=True)
     return Q[first], N[first], back.ravel()[G]
-def write(meshes):
+def meshy(path):
+    from PIL import Image; import io
+    j, acc = load(path); q = j["meshes"][0]["primitives"][0]; m = j["materials"][q["material"]]["pbrMetallicRoughness"].get("baseColorTexture", {}).get("index")
+    if m is None: P = acc(q["attributes"]["POSITION"]).astype(float); return P, acc(q["indices"]).astype(int).reshape(-1, 3), np.zeros((len(P), 2)), None
+    t = j["textures"][m]; v = j["bufferViews"][j["images"][t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"]]["bufferView"]]
+    b = open(path, "rb").read(); o = 28 + struct.unpack("<I", b[12:16])[0] + v.get("byteOffset", 0)
+    return acc(q["attributes"]["POSITION"]).astype(float), acc(q["indices"]).astype(int).reshape(-1, 3), acc(q["attributes"]["TEXCOORD_0"]).astype(float), Image.open(io.BytesIO(b[o:o + v["byteLength"]])).convert("RGB")
+def smooth(P, F):  # normals that take no notice of seams in the picture
+    _, back = np.unique(np.round(P / 1e-4).astype(np.int64), axis=0, return_inverse=True); back = back.ravel(); n = np.zeros((back.max() + 1, 3)); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    for k in range(3): np.add.at(n, back[F[:, k]], c)
+    return (n / np.maximum(1e-12, np.linalg.norm(n, axis=1, keepdims=True)))[back]
+def write(meshes, picture=None):
     out, views, accessors = bytearray(), [], []
     def accessor(a, kind, t):
         a = np.ascontiguousarray(a)
@@ -90,8 +104,14 @@ def write(meshes):
         views.append({"buffer": 0, "byteOffset": len(out), "byteLength": a.nbytes, "target": t}); out.extend(a.tobytes())
         accessors.append({"bufferView": len(views) - 1, "componentType": {"<f4": 5126, "<u2": 5123, "<u4": 5125}[a.dtype.str], "count": len(a), "type": kind, **({"min": a.min(0).tolist(), "max": a.max(0).tolist()} if kind == "VEC3" else {})}); return len(accessors) - 1
     made = [{"name": n, "primitives": [{"attributes": {"POSITION": accessor(P.astype("<f4"), "VEC3", 34962), "NORMAL": accessor(N.astype("<f4"), "VEC3", 34962), **{k: accessor(v.astype("<f4"), f"VEC{v.shape[1]}", 34962) for k, v in more.items()}}, "indices": accessor(F.ravel().astype("<u2" if len(P) < 65536 else "<u4"), "SCALAR", 34963)}]} for n, P, N, F, more in meshes]
+    more = {}
+    if picture is not None:
+        import io; f = io.BytesIO(); picture.save(f, "JPEG", quality=86, optimize=True); a = f.getvalue()
+        while len(out) % 4: out.append(0)
+        views.append({"buffer": 0, "byteOffset": len(out), "byteLength": len(a)}); out.extend(a); more = {"images": [{"bufferView": len(views) - 1, "mimeType": "image/jpeg"}], "samplers": [{}], "textures": [{"source": 0, "sampler": 0}], "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 0}}]}
+        for q in made: q["primitives"][0]["material"] = 0
     while len(out) % 4: out.append(0)
-    j = json.dumps({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(made)))}], "nodes": [{"name": m["name"], "mesh": i} for i, m in enumerate(made)], "meshes": made, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(out)}]}, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4)
+    j = json.dumps({**more, "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(made)))}], "nodes": [{"name": m["name"], "mesh": i} for i, m in enumerate(made)], "meshes": made, "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(out)}]}, separators=(",", ":")).encode(); j += b" " * (-len(j) % 4)
     open(target, "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(j) + len(out)) + struct.pack("<II", len(j), 0x4E4F534A) + j + struct.pack("<II", len(out), 0x004E4942) + out); print(target, os.path.getsize(target) // 1024, "kB", [(m[0], len(m[3])) for m in meshes])
 
 if what == "chess":
@@ -106,15 +126,11 @@ if what == "chess":
     # A round keep with a parapet.
     n = 10; teeth = [box((.24, .3, .15), (np.sin(a) * .6, 2.42, np.cos(a) * .6), np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])) for a in np.arange(n) * 2 * np.pi / n]
     men["rook"] = join([base(.78), lathe([(.66, top), (.6, .62), (.52, .8), (.46, 1.5), (.44, 1.95), (.5, 2.05), (.5, 2.12), (.68, 2.28), (.68, 2.43), (.53, 2.43), (.5, 2.2), (0, 2.2)], 24), *teeth, *[lathe([(.47, h), (.5, h + .03), (.5, h + .09), (.46, h + .12)], 24) for h in (1.0, 1.5)]])
-    # A horse's head and neck, without the horn or the loose hair.
-    j, acc = load(f"{ROOT}/public/creatures/unicorn.glb.gz"); q = j["meshes"][0]["primitives"][0]; P, F = weld(acc(q["attributes"]["POSITION"]).astype(float), acc(q["indices"]).astype(int).reshape(-1, 3), 2e-4); of = islands(P, F); size = np.bincount(of); big = np.argsort(-size)[:6]
-    for b in big: print("island", size[b], P[of == b].min(0).round(2), P[of == b].max(0).round(2))
-    F = F[of[F[:, 0]] == big[0]]; mid = P[F].mean(1); F = F[(mid[:, 1] - 1.16) * .5 + (mid[:, 2] - .6) > 0]
-    used, F = np.unique(F, return_inverse=True); P = P[used]; F = F.reshape(-1, 3);
-    edge = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = np.sort(edge, 1); _, i, c = np.unique(key, axis=0, return_index=True, return_counts=True); rim = edge[i[c == 1]]; low = rim[(P[rim[:, 0], 1] - 1.16) * .5 + (P[rim[:, 0], 2] - .6) < .06]
-    # The cut edge runs down into the plinth.
-    foot = P.copy(); foot[:, 1] = P[:, 1].min() - .16; c_ = foot[np.unique(low)].mean(0); foot = c_ + (foot - c_) * [1.2, 1, .5] + [0, 0, .12]; m_ = len(P); P, F = np.vstack([P, foot]), np.vstack([F, np.c_[low[:, 1], low[:, 0], low[:, 0] + m_], np.c_[low[:, 1], low[:, 0] + m_, low[:, 1] + m_]]); used, F = np.unique(F, return_inverse=True); P, F = P[used], F.reshape(-1, 3)
-    P, F, _ = statue(P, F, 2.05, 4200); men["knight"] = join([base(.78), (P + [0, -.06, .06], F)])
+    # The owner's carved horse, on its own plinth with ours under it.
+    P, F, _, _ = meshy(sys.argv[3]); P, F = weld(P, F); of = islands(P, F); F = F[of[F[:, 0]] == np.bincount(of).argmax()]; used, F = np.unique(F, return_inverse=True); P, F = P[used], F.reshape(-1, 3)
+    # It looks over its shoulder. The board is straight ahead.
+    c_, s_ = np.cos(-.62), np.sin(-.62); P = np.stack([P[:, 0] * c_ + P[:, 2] * s_, P[:, 1], -P[:, 0] * s_ + P[:, 2] * c_], -1)
+    P = P - [0, P[:, 1].min(), 0]; k = 2.62 / P[:, 1].max(); r_ = np.hypot(P[:, 0], P[:, 2]); low = P[:, 1] < .3; edge = np.percentile(r_[P[:, 1] < .12], 60); P[:, [0, 2]] *= np.where(low & (r_ > edge), edge / np.maximum(r_, 1e-6), 1)[:, None]; P, F, _ = lighter(P, F, 6000)[0]; men["knight"] = (P * k, F)
     P, F, at = person("monk"); y = P[:, 1].max(); h = at["Head"]; lo = P[:, 1].min(); x_, z_ = (P[:, 0].min() + P[:, 0].max()) / 2, (P[:, 2].min() + P[:, 2].max()) / 2; P, F, k = statue(P, F, 2.05, 4200)
     H = lambda p: ((np.array(p) - [x_, lo, z_]) * k + [0, top, 0]); c_ = H(h)
     # A mitre, split at the top, and a crook.
@@ -126,61 +142,63 @@ if what == "chess":
         if name == "king": men[name] = join([men[name], box((.1, .1, .05), c_ + [-.05, .32, 0]), box((.045, .3, .045), c_ + [0, .2, 0]), box((.2, .05, .045), c_ + [0, .37, 0])])
     meshes = []
     for name, (P, F) in men.items():
-        P, N, F = split(P, F); a = np.abs(N); x = (a[:, 0] >= a[:, 2]) & (a[:, 0] > a[:, 1]); y = (a[:, 1] >= a[:, 0]) & (a[:, 1] > a[:, 2])
+        P, N, F = split(P, F, .45); a = np.abs(N); x = (a[:, 0] >= a[:, 2]) & (a[:, 0] > a[:, 1]); y = (a[:, 1] >= a[:, 0]) & (a[:, 1] > a[:, 2])
         uv = np.where(y[:, None], P[:, [0, 2]], np.where(x[:, None], P[:, [2, 1]], P[:, [0, 1]])) / 1.6; meshes.append((name, P, N, F, {"TEXCOORD_0": uv}))
     write(meshes)
 
 if what == "troll":
-    from skimage.measure import marching_cubes; from scipy.ndimage import gaussian_filter
-    # Flat on his back, his head to the north (-z), y up. Everything in metres: twelve feet of him.
-    h = .035; lo, hi = np.array([-2.1, -.1, -2.35]), np.array([2.1, 1.75, 2.45]); n = ((hi - lo) / h).astype(int); X = np.stack(np.meshgrid(*[lo[i] + np.arange(n[i]) * h for i in range(3)], indexing="ij"), -1).astype("f4")
-    D = np.full(n, 9., "f4"); part = np.zeros(n, "u1")
-    def melt(d, k, tag=None):
-        global D, part
-        if tag is not None: part = np.where(d < D, tag, part)
-        q = np.clip(.5 + .5 * (D - d) / k, 0, 1); D = D * (1 - q) + d * q - k * q * (1 - q)
-    def bone(a, b, r0, r1, flat=1.):  # a rounded limb, thicker at one end
-        a, b = np.array(a, "f4"), np.array(b, "f4"); e = b - a; t = np.clip(((X - a) @ e) / (e @ e), 0, 1); q = X - a - t[..., None] * e; q[..., 1] /= flat; return np.linalg.norm(q, axis=-1) - (r0 + (r1 - r0) * t)
-    def lump(c, r, yaw=0.):
-        q = X - np.array(c, "f4"); c_, s_ = np.cos(yaw), np.sin(yaw); q = np.stack([q[..., 0] * c_ - q[..., 2] * s_, q[..., 1], q[..., 0] * s_ + q[..., 2] * c_], -1) / np.array(r, "f4"); l = np.linalg.norm(q, axis=-1); return (l - 1) * min(r)
-    # Trunk: a great belly fallen to either side, heavy chest and shoulders.
-    melt(lump((0, .62, .25), (.92, .68, .86)), .1, 1); melt(lump((0, .56, -.6), (.95, .52, .62)), .3, 1); melt(lump((0, .5, .85), (.72, .46, .5)), .25, 4)
-    for s in (-1, 1):
-        melt(lump((s * .4, .86, -.62), (.44, .26, .36)), .16, 1); melt(lump((s * .92, .48, -.82), (.38, .36, .4)), .2, 1)
-        # Arms: one flung out, one along his side with the knuckles on the floor.
-        el, wr = ((-1.5, .3, -.35), (-1.72, .22, .5)) if s < 0 else ((1.42, .3, -.1), (1.3, .24, .95))
-        melt(bone((s * .95, .46, -.82), el, .3, .23), .14, 1); melt(bone(el, wr, .22, .25), .1, 1); melt(lump((wr[0], .24, wr[2] + .2), (.29, .19, .28)), .1, 1)
-        for i in range(4): x = wr[0] + (i - 1.5) * .145; z = wr[2] + .36; melt(bone((x, .3, z), (x * 1.0 + (i - 1.5) * .03, .27, z + .2), .085, .08), .03, 1); melt(bone((x + (i - 1.5) * .03, .27, z + .2), (x + (i - 1.5) * .02, .1, z + .28), .078, .06), .025, 1)
-        melt(bone((wr[0] - s * .24, .28, wr[2] + .12), (wr[0] - s * .38, .16, wr[2] + .34), .1, .07), .04, 1)
-        # Short legs like tree trunks, feet flat and horny with the toes up.
-        kn, an = (s * .56, .5, 1.35), (s * .62, .3, 1.95); melt(bone((s * .42, .46, .92), kn, .42, .34), .16, 4); melt(bone(kn, an, .32, .27), .12, 1); melt(lump((s * .64, .42, 2.12), (.3, .46, .17)), .1, 2)
-        for i in range(4): x = s * .64 + (i - 1.5) * .15; melt(lump((x, .86 - .05 * abs(i - 1.2 * (s > 0) - .9), 2.1), (.085, .11, .1)), .03, 2)
-    # Head: small and bald, like a coconut on a wall, fallen a little to one side with the mouth open.
-    c = np.array([.1, .44, -1.5]); melt(bone((.02, .48, -.95), (.08, .44, -1.35), .36, .27), .14, 1); melt(lump(c, (.31, .34, .36)), .08, 3)
-    melt(lump(c + [.0, .16, .2], (.27, .2, .2)), .09, 3); melt(lump(c + [0, .29, .02], (.1, .13, .1)), .05, 3)      # jaw and nose
-    for s in (-1, 1): melt(lump(c + [s * .13, .26, -.1], (.13, .07, .06)), .05, 3); melt(lump(c + [s * .33, .02, .0], (.06, .14, .12)), .04, 3); melt(lump(c + [s * .11, .24, -.03], (.055, .05, .045)), .015, 5)
-    melt(lump(c + [-.12, .2, -.26], (.13, .11, .12)), .04, 6)                                                        # the bump
-    d = lump(c + [0, .36, .19], (.17, .13, .055)); q = np.clip(.5 - .5 * (D + d) / .03, 0, 1); part = np.where((d < .02) & (D < .08), 7, part); D = D * (1 - q) - d * q + .03 * q * (1 - q)
-    for x in (-.1, .02, .11): melt(lump(c + [x, .33, .235], (.028, .05, .022)), .008, 8)
-    # Warts, folds and hide.
-    rng = np.random.default_rng(5); f = lambda s, k: (lambda g: g / g.std())(gaussian_filter(rng.standard_normal(n).astype("f4"), s)) * k
-    D += f(9, .026) + f(3.2, .009) + f((1.3, 1.3, 2.4), .0035)
-    wob = f(5, .4); D += (.012 * np.sin(X[..., 2] * 26 + wob * 3 + X[..., 0] * 3) * np.clip(1 - np.abs(X[..., 2] - .3) / 1.6, 0, 1) * (part == 1)).astype("f4")
-    D = np.maximum(D, .0 - X[..., 1])
-    P, F, _, _ = marching_cubes(D, 0); at = np.clip(np.round(P).astype(int), 0, n - 1); P = P * h + lo; F = F[:, ::-1] if ((np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * P[F].mean(1)).sum() < 0) else F
-    of = islands(P, F); F = F[of[F[:, 0]] == np.bincount(of).argmax()]; used, F = np.unique(F, return_inverse=True); P, at, F = P[used], at[used], F.reshape(-1, 3)
-    N = normals(P, F); tag = part[tuple(at.T)]; soft = gaussian_filter(D, 3.5)[tuple(at.T)] - D[tuple(at.T)]; soft = np.clip(soft / .03, -1, 1); grain = f(1.1, .5)[tuple(at.T)]; blot = f(7, .5)[tuple(at.T)]
-    # Dull granite grey, darker in the folds, browner at hands and feet. A hide about his middle.
-    C = np.array([.215, .222, .2]) * (1 + .14 * blot + .12 * grain)[:, None]; C = C * (1 + np.array([.12, .02, -.12]) * np.clip(blot, -1, 1)[:, None])
-    end = np.clip((np.abs(P[:, 0]) - 1.1) * 2, 0, 1) * (P[:, 2] > .3) + (tag == 2); C = C * (1 - end[:, None] * [.1, .22, .34])
-    hide = (tag == 4) | ((P[:, 2] > .62 + .07 * np.sin(P[:, 0] * 9)) & (P[:, 2] < 1.28 + .06 * np.sin(P[:, 0] * 23)) & (tag != 2)); hide &= np.abs(P[:, 0]) < 1.05
-    hide &= P[:, 2] < 1.28 + .06 * np.sin(P[:, 0] * 23); C[hide] = np.array([.12, .075, .042]) * (1 + .3 * grain + .2 * blot)[hide, None]
-    C[tag == 6] = [.25, .13, .14]; C[tag == 7] = [.07, .025, .022]; C[tag == 8] = [.42, .36, .22]; C[tag == 5] *= .8
-    C *= (np.clip(1 + .75 * soft, .3, 1.25) * (.55 + .45 * np.clip(P[:, 1] / .5, 0, 1)))[:, None]
-    # His club, where it rolled.
-    club = lathe([(0, 0), (.07, .02), (.075, .5), (.1, 1.0), (.17, 1.5), (.21, 1.9), (.19, 2.1), (.08, 2.2), (0, 2.21)], 14); cp = club[0].copy(); cp += np.sin(cp * 17 + 2) * .014; spikes = []
-    rot = lambda p: np.stack([p[:, 0] * np.cos(.5) + p[:, 1] * np.sin(.5) - 0, p[:, 2], -p[:, 0] * np.sin(.5) + p[:, 1] * np.cos(.5)], -1) + [1.75, .2, -.9]
-    out = []
-    for i, (p, f_, used) in enumerate(lighter(P, F, 15000, 5000)):
-        q = np.vstack([p, rot(cp)]); g = np.vstack([f_, club[1] + len(p)]); nn = np.vstack([N[used], normals(rot(cp), club[1])]); wood = np.array([.12, .08, .05]) * (1 + .35 * np.sin(cp[:, :1] * 60 + cp[:, 1:2] * 7)); out.append((f"L{i}", q, nn, g, {"COLOR_0": np.vstack([C[used], wood]).clip(0, 1), "TEXCOORD_0": np.zeros((len(q), 2))}))
-    write(out)
+    # The owner's troll stands and roars. Here he is laid on his back, washed, and put to sleep.
+    P, F, UV, im = meshy(sys.argv[3]); ease = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); x0, y0, z0 = P.T.copy()
+    def turn(axis, at, angle):  # each corner by its own angle about a line through `at`
+        global P; q = P - at; c, s_ = np.cos(angle), np.sin(angle); a, b = {0: (1, 2), 1: (2, 0), 2: (0, 1)}[axis]; r = q.copy(); r[:, a] = q[:, a] * c - q[:, b] * s_; r[:, b] = q[:, a] * s_ + q[:, b] * c; P = r + at
+    a = np.asarray(im).astype(float); tint = a[tuple((UV[F].mean(1)[:, ::-1] % 1 * [im.size[1], im.size[0]]).astype(int).T)]; m_ = P[F].mean(1); F = F[~((m_[:, 1] < .285) & (m_[:, 1] > .02) & (m_[:, 2] > .30) & (np.abs(m_[:, 0] - .14) < .22) & (tint[:, 0] > 1.25 * tint[:, 1]))]  # what drips from his mouth
+    # The lids: whatever of the picture lies on the eyes is painted over with brow.
+    eyes = [np.array(v) for v in json.loads(sys.argv[4])]; mid = P[F].mean(1); from PIL import Image, ImageDraw, ImageFilter; mask = Image.new("L", im.size); d = ImageDraw.Draw(mask)
+    for f in F[np.min([np.linalg.norm(mid - e, axis=1) for e in eyes], 0) < .034]: d.polygon([tuple(UV[k] % 1 * im.size) for k in f], fill=255, outline=255)
+    lid = np.asarray(mask.filter(ImageFilter.GaussianBlur(3))).astype(float)[..., None] / 255
+    leg = 1 - ease(-.35, -.15, y0); low = 1 - ease(-.02, .12, y0); arm = np.where(y0 > -.62, ease(.36, .5, np.abs(x0)) * (1 - low) + ease(.485, .52, np.abs(x0)) * low, 0); s_ = np.sign(x0); head = ease(.02, .2, z0) * ease(.3, .42, y0) * (1 - ease(.27, .36, np.abs(x0 - .12)))
+    turn(0, np.array([.15, .50, .24]), -.52 * (1 - ease(.41, .50, y0)) * ease(.25, .36, z0) * (y0 > .2) * (np.abs(x0 - .15) < .3))   # the jaw, most of the way shut
+    turn(0, np.array([.12, .42, .05]), -.30 * head)                       # chin up
+    for e in (-1, 1): w = arm * (x0 * e > 0); turn(0, np.array([e * .42, .48, -.02]), .62 * w); turn(2, np.array([e * .42, .48, 0]), e * .42 * w)
+    turn(0, np.array([0, -.2, -.12]), -.42 * ease(-.35, .45, y0))         # the back straightened out
+    turn(0, np.array([0, -.3, 0]), .34 * leg)
+    P = np.stack([P[:, 0], P[:, 2], -P[:, 1]], -1); k = 3.75 / np.ptp(P[:, 2]); P *= k; P[:, [0, 2]] -= (P[:, [0, 2]].min(0) + P[:, [0, 2]].max(0)) / 2; low = np.percentile(P[:, 1], 3); P[:, 1] -= low; P[:, 1] = np.where(P[:, 1] < .12, .12 * np.exp((P[:, 1] - .12) / .12), P[:, 1])
+    # Granite, not flesh; and the blood is off him.
+    g = a @ [.3, .59, .11]; red = np.clip((a[..., 0] - 1.2 * a[..., 1] - 6) / 9, 0, 1)[..., None]; skin = g[..., None] * np.array([.60, .625, .57]); hide = g[..., None] * np.array([.78, .66, .50]); brown = np.clip((a[..., 0] - a[..., 2] - 22) / 26, 0, 1)[..., None] * (g[..., None] < 135)
+    out = skin * (1 - brown) + hide * brown; out = out * (1 - red) + (np.minimum(g * 1.9 + 44, 165)[..., None] * [.62, .60, .54]) * red; out = out * (1 - lid) + np.array([62, 60, 54]) * lid
+    im = Image.fromarray(out.clip(0, 255).astype("u1")).resize((1024, 1024), Image.LANCZOS); N = smooth(P, F); made = []
+    for i, (p, f_, used) in enumerate(lighter(P, F, 16000, "5000p", uv=UV)): made.append((f"L{i}", p, N[used], f_, {"TEXCOORD_0": UV[used]}))
+    write(made, im)
+if what == "key":
+    # One winged key, fine and plain: it flies along +x with its ring behind and its wings out to either side.
+    P, F, UV, im = meshy(sys.argv[3]); P = np.stack([-P[:, 1], P[:, 2], P[:, 0]], -1); P *= .82 / np.ptp(P[:, 0]); N = smooth(P, F); g = np.asarray(im.convert("L")).astype(float); g = np.clip((g / np.percentile(g, 82)) ** .8, .25, 1.6) * 150; from PIL import Image
+    write([(n, p, N[used], f_, {"TEXCOORD_0": UV[used]}) for n, (p, f_, used) in zip(("fine", "plain"), lighter(P, F, 2600, "420s", uv=UV))], Image.fromarray(g.clip(0, 255).astype("u1")).convert("RGB").resize((256, 256), Image.LANCZOS))
+if what == "harp":
+    # A harp of blue glass and foam, gilded all over: only the light and dark of its picture are kept. The game strings it.
+    P, F, UV, im = meshy(sys.argv[3]); m_ = P[F].mean(1); a = np.asarray(im).astype(float); t = a[tuple((UV[F].mean(1)[:, ::-1] % 1 * [im.size[1], im.size[0]]).astype(int).T)]; F = F[~((t[:, 2] > t[:, 0] + 30) & (np.abs(m_[:, 2]) < .035) & (m_[:, 0] < .27) & (m_[:, 0] > -.36) & (np.abs(m_[:, 1]) < .46))]; P = P - [0, P[:, 1].min(), 0]; P *= 1.86 / P[:, 1].max(); N = smooth(P, F); from PIL import Image
+    a = np.asarray(im).astype(float); g = a @ [.3, .59, .11]; blue = np.clip((a[..., 2] - a[..., 0]) / 60, 0, 1); g = g * (1 - .25 * blue); g = np.clip((g / np.percentile(g, 70)) ** .75, .2, 1.45)[..., None]
+    out = np.array([158, 112, 44]) * g * (1 - .12 * blue[..., None])
+    write([(n, p, N[used], f_, {"TEXCOORD_0": UV[used]}) for n, (p, f_, used) in zip(("L0", "L1"), lighter(P, F, 9000, 3000, uv=UV))], Image.fromarray(out.clip(0, 255).astype("u1")).resize((512, 512), Image.LANCZOS))
+if what == "vials":
+    # Seven bottles with one picture between them, a square each. Three came badly painted, and are painted here as
+    # old glass, by height: cork, clear neck, and what is in them.
+    from PIL import Image, ImageFilter; import glob; rng = np.random.default_rng(3); sheet = Image.new("RGB", (1024, 512)); made = []
+    PAINT = {1: ((.80, .845), (112, 62, 14), (116, 98, 62)), 3: ((.80, .86), (112, 14, 12), (128, 96, 88)), 5: ((.80, .805), (92, 12, 34), (120, 84, 86))}; TALL = {1: .43, 2: .36, 3: .15, 4: .32, 5: .40, 6: .60, 7: .46}
+    for i in range(1, 8):
+        P, F, UV, im = meshy(glob.glob(f"{sys.argv[3]}/potion-{i}-*.glb")[0]); P = P * TALL[i] / P[:, 1].max(); N = smooth(P, F); h = P[:, 1] / P[:, 1].max(); cell = np.array([(i - 1) % 4, (i - 1) // 4])
+        if i in PAINT:
+            (wet, stop), full, clear = PAINT[i]; y = 1 - (np.arange(256) + .5) / 256; row = np.where(y[:, None] > stop, [134, 98, 62], np.where(y[:, None] > wet - .16, clear, np.array(full) * (.55 + .6 * y[:, None])))
+            a = np.repeat(row[:, None], 256, 1) * (1 + .10 * np.asarray(Image.fromarray(rng.integers(0, 255, (24, 24), "u1")).resize((256, 256), Image.BICUBIC))[..., None] / 255 - .05); im = Image.fromarray(a.clip(0, 255).astype("u1")).filter(ImageFilter.GaussianBlur(1.2))
+            UV = np.stack([np.abs(np.arctan2(P[:, 0], P[:, 2])) / np.pi, 1 - h], -1)
+        else: UV = UV % 1.00001; im = im.resize((256, 256), Image.LANCZOS)
+        if i == 2: im = Image.fromarray((np.asarray(im) * [.62, .55, .62]).astype("u1"))
+        sheet.paste(im, tuple(int(c) * 256 for c in cell)); UV = (cell + .012 + UV * .976) / [4, 2]
+        if i == 4:  # it comes to a point, so it has a stand; the cork of the third bottle does for wood
+            p, f = lathe([[.0, .0], [.085, .0], [.09, .012], [.06, .03], [.052, .07], [.072, .115], [.064, .118], [.0, .06]], 16); P[:, 1] += .035; n = normals(p, f); c = np.tile((np.array([2, 0]) + [.4, .06]) / [4, 2], (len(p), 1)); F = np.r_[F, f + len(P)]; P, N, UV = np.r_[P, p], np.r_[N, n], np.r_[UV, c]
+        made.append((f"V{i - 1}", P, N, F, {"TEXCOORD_0": UV}))
+    write(made, sheet)
+if what == "frame":
+    # The frame of the Mirror of Erised, a quarter as large again as it came, and gilded afresh.
+    P, F, UV, im = meshy(sys.argv[3]); P = P * 1.25; N = smooth(P, F); from PIL import Image
+    g = np.asarray(im.convert("L").resize((1024, 1024), Image.LANCZOS)).astype(float); g = np.clip((g / np.percentile(g, 75)) ** .7, .12, 1.5)[..., None]; out = np.array([168, 118, 44]) * g + np.array([46, 44, 34]) * np.clip(g - 1, 0, 1)
+    write([("L0", p, N[used], f_, {"TEXCOORD_0": UV[used]}) for p, f_, used in lighter(P, F, 15000, uv=UV)], Image.fromarray(out.clip(0, 255).astype("u1")))
