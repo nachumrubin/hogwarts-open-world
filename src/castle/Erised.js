@@ -6,6 +6,8 @@ import { Room, PALE } from "./Room";
 import { flat, shell, wall, gate } from "./Frame";
 import { STONE, GOLD, IRON, torch, candles, solidAt } from "./Props";
 import { DEEP as D } from "./Undercroft";
+import { fetchModel } from "./Served";
+import { furnished } from "./Stone";
 import { flock, acting, play } from "../world/Flock";
 import { member, STAFF } from "./Staff";
 
@@ -98,27 +100,25 @@ function harp(room, m) {
   const { x, z } = HARP, TURN = 0.45;
   m.at(x, D, z, TURN, () => {
     m.foot(0.8, 0, { reach: 0.6 });
+    // Its foot of its own; the harp stands in it.
     m.lathe("gilt", GOLD, 0, 0, 0.05, [[0.36, 0], [0.38, 0.05], [0.33, 0.1], [0.27, 0.17], [0.24, 0.22], [0, 0.24]], 20);
-    // The column, fluted, with a crown.
-    m.lathe("gilt", 0xc99a40, 0.34, 0.16, 0, [[0.075, 0], [0.085, 0.06], [0.05, 0.12], [0.042, 0.9], [0.05, 1.34], [0.085, 1.42], [0.095, 1.52], [0.06, 1.56], [0.085, 1.66], [0.03, 1.72], [0, 1.74]], 12);
-    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; m.ball("gilt", GOLD, 0.34 + sin(a) * 0.08, 1.83, cos(a) * 0.08, 0.035, 0.07, 0.035, 5); }
-    // The sound box leans back, and the neck runs down to it in an S.
-    const P = (k) => [-0.12 - 0.42 * k, 0.2 + 1.16 * k, 0], N = (k) => [0.34 - 0.88 * k, 1.72 - 0.3 * sin(k * PI * 1.15) - 0.32 * k + 0.1 * k * k, 0];
-    for (let i = 0; i < 10; i++) { const k = i / 10, w = 0.24 - 0.13 * k; m.beam("oak", 0xffd9a8, P(k), P(k + 0.1), w * 0.62, w); m.beam("gilt", GOLD, P(k).map((v, j) => v + [0.055, 0.02, 0][j]), P(k + 0.1).map((v, j) => v + [0.055, 0.02, 0][j]), 0.03, 0.012); }
-    for (let i = 0; i < 14; i++) m.beam("gilt", 0xc99a40, N(i / 14), N((i + 1) / 14), 0.05, 0.085);
-    m.ball("gilt", GOLD, ...N(1), 0.14, 0.14, 0.1, 10);
+  });
+  let state = 0;
+  room.updates.push(() => {
+    if (state) return; state = 1;
+    fetchModel("harp").then(({ scene }) => { const from = scene.getObjectByName("L0"), o = new T.Mesh(from.geometry, furnished(room, from.material.map, { gain: 1.7, sheen: 0.9, mean: 0.25 })); o.position.set(x - 0.3 * Math.cos(TURN), D + 0.17, z + 0.3 * Math.sin(TURN)); o.rotation.y = TURN; o.layers.enable(1); room.group.add(o); }).catch((e) => { state = 0; console.warn("No harp", e); });
   });
   solidAt(x, D, z, 0.9, 1.6, 0.9);
   room.lamp(x - 0.7, D + 2.3, z, 5, PALE);
-  const n = 26, strings = new T.InstancedMesh(new T.BoxGeometry(0.004, 1, 0.004), new T.MeshBasicMaterial({ color: 0xe6d3a0 }), n), o = new T.Object3D(), home = new T.Matrix4().makeRotationY(TURN).setPosition(x, D, z), k_ = (i) => 0.06 + (i / (n - 1)) * 0.88;
+  const n = 26, strings = new T.InstancedMesh(new T.BoxGeometry(0.004, 1, 0.004), new T.MeshBasicMaterial({ color: 0xe6d3a0 }), n), o = new T.Object3D(), home = new T.Matrix4().makeRotationY(TURN).setPosition(x, D, z), k_ = (i) => i / (n - 1);
   strings.frustumCulled = false; room.extras.push(strings);
   const notes = new T.InstancedMesh(new T.OctahedronGeometry(0.028), new T.MeshBasicMaterial({ color: 0xffd98a }), 18); notes.frustumCulled = false; room.extras.push(notes);
   let on = 0;
   room.updates.push((dt, p, t) => {
     on += ((room.music ? 1 : 0) - on) * (1 - exp(-dt * 2));
     for (let i = 0; i < n; i++) {
-      const k = k_(i), a = [-0.12 - 0.42 * k + 0.06, 0.24 + 1.16 * k], q = min(1, max(0, (0.34 - (a[0] + 0.04)) / 0.88)), top = 1.68 - 0.3 * sin(q * PI * 1.15) - 0.32 * q + 0.1 * q * q, h = max(0.03, top - a[1]), pluck = on * max(0, sin(t * 2.1 + i * 1.7)) ** 6;
-      o.position.set(a[0] + 0.02, a[1] + h / 2, 0.012 * pluck * sin(t * 71 + i)); o.rotation.set(0, 0, 0); o.scale.set(1 + pluck, h, 1 + pluck * 3); o.updateMatrix(); strings.setMatrixAt(i, o.matrix.premultiply(home));
+      const k = k_(i), a = [-0.13 - 0.46 * k, 0.6 + 0.47 * k], h = 1.44 - 0.2 * k - a[1], pluck = on * max(0, sin(t * 2.1 + i * 1.7)) ** 6;
+      o.position.set(a[0], a[1] + h / 2, 0.012 * pluck * sin(t * 71 + i)); o.rotation.set(0, 0, 0); o.scale.set(1 + pluck, h, 1 + pluck * 3); o.updateMatrix(); strings.setMatrixAt(i, o.matrix.premultiply(home));
     }
     strings.instanceMatrix.needsUpdate = true;
     // Notes drift off towards him.

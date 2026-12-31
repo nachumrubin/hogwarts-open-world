@@ -135,17 +135,6 @@ function passage() {
 }
 
 // ============================================================ 2. The winged keys
-function keyShape() {
-  // A key along +x with its ring behind, and two feathered wings hinged along its back.
-  const p = [], n = [], w = [], idx = [], put = (g, M, wing = 0) => { const at = g.attributes.position, no = g.attributes.normal, base = p.length / 3, v = V(0, 0, 0), q = new T.Matrix3().getNormalMatrix(M); for (let i = 0; i < at.count; i++) { v.fromBufferAttribute(at, i).applyMatrix4(M); p.push(v.x, v.y, v.z); w.push(wing * abs(v.z), wing); v.fromBufferAttribute(no, i).applyMatrix3(q).normalize(); n.push(v.x, v.y, v.z); } for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); };
-  const M = (x, y, z, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) => new T.Matrix4().compose(V(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), V(...s));
-  put(new T.CylinderGeometry(0.02, 0.02, 0.52, 6), M(0.04, 0, 0, 0, 0, PI / 2)); put(new T.TorusGeometry(0.085, 0.022, 5, 12), M(-0.3, 0, 0));
-  for (const [x, r] of [[-0.2, 0.036], [-0.14, 0.03], [0.29, 0.027]]) put(new T.CylinderGeometry(r, r, 0.025, 7), M(x, 0, 0, 0, 0, PI / 2));
-  for (const [x, l] of [[0.16, 0.1], [0.215, 0.065], [0.265, 0.12]]) put(new T.BoxGeometry(0.032, l, 0.02), M(x, -l / 2 - 0.01, 0));
-  // Feathers, longest at the tip.
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const k = i / 5, l = 0.2 + 0.2 * k, z = 0.05 + 0.24 * k, g = new T.PlaneGeometry(l, 0.085 - 0.02 * k, 3, 1), q = g.attributes.position; for (let j = 0; j < q.count; j++) { const e = q.getX(j) / l + 0.5; q.setY(j, q.getY(j) * (0.45 + 1.1 * sin(e * PI * 0.8))); } g.rotateX(-PI / 2); put(g, M(0.02 - (l / 2) * cos(k * 1.05) + 0.06, 0.035, s * (z + (l / 2) * sin(k * 1.05)), 0, s * k * 1.05, 0), s); }
-  const g = new T.InstancedBufferGeometry(); g.setIndex(idx); g.setAttribute("position", new T.BufferAttribute(new Float32Array(p), 3)); g.setAttribute("normal", new T.BufferAttribute(new Float32Array(n), 3)); g.setAttribute("wing", new T.BufferAttribute(new Float32Array(w), 2)); return g;
-}
 function keys() {
   const b = KEYS, room = chamber("Winged Keys", "The Chamber of Winged Keys", b, { next: true, sees: ["Sloping Passage", "Giant Chess"], mat: "wall", gloom: [0.2, 0.19, 0.18] }), { m } = room, mid = (b.z0 + b.z1) / 2, L = b.z1 - b.z0;
   room.airy = true;
@@ -156,30 +145,36 @@ function keys() {
   room.lamp(X, C + 9, mid + 5, 16, [1, 0.88, 0.66]).lamp(X, C + 9, mid - 5, 16, [1, 0.88, 0.66]);
   // The lock: a great silver plate on the door.
   m.box("gilt", 0xb8bcc4, X + 0.24, C + 1.35, b.z0 - 0.08, 0.3, 0.42, 0.04).box("plain", 0x0a0a0a, X + 0.24, C + 1.32, b.z0 - 0.05, 0.05, 0.13, 0.012);
-  const g = keyShape(), N = phone ? 150 : 240, seed = new Float32Array(N * 4), hue = new Float32Array(N * 3), feather = new Float32Array(N * 3), col = new T.Color(); let s_ = 99; const r = () => (s_ = (s_ * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < N; i++) { seed.set([r(), r(), r(), i ? 0.62 + r() * 0.4 : 1.35], i * 4); col.set(i ? [0xc8963a, 0xa87830, 0x8a5a3a, 0x9aa0a8, 0x6a5040, 0xd8b050][floor(r() * 6)] : 0xdfe4ec).toArray(hue, i * 3); (i ? col.set([0x8a7a62, 0xb8b0a0, 0x6a3a2c, 0x3a5a6a, 0x4a6a48, 0x7a5a78, 0xc0a060, 0x54504c, 0xd8d2c4][floor(r() * 9)]).multiplyScalar(0.7 + r() * 0.5) : col.set(0x2f8cff)).toArray(feather, i * 3); }
-  g.setAttribute("seed", new T.InstancedBufferAttribute(seed, 4)); g.setAttribute("hue", new T.InstancedBufferAttribute(hue, 3)); g.setAttribute("feather", new T.InstancedBufferAttribute(feather, 3)); g.instanceCount = N;
+  const N = phone ? 150 : 240, seed = new Float32Array(N * 4), hue = new Float32Array(N * 3), feather = new Float32Array(N * 3), col = new T.Color(); let s_ = 99; const r = () => (s_ = (s_ * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < N; i++) { seed.set([r(), r(), r(), i ? 0.52 + r() * 0.34 : 1.3], i * 4); col.set(i ? [0xc8963a, 0xa87830, 0x8a5a3a, 0x9aa0a8, 0x6a5040, 0xd8b050][floor(r() * 6)] : 0xdfe4ec).toArray(hue, i * 3); (i ? col.set([0x8a7a62, 0xb8b0a0, 0x6a3a2c, 0x3a5a6a, 0x4a6a48, 0x7a5a78, 0xc0a060, 0x54504c, 0xd8d2c4][floor(r() * 9)]).multiplyScalar(0.7 + r() * 0.5) : col.set(0x2f8cff)).toArray(feather, i * 3); }
   const u = { clock, prize: { value: V(X, C + 7, mid) }, heading: { value: V(1, 0, 0) }, swarm: { value: new T.Vector4(X, C + 6, mid, 0) }, mid: { value: V(X, C + 7.1, mid) }, size: { value: V(b.half - 1.3, 3.4, L / 2 - 1.6) } };
-  mount(room, new T.Mesh(g, new T.ShaderMaterial({ name: "Winged keys", side: T.DoubleSide, uniforms: u, vertexShader: `attribute vec4 seed;attribute vec3 hue,feather;attribute vec2 wing;uniform float clock;uniform vec3 prize,heading,mid,size;uniform vec4 swarm;varying vec3 c_,n_,at_;varying float w_,own_;varying vec2 f_;
+  // One key's shape serves for all, fetched when somebody comes: plain for the flock, and fine for the one that matters.
+  const HINGE = 0.115, look = (own, map) => new T.ShaderMaterial({ name: "Winged keys", side: T.DoubleSide, defines: { HINGE, OWN: own ? 1 : 0 }, uniforms: { ...u, map: { value: map } }, vertexShader: `attribute vec4 seed;attribute vec3 hue,feather;varying vec2 uv_;uniform float clock;uniform vec3 prize,heading,mid,size;uniform vec4 swarm;varying vec3 c_,n_,at_;varying float w_,own_;varying vec2 f_;
 vec3 path(float t){vec4 s=seed*6.2832;vec3 p=mid+size*vec3(.62*sin(t*(.23+.13*seed.x)+s.y)+.38*sin(t*(.51+.2*seed.z)+s.x),.7*sin(t*(.31+.2*seed.y)+s.z)+.3*sin(t*.9+s.x),.62*cos(t*(.19+.15*seed.z)+s.x)+.38*sin(t*(.47+.2*seed.x)+s.z));
  vec3 q=swarm.xyz+vec3(sin(t*2.1+s.x),.8*sin(t*2.7+s.y),cos(t*1.9+s.z))*(1.1+1.9*seed.y);return mix(p,q,swarm.w*step(.35,seed.z));}
-void main(){bool own=gl_InstanceID==0;own_=own?1.:0.;f_=position.xz;vec3 p=own?prize:path(clock),f=own?heading:normalize(path(clock+.06)-p+vec3(1e-4)),r=normalize(cross(f,vec3(0.,1.,0.))+vec3(1e-4)),u=cross(r,f);
- vec3 q=position,n=normal;float s=seed.x*40.;
- if(wing.y!=0.){float a=(own&&wing.y>0.?.45:1.)*(.25+.95*sin(clock*(own?13.:19.+7.*seed.y)+s))+(own&&wing.y>0.?-.75:0.);float z=abs(q.z);q.z=wing.y*(cos(a)*z);q.y+=sin(a)*z;n=normalize(vec3(0.,cos(a),-wing.y*sin(a)));if(own&&wing.y>0.)q.x-=z*.5;}
- q*=seed.w;at_=p+f*q.x+u*q.y+r*q.z;n_=f*n.x+u*n.y+r*n.z;c_=wing.y!=0.?feather:hue;w_=wing.y!=0.?1.:0.;gl_Position=projectionMatrix*viewMatrix*vec4(at_,1.);}`,
-    fragmentShader: `varying vec3 c_,n_,at_;varying float w_,own_;varying vec2 f_;uniform vec3 mid;
-void main(){vec3 n=normalize(n_)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-at_),r=reflect(-v,n);
+void main(){const bool own=OWN==1;own_=own?1.:0.;f_=position.xz;uv_=uv;vec3 p=own?prize:path(clock),f=own?heading:normalize(path(clock+.06)-p+vec3(1e-4)),r=normalize(cross(f,vec3(0.,1.,0.))+vec3(1e-4)),u=cross(r,f);
+ vec3 q=position,n=normal;float s=seed.x*40.,side=sign(q.z),z=abs(q.z)-HINGE;
+ // Beyond the hinge it is wing, but for the bit, far down the shaft.
+ bool wing=z>0.&&q.x<.12;
+ if(wing){float a=(own&&side>0.?.45:1.)*(.25+.95*sin(clock*(own?13.:19.+7.*seed.y)+s))+(own&&side>0.?-.75:0.);q.z=side*(HINGE+cos(a)*z);q.y+=sin(a)*z;float nz=n.z*side;n=vec3(n.x,n.y*cos(a)+nz*sin(a),side*(nz*cos(a)-n.y*sin(a)));if(own&&side>0.)q.x-=z*.5;}
+ q*=seed.w;at_=p+f*q.x+u*q.y+r*q.z;n_=f*n.x+u*n.y+r*n.z;c_=wing?feather:hue;w_=wing?1.:0.;gl_Position=projectionMatrix*viewMatrix*vec4(at_,1.);}`,
+    fragmentShader: `varying vec3 c_,n_,at_;varying float w_,own_;varying vec2 f_,uv_;uniform vec3 mid;uniform sampler2D map;
+void main(){float tx=texture2D(map,uv_).r*3.;vec3 n=normalize(n_)*(gl_FrontFacing?1.:-1.),v=normalize(cameraPosition-at_),r=reflect(-v,n);
  // Metal shows the room: bright vault, torches along the walls, dark floor. Feathers let the light through.
- float up=smoothstep(-.3,.9,r.y),t=pow(max(0.,1.-abs(r.y-.1)),10.)*(.6+.4*sin(atan(r.z,r.x)*6.));vec3 metal=c_*(.16+.95*up)+vec3(1.,.72,.38)*t*.55*c_*2.+pow(max(0.,r.y),24.)*vec3(1.,.93,.8)*.9;
- float barb=.78+.22*sin(f_.x*190.+abs(f_.y)*150.),tip=smoothstep(.12,.5,abs(f_.y));vec3 wing=c_*barb*mix(1.15,.62,tip*(1.-own_))*(.34+.42*abs(n.y))+pow(1.-abs(dot(n,v)),3.)*.16;vec3 o=mix(metal,wing,w_);gl_FragColor=vec4(1.-exp(-o*1.25),1.);
+ float up=smoothstep(-.3,.9,r.y),t=pow(max(0.,1.-abs(r.y-.1)),10.)*(.6+.4*sin(atan(r.z,r.x)*6.));vec3 metal=c_*(.45+.55*tx)*(.16+.95*up)+vec3(1.,.72,.38)*t*.55*c_*2.+pow(max(0.,r.y),24.)*vec3(1.,.93,.8)*.9;
+ float barb=1.05,tip=smoothstep(.12,.5,abs(f_.y));vec3 wing=c_*tx*barb*mix(1.15,.62,tip*(1.-own_))*(.34+.42*abs(n.y))+pow(1.-abs(dot(n,v)),3.)*.16;vec3 o=mix(metal,wing,w_);gl_FragColor=vec4(1.-exp(-o*1.25),1.);
  #include <colorspace_fragment>
-}` })));
+}` });
+  const flock = (from, own, n) => { const g = new T.InstancedBufferGeometry(); g.setIndex(from.geometry.index); for (const k of ["position", "normal", "uv"]) g.setAttribute(k, from.geometry.attributes[k]); for (const [k, a, w] of [["seed", seed, 4], ["hue", hue, 3], ["feather", feather, 3]]) g.setAttribute(k, new T.InstancedBufferAttribute(own ? a.slice(0, w) : a.slice(w), w)); g.instanceCount = n; room.group.add(mount(room, new T.Mesh(g, look(own, from.material.map)))); };
+  let fetched = false;
+  const fetchKeys = () => { fetched = true; fetchModel("winged-key").then(({ scene }) => { flock(scene.getObjectByName("fine"), true, 1); flock(scene.getObjectByName("plain"), false, N - 1); }).catch((e) => { fetched = false; console.warn("No keys", e); }); };
   // Two broomsticks, waiting in the air.
   const brooms = [-1.7, 1.7].map((x) => { const o = figure(room, "broom", X + x, C + 1.05, b.z1 - 5, -99); o.rotation.y = x < 0 ? 2.1 : -2.1; return { o, x: X + x, z: b.z1 - 5 }; });
   const near = V(0, 0, 0), goal = V(X, C + 6, mid), v = V(0, 0, 0); let told = -99, chase = 0, next = 0, mine = 0, flap = 0, armed = true, riding = false;
   room.trial = { get prize() { return u.prize.value; }, get chase() { return chase; } };
   // Anyone may take to the air here, and main.js asks this before letting them.
   room.each((dt, p, t, here) => {
+    if (!fetched) fetchKeys();
     const q = u.prize.value; brooms.forEach((e, i) => { e.o.position.y = 0.06 * sin(t * 1.3 + i * 2); e.o.rotation.z = 0.05 * sin(t * 0.9 + i); e.o.visible = !(p.fly && here && i === mine); });
     if (here && (flap -= dt) < 0) { flap = 0.35 + random() * 0.5; sound("flutter", p.x + (random() - 0.5) * 9, C + 6, p.z + (random() - 0.5) * 9); }
     if (here && !riding && p.fly) riding = true; if (riding && !p.fly) riding = false;
@@ -300,17 +295,18 @@ function troll() {
   const b = TROLL, room = chamber("Troll's Chamber", "The Troll's Chamber", b, { next: true, sees: ["Giant Chess", "Seven Bottles"], gloom: [0.07, 0.072, 0.06] }), { m } = room, at = V(X - 1.3, C, (b.z0 + b.z1) / 2 + 0.2);
   m.vault("rubble", 0xa8a49a, room.x0, room.x1, b.z0, b.z1, C + 3.8, 2.9, 1, 2, 0x98948a, 0.2);
   torch(room, X + b.half, C + 2.5, at.z - 3.4, -PI / 2, 9); torch(room, X + b.half, C + 2.5, at.z + 3.4, -PI / 2, 9); torch(room, X - b.half, C + 2.5, at.z, PI / 2, 6);
-  room.lamp(X + 0.4, C + 3.2, at.z, 5, PALE);
+  room.lamp(X + 0.4, C + 3.2, at.z, 9, PALE);
   // What he broke before he was broken.
   let n = 7; const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 34; i++) { const a = r() * tau, d = 0.6 + r() * 2.2, s = 0.06 + r() * r() * 0.3; m.at(X + 4 + sin(a) * d * 0.7, C + s * 0.3, b.z0 + 2.4 + cos(a) * d, r() * 6, () => m.ball("rubble", 0xb8b2a8, 0, 0, 0, s * 2, s * 1.2, s * 1.5, 5), 1, r(), r()); }
   for (let i = 0; i < 5; i++) m.beam("oak", 0x8a7058, [X + 3 + r() * 2.4, C + 0.05, b.z0 + 1.4 + r() * 2], [X + 3 + r() * 2.4, C + 0.12 + r() * 0.5, b.z0 + 1.4 + r() * 2.4], 0.09);
+  m.at(at.x, C, at.z, 0, () => m.foot(0.7, 1.5, { reach: 1.5 }));
   // He takes up most of the floor. One squeezes by on the right.
   for (const [x, z, w, d] of [[0, 0, 2.1, 2.9], [0, -1.5, 0.8, 0.8], [0, 1.8, 1.9, 1.3], [-1.4, 0.2, 0.6, 1.8], [1.35, 0.4, 0.5, 1.8]]) solidAt(at.x + x, C, at.z + z, w, 1.3, d);
   let state = 0, near, far, snore = 1, said = -99, came = -99;
   room.trial = { get ready() { return state === 2; } };
   room.each((dt, p, t, here) => {
-    if (!state) { state = 1; fetchModel("troll").then(({ scene }) => { const hide = furnished(room, null, { gain: 1.25, sheen: 0.12, mean: 0.2 }); scene.traverse((q) => { if (!q.isMesh) return; const o = new T.Mesh(q.geometry, hide); o.position.copy(at); o.layers.enable(1); room.group.add(o); if (q.name === "L0") near = o; else far = o; }); state = 2; }).catch((e) => { state = 0; console.warn("No troll", e); }); }
+    if (!state) { state = 1; fetchModel("troll").then(({ scene }) => { let hide; scene.traverse((q) => { if (!q.isMesh) return; hide ??= furnished(room, q.material.map, { gain: 3.6, sheen: 0.1, mean: 0.2 }); const o = new T.Mesh(q.geometry, hide); o.position.copy(at).y -= 0.05; o.layers.enable(1); room.group.add(o); if (q.name === "L0") near = o; else far = o; }); state = 2; }).catch((e) => { state = 0; console.warn("No troll", e); }); }
     if (state < 2) return;
     // Out cold, but breathing. A breath lifts the belly and not the boots.
     const close = hypot(p.x - at.x, p.z - at.z) < 7, br = 1 + 0.022 * sin(t * 1.15); near.visible = close; far.visible = !close; near.scale.set(1, br, 1); far.scale.set(1, br, 1);
