@@ -200,7 +200,7 @@ function alive(r, m, F, X, Y, Z, tx, tz, top) {
   // ---- Who is in
   post(r, "molly", { x: X - 4.35, y: Y, z: Z - 2.15, yaw: -PI * 0.72, reach: 2.7 }); post(r, "arthur", { x: X + 5.6, y: Y, z: Z - 0.2, yaw: -PI / 2, sit: 0.46, reach: 2.8 }); post(r, "ron", { x: X - 2.6, y: F(3), z: Z + 1.9, yaw: 0.9, reach: 2.6 });
   post(r, "bill", { x: X + 2.35, y: Y, z: Z - 4.45, yaw: 0.25, reach: 2.6 });
-  sitter(r, "ginny", X - 4.75, F(1), Z - 0.35, 1.25, 0.5, "read"); sitter(r, "percy", X + 5.05, F(1), Z + 2.6, PI / 2, 0.46, "write");
+  sitter(r, "ginny", X - 4.75, F(1), Z - 0.35, 1.25, 0.43, "read"); sitter(r, "percy", X + 5.05, F(1), Z + 2.6, PI / 2, 0.46, "write");
 }
 // Somebody with something of their own to do, who looks up if you stand there long enough.
 function sitter(r, id, x, y, z, yaw, seat, habit) {

@@ -44,14 +44,14 @@ export const STAFF = {
   potage: { name: "Madam Potage’s nephew", file: "shopkeeper", scale: 1.02, coat: 0x6a4028, eyes: "brown", says: ["“Self-stirring, or do you like the exercise?”"] },
   fortescue: { name: "Florean Fortescue", file: "parlourman", scale: 1, eyes: "brown", says: ["“Good day! Sit in the sun.”"] },
   japes: { name: "Mr Japes", file: "charmwright", scale: 0.97, coat: 0xa8701c, eyes: "blue", says: ["“Stand back a bit. A bit more.”"] },
-  fred: { name: "Fred", file: "twin", scale: 1, coat: 0xa02a78, hair: 5, navy: true, eyes: "brown", says: ["“Touch everything!”"] },
-  george: { name: "George", file: "twin", scale: 1, coat: 0xc8601c, hair: 5, navy: true, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
+  fred: { name: "Fred", file: "twin", scale: 1, eyes: "brown", says: ["“Touch everything!”"] },
+  george: { name: "George", file: "twin", scale: 1, jumper: 0x24406e, eyes: "brown", says: ["“Looking for trouble? Aisle three.”"] },
   borgin: { name: "Mr Borgin", file: "dealer", scale: 0.97, eyes: "brown", says: ["“Can I help you? No? Then do not touch.”"] },
   // The Burrow.
   molly: { name: "Mrs Weasley", file: "molly", scale: 1, rests: true, eyes: "brown", says: ["“You look half starved, dear.”"] },
   arthur: { name: "Mr Weasley", file: "arthur", scale: 1, eyes: "blue", says: ["“Tell me, how does a plug work?”"] },
   ron: { name: "Ron", file: "ron", scale: 1, eyes: "blue", says: ["“It’s a bit small.”"] },
-  ginny: { name: "Ginny", file: "girl2", scale: 0.94, coat: 0x3a6a5a, hair: 5, eyes: "brown", says: ["“Shh. Good bit.”"] },
+  ginny: { name: "Ginny", file: "ginny", scale: 1, eyes: "brown", says: ["“Shh. Good bit.”"] },
   percy: { name: "Percy", file: "percy", scale: 1, eyes: "blue", says: ["“Some of us are working.”"] },
   bill: { name: "Bill", file: "bill", scale: 1, rests: true, eyes: "blue", says: ["“Mum’s in full swing.”"] },
   griphook: { name: "Griphook", file: "goblin", scale: 0.67, coat: 0x6a1c1c, much: 0.5, eyes: "hazel", says: ["“You have your key, I suppose?”"] },
@@ -60,8 +60,8 @@ export const STAFF = {
 };
 
 const dressed = new Map();
-function dress(actor, id, { coat, much = 0.86, navy, ginger }) {
-  const cloth = new T.Color(coat);
+function dress(actor, id, { coat, much = 0.86, navy, ginger, jumper }) {
+  const cloth = new T.Color(coat ?? jumper);
   actor.traverse((o) => {
     if (!/^Body\d/.test(o.name)) return;
     if (!dressed.has(id)) {
@@ -71,11 +71,13 @@ function dress(actor, id, { coat, much = 0.86, navy, ginger }) {
         first(s);
         s.uniforms.own_ = { value: cloth };
         // Everything that is neither skin nor hair. Bright trim keeps its own colour.
-        s.fragmentShader = "uniform vec3 own_;\n" + s.fragmentShader.replace("diffuseColor.rgb=c_;", `float k_=(1.-step(.5,vDye.b))*(1.-step(.5,vDye.g))*(1.-smoothstep(.02,.4,min(vDye.r,vDye.a)))*smoothstep(.55,.3,l_)*step(.12,vRest.y);${navy ? "k_=max(k_,step(diffuseColor.r*1.12,diffuseColor.b)*smoothstep(.16,.1,l_)*step(vRest.y,lips_.y-.06)*step(.12,vRest.y));" : ""}
+        s.fragmentShader = "uniform vec3 own_;\n" + s.fragmentShader.replace("diffuseColor.rgb=c_;", jumper ? `// A red jumper, in another wool.
+ c_=mix(c_,own_*(.25+l_*8.),smoothstep(.15,.09,diffuseColor.g/max(.002,diffuseColor.r))*step(.4,vRest.y)*step(vRest.y,lips_.y-.05));
+ diffuseColor.rgb=c_;` : `float k_=(1.-step(.5,vDye.b))*(1.-step(.5,vDye.g))*(1.-smoothstep(.02,.4,min(vDye.r,vDye.a)))*smoothstep(.55,.3,l_)*step(.12,vRest.y);${navy ? "k_=max(k_,step(diffuseColor.r*1.12,diffuseColor.b)*smoothstep(.16,.1,l_)*step(vRest.y,lips_.y-.06)*step(.12,vRest.y));" : ""}
  c_=mix(c_,own_*(.4+l_*5.),k_*${much.toFixed(2)});${ginger ? "\n // White hair, dyed.\n c_=mix(c_,vec3(.62,.17,.04)*(.18+l_*1.25),step(.5,vDye.g)*(1.-smoothstep(.1,.18,warm_))*smoothstep(.1,.3,l_));" : ""}
  diffuseColor.rgb=c_;`);
       };
-      m.customProgramCacheKey = () => key + " staff " + much + (navy ? " navy" : "") + (ginger ? " ginger" : "");
+      m.customProgramCacheKey = () => key + " staff " + much + (jumper ? " jumper" : "") + (navy ? " navy" : "") + (ginger ? " ginger" : "");
       dressed.set(id, m);
     }
     o.material = dressed.get(id);
@@ -87,7 +89,7 @@ export async function member(id) {
   const person = make(number += 7, { house: "Gryffindor", hair: s.hair ?? 0, skin: s.skin ?? 0, eyes: s.eyes, scale: s.scale });
   person.actor.name = s.name;
   person.voice = id; person.title = s.name;
-  if (s.coat) dress(person.actor, id, s);
+  if (s.coat || s.jumper) dress(person.actor, id, s);
   if (hat) hat(person, ...s.hat);
   return person;
 }
