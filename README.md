@@ -20,7 +20,7 @@ So that is what this is. Nobody tells you where to go. Pick a direction and see 
 
 | | |
 | --- | --- |
-| **Hogwarts** | The Great Hall, the moving staircases, all four common rooms, the classrooms, the library and its Restricted Section. Teachers teach, ghosts drift past, and Peeves is about |
+| **Hogwarts** | The Great Hall, the moving staircases, all four common rooms, the classrooms, the library and its Restricted Section. A door on the third floor is best left alone: Fluffy guards it, and the Mirror of Erised is behind him. Teachers teach, ghosts drift past, and Peeves is about |
 | **The greenhouses** | A mandrake class is under way in Greenhouse Three. Put your ear muffs on and repot one yourself |
 | **Hogsmeade** | A village of shops you can walk into, including the Three Broomsticks, Honeydukes and Zonko's. The Shrieking Shack is up the hill |
 | **The Forbidden Forest** | Unicorns, centaurs, thestrals, a dragon, and Aragog's Hollow, if you dare |

@@ -27,6 +27,10 @@ const animals = {
   // Made ready by tools/hound.py.
   hound: { file: "hound.glb", size: 1.36, measure: "y", face: 0, base: "ground", tris: [14000, 3600, 900], atlas: 1024,
     clips: { Stand: [0, 12], Walk: [1, 32], Lie: [2, 8], Doze: [3, 7], Sit: [4, 10] } },
+  // Painted and given bones by tools/cerberus.py.
+  cerberus: { file: "cerberus.glb", size: 4.1, measure: "y", face: 0, base: "ground", tris: [30000], atlas: 2048, // Where his eyes are, for the lids.
+    spots: [[-.043, .468, .796], [.085, .468, .8], [-.425, .4154, .739], [-.33, .4261, .789], [.34, .4247, .7806], [.43, .417, .7373]],
+    clips: { Stand: [0, 10], Snarl: [1, 24], Doze: [2, 6] } },
   // Given bones by tools/werewolf.py.
   werewolf: { file: "werewolf.glb", size: 2.15, measure: "y", face: 0, base: "ground", tris: [30000, 11000, 2600], atlas: 1024,
     clips: { Stand: [0, 10], Walk: [1, 30], Run: [2, 40], Howl: [3, 14], Snarl: [4, 24] } },
@@ -183,6 +187,7 @@ window.bake = async (name, spec) => {
   const meta = { name, bones: bones.length, frames: rows.length, half: !spec.exact, clips, cut: colour.clear > 0.002, parts: parts.map((p) => p.m.material.name || p.m.name),
     credit: parser.json.asset.extras, levels: levels.map((l) => [l.n, l.count]), textures: [colour.bytes.length, bump?.bytes.length ?? 0, glow?.bytes.length ?? 0],
     stuff: maps.map(({ mat }) => [mat.name, mat.color.getHexString(), !!mat.map, mat.emissive?.getHexString(), !!mat.emissiveMap, mat.transparent, mat.alphaTest]) };
+  if (spec.spots) meta.spots = spec.spots.map((v) => new V3(...v).applyMatrix4(rest[0]).toArray().map((c) => +c.toFixed(4)));
   if (spec.bones) meta.rig = bones.map((b) => { let up = b.node.parent, k = -1; const part = [...index.keys()][bones.indexOf(b)].slice(36);
     while (up && k < 0) { k = index.get(up.uuid + part) ?? -1; up = up.parent; }
     pose(first, 0); const at = new V3().setFromMatrixPosition(fit.clone().multiply(b.node.matrixWorld)); 

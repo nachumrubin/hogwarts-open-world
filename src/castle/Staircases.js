@@ -7,7 +7,7 @@ import { Room, PALE } from "./Room";
 import { Mason } from "./Mason";
 import { SCALE } from "./Stone";
 import { level, wall, slab, deck, add } from "./Frame";
-import { STONE, GOLD, torch, door, banner, rail, chandelier, armour, solidAt } from "./Props";
+import { STONE, GOLD, IRON, torch, door, banner, rail, chandelier, armour, solidAt } from "./Props";
 import { SITTERS } from "./Portraits";
 import { clock } from "../kit";
 
@@ -219,9 +219,11 @@ export function grandStaircase(hang) {
       // Pictures, hung close, in all sizes, and one row above another.
       for (const s of [-1, 1]) {
         const spots = way && side === "s" ? [[6.4, 2.1, 1.3, 1.65], [6.4, 4.1, 1.1, 1.3], [9.9, 2.2, 1.5, 1.95], [9.9, 4.35, 1.2, 1.5]] : [[4.05, 1.95, 1.45, 1.9], [4.05, 4.1, 1.25, 1.55], [6.2, 2.2, 1.35, 1.75], [6.2, 4.3, 1.15, 1.45], ...(lit ? [] : [[10.3, 2.1, 1.5, 1.95], [10.3, 4.3, 1.2, 1.5]]), [8.2, 4.35, 0.95, 1.2]];
-        for (const [u, h, w, tall] of spots) { const [a, b] = P(s * u); hang(room, a, y + h + lift(u), b, yaw, w, tall); }
+        for (const [u, h, w, tall] of spots) { if (n === 3 && side === "s" && s < 0 && u > 9.5) continue; const [a, b] = P(s * u); hang(room, a, y + h + lift(u), b, yaw, w, tall); }
       }
     }
+    // In the south-east corner of the third floor is a door with more bolts than the others.
+    if (n === 3) m.at(x + 10.75, y, z1, PI, () => { door(m, 2.1, 3.5, { colour: 0x7a5a48 }); for (const h of [0.7, 1.5, 2.2]) m.box("plain", IRON, 0, h, 0.17, 0.62, 0.07, 0.05).box("plain", IRON, -0.2, h, 0.19, 0.08, 0.16, 0.06).box("plain", IRON, 0.2, h, 0.19, 0.08, 0.16, 0.06); });
     // Shade gathers along the foot of every wall, about the pillars and beneath the armour.
     const deep = { reach: 1.1, deep: 0.7 };
     for (const [side, yaw] of [["w", PI / 2], ["e", -PI / 2], ["n", 0], ["s", PI]]) if (reached(side, n)) {

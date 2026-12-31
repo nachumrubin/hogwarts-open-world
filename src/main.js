@@ -704,7 +704,7 @@ function draw(t = performance.now()) {
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
   haunt.update(dt, p);
-  for (const calls of [diagon.calls, weasleys.calls, deepCalls, haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+  for (const calls of [school.growls, diagon.calls, weasleys.calls, deepCalls, haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   if (tree.state.say) { toast(tree.state.say); tree.state.say = null; }
   audio.inn(p, hogsmeade.evening.tavern);
   if (near > 0.01 && p.y > 0) {
