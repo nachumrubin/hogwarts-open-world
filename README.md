@@ -81,7 +81,7 @@ This began as one person's dream, and there is plenty of room in it for yours.
 
 ## Thank you
 
-To **J.K. Rowling**, who imagined all of this first. To the artists who shared their animals and models: ikkiz, Animal Animator, Eloi, Atlas, matisosanimation, Jungle Jim, Evil_Katz, FourthGreen, WildMesh 3D, 3DHaupt, Katydid, bravedrifter872, NightFoundry, cobaltcanyon, CallyDynasty, Caleb Sterling, Soren Rowan, pashasouly, IcyPhonetober, 2adanieleneroni and Lena Nix. And to Poly Haven, Quaternius, hexgrad, Maksymilian Dendura and everyone behind Three.js.
+To **J.K. Rowling**, who imagined all of this first. To the artists who shared their animals and models: ikkiz, Animal Animator, Eloi, Atlas, matisosanimation, Jungle Jim, Evil_Katz, FourthGreen, WildMesh 3D, 3DHaupt, Katydid, bravedrifter872, NightFoundry, cobaltcanyon, CallyDynasty, Caleb Sterling, Soren Rowan, pashasouly, IcyPhonetober, 2adanieleneroni, Lena Nix, Fiona Ford, Esme Chase, Leo Ford, quiet.knoll869, borbunia, subrotonag72, feral.moss400, Jaze, mutedwalrus743, Raybo, Anya Calloway and rozumiy.andrei. And to Poly Haven, Quaternius, hexgrad, Maksymilian Dendura and everyone behind Three.js.
 
 Every work, with its link and licence, is in **[CREDITS.md](CREDITS.md)**.
 
