@@ -8,7 +8,7 @@ No download and no account. It runs on a computer or a phone.
 
 [![Watch the film: a tour of the wizarding world](docs/images/film.jpg)](https://nachumrubin.github.io/hogwarts-open-world/film/tour.mp4)
 
-*[Watch the 40-second tour](https://nachumrubin.github.io/hogwarts-open-world/film/tour.mp4). Everything in it was filmed inside the game.*
+*[Watch the 43-second tour](https://nachumrubin.github.io/hogwarts-open-world/film/tour.mp4). Everything in it was filmed inside the game.*
 
 ## A dream of mine
 
@@ -39,7 +39,7 @@ Fly a broom, bow to Buckbeak and ride him if he lets you, cast spells, and stay 
 | ![The Grand Staircase](docs/images/staircase.jpg) **The Grand Staircase** | ![Diagon Alley](docs/images/diagon.jpg) **Diagon Alley** |
 | ![The Quidditch pitch](docs/images/quidditch.jpg) **The Quidditch pitch** | ![Hogsmeade in winter](docs/images/hogsmeade.jpg) **Hogsmeade in winter** |
 | ![The Burrow](docs/images/burrow.jpg) **The Burrow** | ![The Forbidden Forest](docs/images/forest.jpg) **The Forbidden Forest** |
-| ![The Mirror of Erised](docs/images/mirror.jpg) **The Mirror of Erised** | ![The mandrake class](docs/images/mandrakes.jpg) **The mandrake class** |
+| ![The Mirror of Erised](docs/images/mirror.jpg) **The Mirror of Erised** | ![The unicorn glade](docs/images/unicorns.jpg) **The unicorn glade** |
 
 ## Getting about
 
