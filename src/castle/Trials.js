@@ -167,7 +167,7 @@ void main(){float tx=texture2D(map,uv_).r*3.;vec3 n=normalize(n_)*(gl_FrontFacin
 }` });
   const flock = (from, own, n) => { const g = new T.InstancedBufferGeometry(); g.setIndex(from.geometry.index); for (const k of ["position", "normal", "uv"]) g.setAttribute(k, from.geometry.attributes[k]); for (const [k, a, w] of [["seed", seed, 4], ["hue", hue, 3], ["feather", feather, 3]]) g.setAttribute(k, new T.InstancedBufferAttribute(own ? a.slice(0, w) : a.slice(w), w)); g.instanceCount = n; room.group.add(mount(room, new T.Mesh(g, look(own, from.material.map)))); };
   let fetched = false;
-  const fetchKeys = () => { fetched = true; fetchModel("winged-key").then(({ scene }) => { flock(scene.getObjectByName("fine"), true, 1); flock(scene.getObjectByName("plain"), false, N - 1); }).catch((e) => { fetched = false; console.warn("No keys", e); }); };
+  const fetchKeys = () => { fetched = true; fetchModel("winged-key").then(({ scene }) => { flock(scene.getObjectByName("fine"), true, 1); flock(scene.getObjectByName("plain"), false, N - 1); }).catch((e) => { setTimeout(() => { fetched = false; }, 8000); console.warn("No keys", e); }); };
   // Two broomsticks, waiting in the air.
   const brooms = [-1.7, 1.7].map((x) => { const o = figure(room, "broom", X + x, C + 1.05, b.z1 - 5, -99); o.rotation.y = x < 0 ? 2.1 : -2.1; return { o, x: X + x, z: b.z1 - 5 }; });
   const near = V(0, 0, 0), goal = V(X, C + 6, mid), v = V(0, 0, 0); let told = -99, chase = 0, next = 0, mine = 0, flap = 0, armed = true, riding = false;
@@ -231,7 +231,7 @@ function chess() {
       const pour = (g, n) => { g.setAttribute("dye", new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)); const q = new T.InstancedMesh(g, stone, n); q.frustumCulled = false; q.layers.enable(1); room.group.add(q); return q; };
       scene.traverse((q) => { if (q.isMesh) made[q.name] = pour(q.geometry, men.filter((e) => e.kind === q.name).length); });
       rubble = pour(new T.IcosahedronGeometry(1, 0), CHIPS); rubble.count = 0; sets = made; dirty = true;
-    }).catch((e) => { state = 0; console.warn("No chessmen", e); });
+    }).catch((e) => { setTimeout(() => { state = 0; }, 8000); console.warn("No chessmen", e); });
   }
   const tone = { true: [0.74, 0.69, 0.6, 0.9], false: [0.15, 0.15, 0.18, 0.93] };
   function set() {
@@ -306,7 +306,7 @@ function troll() {
   let state = 0, near, far, snore = 1, said = -99, came = -99;
   room.trial = { get ready() { return state === 2; } };
   room.each((dt, p, t, here) => {
-    if (!state) { state = 1; fetchModel("troll").then(({ scene }) => { let hide; scene.traverse((q) => { if (!q.isMesh) return; hide ??= furnished(room, q.material.map, { gain: 3.6, sheen: 0.1, mean: 0.2 }); const o = new T.Mesh(q.geometry, hide); o.position.copy(at).y -= 0.05; o.layers.enable(1); room.group.add(o); if (q.name === "L0") near = o; else far = o; }); state = 2; }).catch((e) => { state = 0; console.warn("No troll", e); }); }
+    if (!state) { state = 1; fetchModel("troll").then(({ scene }) => { let hide; scene.traverse((q) => { if (!q.isMesh) return; hide ??= furnished(room, q.material.map, { gain: 3.6, sheen: 0.1, mean: 0.2 }); const o = new T.Mesh(q.geometry, hide); o.position.copy(at).y -= 0.05; o.layers.enable(1); room.group.add(o); if (q.name === "L0") near = o; else far = o; }); state = 2; }).catch((e) => { setTimeout(() => { state = 0; }, 8000); console.warn("No troll", e); }); }
     if (state < 2) return;
     // Out cold, but breathing. A breath lifts the belly and not the boots.
     const close = hypot(p.x - at.x, p.z - at.z) < 7, br = 1 + 0.022 * sin(t * 1.15); near.visible = close; far.visible = !close; near.scale.set(1, br, 1); far.scale.set(1, br, 1);
@@ -341,16 +341,10 @@ function bottles() {
   m.box("oak", 0xb49878, X, C + top - 0.04, tz, 4.1, 0.08, 0.86).box("oak", 0x9a8064, X, C + top - 0.14, tz, 3.8, 0.12, 0.7);
   for (const x of [-1.7, 1.7]) { for (const z of [-0.28, 0.28]) m.beam("oak", 0xa08468, [X + x, C, tz + z * 1.25], [X + x, C + top - 0.1, tz + z], 0.12); m.beam("oak", 0xa08468, [X + x, C + 0.25, tz - 0.32], [X + x, C + 0.25, tz + 0.32], 0.08); } m.beam("oak", 0xa08468, [X - 1.7, C + 0.25, tz], [X + 1.7, C + 0.25, tz], 0.09);
   m.at(X, C, tz, 0, () => m.foot(4, 0.8, { reach: 0.5 })); solidAt(X, C, tz, 4.1, 1, 0.86);
-  // No two of a shape: [profile, liquid, how full].
-  const cork = 0x8a6a48, SHAPES = [
-    [[[0, 0], [0.085, 0], [0.09, 0.03], [0.09, 0.3], [0.035, 0.36], [0.03, 0.46], [0.042, 0.48]], 0x1c4a22], [[[0, 0], [0.09, 0], [0.145, 0.08], [0.15, 0.17], [0.09, 0.27], [0.038, 0.32], [0.036, 0.5], [0.05, 0.52]], 0x5c1410], [[[0, 0], [0.04, 0], [0.05, 0.03], [0.045, 0.08], [0.018, 0.1], [0.016, 0.14], [0.024, 0.15]], 0x24407a],
-    [[[0, 0], [0.12, 0], [0.12, 0.02], [0.03, 0.26], [0.028, 0.38], [0.04, 0.4]], 0x8a5a14], [[[0, 0], [0.07, 0], [0.075, 0.12], [0.055, 0.2], [0.075, 0.28], [0.03, 0.36], [0.028, 0.43], [0.04, 0.45]], 0x3e1a4a], [[[0, 0], [0.13, 0], [0.17, 0.09], [0.175, 0.26], [0.14, 0.4], [0.05, 0.47], [0.046, 0.6], [0.065, 0.63]], 0x3c4a18], [[[0, 0], [0.06, 0], [0.13, 0.05], [0.14, 0.13], [0.1, 0.21], [0.03, 0.25], [0.028, 0.34], [0.042, 0.36]], 0x9a9482]];
+  // No two of a shape. The third is the smallest and the sixth the largest.
   const jars = [], place = (i) => X + (i - 3) * 0.54;
-  (room.after ??= []).push(() => SHAPES.forEach(([line, hue], i) => {
-    const o = new T.Group(), L = (f, to = 99) => line.filter(([, y]) => y <= to).map(([r, y]) => new T.Vector2(max(0, r * f), y)), full = line.at(-1)[1] * 0.62, k = line.findIndex(([, y]) => y > full), [r0, y0] = line[k - 1], [r1, y1] = line[k], w = r0 + (r1 - r0) * (full - y0) / (y1 - y0);
-    const wet = new T.Mesh(new T.LatheGeometry([...L(0.9, full), new T.Vector2(w * 0.9, full), new T.Vector2(0, full)], 18), new T.MeshPhongMaterial({ color: hue, emissive: new T.Color(hue).multiplyScalar(0.05), specular: 0x888888, shininess: 70, side: T.DoubleSide })), glass = new T.Mesh(new T.LatheGeometry(L(1), 20), room.mats.crystal), stop = new T.Mesh(new T.CylinderGeometry(line.at(-1)[0] * 0.8, line.at(-1)[0] * 0.62, 0.05, 8).translate(0, line.at(-1)[1] + 0.012, 0), new T.MeshPhongMaterial({ color: cork }));
-    glass.renderOrder = 3; o.add(wet, stop, glass); o.position.set(place(i), C + top, tz + 0.12); o.traverse((q) => q.layers.enable(1)); room.group.add(o); jars.push(o);
-  }));
+  let state = 0;
+  const lay = () => { state = 1; fetchModel("vials").then(({ scene }) => { let glass; for (let i = 0; i < 7; i++) { const q = scene.getObjectByName("V" + i); glass ??= furnished(room, q.material.map, { gain: 2.1, sheen: 1.1, mean: 0.25, glow: 0.05 }); const o = new T.Mesh(q.geometry, glass); o.position.set(place(i), C + top, tz + 0.12); o.layers.enable(1); room.group.add(o); jars.push(o); } }).catch((e) => { setTimeout(() => { state = 0; }, 8000); console.warn("No bottles", e); }); };
   // The parchment hangs in the air over them.
   const c = document.createElement("canvas"); c.width = 1024; c.height = 700; const g = c.getContext("2d");
   { const e = g.createRadialGradient(512, 350, 100, 512, 350, 640); e.addColorStop(0, "#e6d5ab"); e.addColorStop(1, "#b0925c"); g.fillStyle = e; g.beginPath(); g.moveTo(14, 20); for (let x = 14; x < 1010; x += 22) g.lineTo(x, 14 + 7 * sin(x * 0.7) * sin(x * 0.13)); for (let y = 14; y < 690; y += 22) g.lineTo(1008 + 7 * sin(y * 0.6), y); for (let x = 1008; x > 14; x -= 22) g.lineTo(x, 684 + 7 * sin(x * 0.5)); for (let y = 684; y > 14; y -= 22) g.lineTo(14 + 7 * sin(y * 0.8), y); g.fill();
@@ -359,8 +353,9 @@ function bottles() {
   const page = mount(room, new T.Mesh(new T.PlaneGeometry(2.4, 1.64, 10, 1), new T.MeshBasicMaterial({ map, transparent: true, side: T.DoubleSide, color: 0xe0d4c0 }))); { const q = page.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, 0.06 * sin(q.getX(i) * 2.4)); } page.position.set(X, C + 2.95, tz - 0.25);
   const ahead = flames_(room, b.z0 + 0.5, 0x6a5cff, 1), behind = flames_(room, b.z1 - 0.35, 0x9a3cff, 0), bar = gate(wall(X, b.z1 - 0.3, DOOR.w + 0.4, 0.25, C - 1, C + 4)), stop = gate(wall(X, b.z0 + 0.75, DOOR.w + 0.6, 0.3, C - 1, C + 4));
   const kinds = { P: "poison", W: "nettle wine", F: "onward", B: "back" }; let pick = -1, hold = 0, entered = false, told = -99, faint = 0, armed = true;
-  room.trial = { row: ROW, at: (i) => [place(i), tz + 1.0], get pick() { return pick; } };
+  room.trial = { row: ROW, at: (i) => [place(i), tz + 1.0], get pick() { return pick; }, get ready() { return jars.length === 7; } };
   room.each((dt, p, t, here) => {
+    if (!state) { lay(); fetchModel("erised-frame").catch(() => {}); }
     const ease = 1 - exp(-dt * 3);
     if (here && !entered && p.z < b.z1 - 1.5) { entered = true; if (!won.onward) { won.back = false; room.say = "Purple fire springs up behind you, and black fire ahead  ·  Seven bottles, and a riddle"; sound("kindle", X, C + 1, b.z1); told = t; } }
     if (!here && p.z > b.z1 + 0.5) { entered = false; won.back = true; }

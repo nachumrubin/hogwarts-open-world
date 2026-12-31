@@ -106,7 +106,7 @@ function harp(room, m) {
   let state = 0;
   room.updates.push(() => {
     if (state) return; state = 1;
-    fetchModel("harp").then(({ scene }) => { const from = scene.getObjectByName("L0"), o = new T.Mesh(from.geometry, furnished(room, from.material.map, { gain: 1.7, sheen: 0.9, mean: 0.25 })); o.position.set(x - 0.3 * Math.cos(TURN), D + 0.17, z + 0.3 * Math.sin(TURN)); o.rotation.y = TURN; o.layers.enable(1); room.group.add(o); }).catch((e) => { state = 0; console.warn("No harp", e); });
+    fetchModel("harp").then(({ scene }) => { const from = scene.getObjectByName("L0"), o = new T.Mesh(from.geometry, furnished(room, from.material.map, { gain: 1.7, sheen: 0.9, mean: 0.25 })); o.position.set(x - 0.3 * Math.cos(TURN), D + 0.17, z + 0.3 * Math.sin(TURN)); o.rotation.y = TURN; o.layers.enable(1); room.group.add(o); }).catch((e) => { setTimeout(() => { state = 0; }, 8000); console.warn("No harp", e); });
   });
   solidAt(x, D, z, 0.9, 1.6, 0.9);
   room.lamp(x - 0.7, D + 2.3, z, 5, PALE);
@@ -151,26 +151,17 @@ export function mirrorRoom() {
   }
   for (const [x, z, w, h, d, yaw] of [[-4.9, 3.2, 0.7, 0.9, 1.3], [-5, 4.9, 0.7, 0.9, 1.3], [4.9, 8.6, 0.7, 0.9, 1.3], [4.6, 3.1, 0.7, 0.6, 0.7], [-4.4, 9.4, 0.7, 0.6, 0.7]]) solidAt(X + x, D, Z + z, w, h, d);
   for (const e of [-1, 1]) wall(X + e * 2, Z + 6, 0.7, 0.7, D, D + 4);
-  // The frame: gold to the vault, between twisted columns, on two clawed feet.
-  m.at(X, D + GLASS.up, Z, 0, () => {
-    m.frame("gilt", GOLD, GLASS.w, GLASS.h, 0.1, 0.2, true, false); m.at(0, 0, 0, 0, () => m.frame("gilt", 0xa67a2c, GLASS.w + 0.2, GLASS.h + 0.12, 0.2, 0.13, true, false)); m.frame("gilt", 0xd2a548, GLASS.w + 0.62, GLASS.h + 0.42, 0.06, 0.2, true, false);
-    for (const e of [-1, 1]) for (let i = 0; i < 15; i++) m.ball("gilt", 0xe0b860, e * (GLASS.w / 2 + 0.15), 0.12 + i * 0.2, 0.2, 0.1, 0.13, 0.08, 6);
-    m.at(0, GLASS.h * 1.0, 0.16, 0, () => { for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const P = (k) => [e * (0.1 + 0.62 * sin(k * 2.6)), 1.05 - 0.95 * k + 0.25 * sin(k * 5), 0.02]; m.beam("gilt", 0xd2a548, P(i / 9), P((i + 1) / 9), 0.09 - 0.007 * i, 0.08); } m.ball("gilt", 0xe0b860, 0, 1.12, 0.03, 0.26, 0.34, 0.14, 12).ball("plain", 0x5a86b8, 0, 1.12, 0.1, 0.13, 0.17, 0.08, 10); });
-    m.box("gilt", 0xa67a2c, 0, -0.1, 0.14, GLASS.w + 1.1, 0.24, 0.3).box("gilt", GOLD, 0, 0.03, 0.17, GLASS.w + 0.9, 0.05, 0.3);
-  });
-  for (const e of [-1, 1]) {
-    const cx = X + e * (GLASS.w / 2 + 0.42);
-    m.lathe("gilt", GOLD, cx, D + GLASS.up, Z + 0.2, [[0.17, 0], [0.18, 0.08], [0.1, 0.16], [0.13, 0.26], [0.075, 0.34], [0.07, 3.0], [0.13, 3.1], [0.09, 3.18], [0.17, 3.34], [0.19, 3.42], [0.05, 3.5], [0.1, 3.62], [0.08, 3.74], [0, 3.95]], 14);
-    for (let i = 0; i < 44; i++) { const a = i * 0.5, y = D + GLASS.up + 0.36 + i * 0.06, P = (q) => [cx + sin(a + q) * 0.085, y + q * 0.12, Z + 0.2 + cos(a + q) * 0.085]; m.beam("gilt", 0xd2a548, P(0), P(0.5), 0.034); }
-    // Three talons in front and one behind, gripping a ball.
-    m.ball("gilt", 0xa67a2c, cx, D + 0.1, Z + 0.3, 0.2, 0.2, 0.2, 10);
-    for (const a of [-0.8, 0, 0.8, PI]) { const P = (k) => [cx + sin(a) * (0.06 + 0.1 * sin(k * PI * 0.8)), D + 0.34 * (1 - k), Z + 0.3 + cos(a) * (0.06 + 0.12 * sin(k * PI * 0.8))]; for (let i = 0; i < 6; i++) m.beam("gilt", GOLD, P(i / 6), P((i + 1) / 6), 0.06 - 0.007 * i); }
-  }
+  // The frame: carved gold to the vault. Its lowest points are let into the floor. The words are on a plate at its foot.
+  m.at(X, D + GLASS.up, Z, 0, () => m.frame("gilt", 0xa67a2c, GLASS.w, GLASS.h, 0.05, 0.1, true, false));
+  m.at(X, D, Z + 0.3, 0, () => m.foot(3, 0.5, { reach: 0.6 }));
+  m.box("gilt", 0xa67a2c, X, D + 0.2, Z + 0.5, 2.5, 0.27, 0.06);
+  let framed = 0;
+  room.updates.push(() => { if (framed) return; framed = 1; fetchModel("erised-frame").then(({ scene }) => { const q = scene.getObjectByName("L0"), o = new T.Mesh(q.geometry, furnished(room, q.material.map, { gain: 2, sheen: 1.1, mean: 0.3 })); o.position.set(X, D - 0.8, Z + 0.24); o.layers.enable(1); room.group.add(o); }).catch((e) => { setTimeout(() => { framed = 0; }, 8000); console.warn("No frame", e); }); });
   // What is carved round the top.
   room.after = [() => {
     const c = document.createElement("canvas"); c.width = 1024; c.height = 96; const g = c.getContext("2d"); g.font = "600 50px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 5; g.strokeStyle = "rgba(40,22,4,.9)"; g.fillStyle = "#ffdf94"; const words = "erised stra ehru oyt ube cafru oyt on wohsi"; g.strokeText(words, 512, 50, 1000); g.fillText(words, 512, 50, 1000);
     const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 4;
-    const plate = new T.Mesh(new T.PlaneGeometry(GLASS.w + 0.86, (GLASS.w + 0.86) * 0.094), new T.MeshBasicMaterial({ map, transparent: true, color: 0xc9b088, depthWrite: false })); plate.position.set(X, D + GLASS.up - 0.1, Z + 0.296); plate.layers.enable(1); room.group.add(plate);
+    const plate = new T.Mesh(new T.PlaneGeometry(2.4, 2.4 * 0.094), new T.MeshBasicMaterial({ map, transparent: true, color: 0xc9b088, depthWrite: false })); plate.position.set(X, D + 0.2, Z + 0.536); plate.layers.enable(1); room.group.add(plate);
   }];
   // The glass: silver mist that clears for whoever stands before it.
   const mist = { time: clock, clear: { value: 0 } }, sheet = new T.Shape(), w = GLASS.w / 2 + 0.03; sheet.moveTo(-w, 0); sheet.lineTo(w, 0); sheet.lineTo(w, GLASS.h * 1.3); sheet.lineTo(-w, GLASS.h * 1.3);

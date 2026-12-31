@@ -4,6 +4,7 @@ already in the game, the mountain troll, and the winged keys.
   python3 -I tools/trials.py chess public/castle/chessmen.glb STONE-HORSE.glb     (needs numpy, and node for the simplifying)
   python3 -I tools/trials.py troll public/castle/troll.glb MOUNTAIN-TROLL.glb EYES     (Pillow as well; EYES: [[x, y, z], [x, y, z]])
   python3 -I tools/trials.py key public/castle/winged-key.glb WINGED-KEY.glb
+  python3 -I tools/trials.py vials public/castle/vials.glb FOLDER-OF-POTIONS     (and `frame public/castle/erised-frame.glb ERISED-FRAME.glb`)
   python3 -I tools/trials.py harp public/castle/harp.glb GOLDEN-HARP.glb
 
 Chessmen are meshes named pawn, rook and so on with a box-projected picture; the troll is L0 and L1, the key fine and plain, each with one picture.
@@ -86,7 +87,9 @@ def split(P, F, crease=.62):
     return Q[first], N[first], back.ravel()[G]
 def meshy(path):
     from PIL import Image; import io
-    j, acc = load(path); q = j["meshes"][0]["primitives"][0]; m = j["materials"][q["material"]]["pbrMetallicRoughness"]["baseColorTexture"]["index"]; t = j["textures"][m]; v = j["bufferViews"][j["images"][t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"]]["bufferView"]]
+    j, acc = load(path); q = j["meshes"][0]["primitives"][0]; m = j["materials"][q["material"]]["pbrMetallicRoughness"].get("baseColorTexture", {}).get("index")
+    if m is None: P = acc(q["attributes"]["POSITION"]).astype(float); return P, acc(q["indices"]).astype(int).reshape(-1, 3), np.zeros((len(P), 2)), None
+    t = j["textures"][m]; v = j["bufferViews"][j["images"][t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"]]["bufferView"]]
     b = open(path, "rb").read(); o = 28 + struct.unpack("<I", b[12:16])[0] + v.get("byteOffset", 0)
     return acc(q["attributes"]["POSITION"]).astype(float), acc(q["indices"]).astype(int).reshape(-1, 3), acc(q["attributes"]["TEXCOORD_0"]).astype(float), Image.open(io.BytesIO(b[o:o + v["byteLength"]])).convert("RGB")
 def smooth(P, F):  # normals that take no notice of seams in the picture
@@ -176,3 +179,26 @@ if what == "harp":
     a = np.asarray(im).astype(float); g = a @ [.3, .59, .11]; blue = np.clip((a[..., 2] - a[..., 0]) / 60, 0, 1); g = g * (1 - .25 * blue); g = np.clip((g / np.percentile(g, 70)) ** .75, .2, 1.45)[..., None]
     out = np.array([158, 112, 44]) * g * (1 - .12 * blue[..., None])
     write([(n, p, N[used], f_, {"TEXCOORD_0": UV[used]}) for n, (p, f_, used) in zip(("L0", "L1"), lighter(P, F, 9000, 3000, uv=UV))], Image.fromarray(out.clip(0, 255).astype("u1")).resize((512, 512), Image.LANCZOS))
+if what == "vials":
+    # Seven bottles with one picture between them, a square each. Three came badly painted, and are painted here as
+    # old glass, by height: cork, clear neck, and what is in them.
+    from PIL import Image, ImageFilter; import glob; rng = np.random.default_rng(3); sheet = Image.new("RGB", (1024, 512)); made = []
+    PAINT = {1: ((.80, .845), (112, 62, 14), (116, 98, 62)), 3: ((.80, .86), (112, 14, 12), (128, 96, 88)), 5: ((.80, .805), (92, 12, 34), (120, 84, 86))}; TALL = {1: .43, 2: .36, 3: .15, 4: .32, 5: .40, 6: .60, 7: .46}
+    for i in range(1, 8):
+        P, F, UV, im = meshy(glob.glob(f"{sys.argv[3]}/potion-{i}-*.glb")[0]); P = P * TALL[i] / P[:, 1].max(); N = smooth(P, F); h = P[:, 1] / P[:, 1].max(); cell = np.array([(i - 1) % 4, (i - 1) // 4])
+        if i in PAINT:
+            (wet, stop), full, clear = PAINT[i]; y = 1 - (np.arange(256) + .5) / 256; row = np.where(y[:, None] > stop, [134, 98, 62], np.where(y[:, None] > wet - .16, clear, np.array(full) * (.55 + .6 * y[:, None])))
+            a = np.repeat(row[:, None], 256, 1) * (1 + .10 * np.asarray(Image.fromarray(rng.integers(0, 255, (24, 24), "u1")).resize((256, 256), Image.BICUBIC))[..., None] / 255 - .05); im = Image.fromarray(a.clip(0, 255).astype("u1")).filter(ImageFilter.GaussianBlur(1.2))
+            UV = np.stack([np.abs(np.arctan2(P[:, 0], P[:, 2])) / np.pi, 1 - h], -1)
+        else: UV = UV % 1.00001; im = im.resize((256, 256), Image.LANCZOS)
+        if i == 2: im = Image.fromarray((np.asarray(im) * [.62, .55, .62]).astype("u1"))
+        sheet.paste(im, tuple(int(c) * 256 for c in cell)); UV = (cell + .012 + UV * .976) / [4, 2]
+        if i == 4:  # it comes to a point, so it has a stand; the cork of the third bottle does for wood
+            p, f = lathe([[.0, .0], [.085, .0], [.09, .012], [.06, .03], [.052, .07], [.072, .115], [.064, .118], [.0, .06]], 16); P[:, 1] += .035; n = normals(p, f); c = np.tile((np.array([2, 0]) + [.4, .06]) / [4, 2], (len(p), 1)); F = np.r_[F, f + len(P)]; P, N, UV = np.r_[P, p], np.r_[N, n], np.r_[UV, c]
+        made.append((f"V{i - 1}", P, N, F, {"TEXCOORD_0": UV}))
+    write(made, sheet)
+if what == "frame":
+    # The frame of the Mirror of Erised, a quarter as large again as it came, and gilded afresh.
+    P, F, UV, im = meshy(sys.argv[3]); P = P * 1.25; N = smooth(P, F); from PIL import Image
+    g = np.asarray(im.convert("L").resize((1024, 1024), Image.LANCZOS)).astype(float); g = np.clip((g / np.percentile(g, 75)) ** .7, .12, 1.5)[..., None]; out = np.array([168, 118, 44]) * g + np.array([46, 44, 34]) * np.clip(g - 1, 0, 1)
+    write([("L0", p, N[used], f_, {"TEXCOORD_0": UV[used]}) for p, f_, used in lighter(P, F, 15000, uv=UV)], Image.fromarray(out.clip(0, 255).astype("u1")))
