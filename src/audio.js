@@ -643,6 +643,16 @@ export function ambience() {
       for (let j = 0; j < 7; j++) puff(74 + Math.random() * 26, 0.6, 0.9 * v, pan, j * 0.3, 3, 0.2);
       for (let j = 0; j < 26; j++) puff(150 + Math.random() * 60, 0.07, 0.6 * v * sin((j / 26) * 3.14), pan, j * 0.082, 4, 0.01);
       note(41, 2.3, 0.2 * v, 0.86, 0, pan, 0.4);
+    } else if (kind === "slither") {
+      for (let j = 0; j < 9; j++) puff(500 + Math.random() * 900, 0.16, 0.16 * v, pan, j * 0.1 + Math.random() * 0.05, 1.4, 0.06); rasp(70, 0.7, 0.1 * v, pan, 0.1);
+    } else if (kind === "flutter") {
+      const f = 1500 + Math.random() * 900; for (let j = 0; j < 12; j++) puff(f, 0.035, 0.14 * v * sin(((j + 1) / 13) * 3.14), pan, j * 0.043, 1.2, 0.008); note(3200 + Math.random() * 1500, 0.2, 0.008 * v, 1, 0.1 + Math.random() * 0.3, pan, 0.003);
+    } else if (kind === "grind") {
+      for (let j = 0; j < 5; j++) puff(150 + Math.random() * 110, 0.16, 0.55 * v, pan, j * 0.075, 1.8, 0.03); puff(900, 0.4, 0.1 * v, pan, 0, 0.8, 0.05);
+    } else if (kind === "crash") {
+      puff(140, 0.6, 1.2 * v, pan, 0, 0.8, 0.004); puff(1300, 0.35, 0.6 * v, pan, 0, 0.6, 0.004); note(58, 0.5, 0.5 * v, 0.5, 0, pan, 0.005); for (let j = 0; j < 18; j++) puff(400 + Math.random() * 1600, 0.06, 0.4 * v * (1 - j / 20), clamp(pan + Math.random() * 0.6 - 0.3, -1, 1), 0.1 + j * 0.05 + Math.random() * 0.05, 1.6, 0.004);
+    } else if (kind === "won") {
+      for (const [j, f] of [523, 659, 784, 1047].entries()) { note(f, 1.1, 0.07 * v, 1, j * 0.09, pan, 0.006); note(f * 2, 0.7, 0.02 * v, 1, j * 0.09, pan, 0.006); }
     } else if (kind === "hound") {
       // Something the size of a cart, with three throats.
       for (const [at, f] of [[0, 104], [0.28, 82], [0.62, 122]]) { rasp(f + Math.random() * 14, 0.24, 0.62 * v, pan, at); rasp(f * 1.52, 0.18, 0.24 * v, pan, at + 0.01); puff(300, 0.22, 0.8 * v, pan, at, 1.1, 0.01); }

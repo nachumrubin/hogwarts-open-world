@@ -114,7 +114,7 @@ if what == "chess":
     edge = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); key = np.sort(edge, 1); _, i, c = np.unique(key, axis=0, return_index=True, return_counts=True); rim = edge[i[c == 1]]; low = rim[(P[rim[:, 0], 1] - 1.16) * .5 + (P[rim[:, 0], 2] - .6) < .06]
     # The cut edge runs down into the plinth.
     foot = P.copy(); foot[:, 1] = P[:, 1].min() - .16; c_ = foot[np.unique(low)].mean(0); foot = c_ + (foot - c_) * [1.2, 1, .5] + [0, 0, .12]; m_ = len(P); P, F = np.vstack([P, foot]), np.vstack([F, np.c_[low[:, 1], low[:, 0], low[:, 0] + m_], np.c_[low[:, 1], low[:, 0] + m_, low[:, 1] + m_]]); used, F = np.unique(F, return_inverse=True); P, F = P[used], F.reshape(-1, 3)
-    P, F, _ = statue(P, F, 2.05, 4200); men["knight"] = join([base(.78), (P + [0, -.06, .06], F)])
+    P, F, _ = statue(P, F, 2.05, 4200); men["knight"] = join([base(.78), (P * [1.08, 1.08, 1.08] + [0, -.42, .04], F)])
     P, F, at = person("monk"); y = P[:, 1].max(); h = at["Head"]; lo = P[:, 1].min(); x_, z_ = (P[:, 0].min() + P[:, 0].max()) / 2, (P[:, 2].min() + P[:, 2].max()) / 2; P, F, k = statue(P, F, 2.05, 4200)
     H = lambda p: ((np.array(p) - [x_, lo, z_]) * k + [0, top, 0]); c_ = H(h)
     # A mitre, split at the top, and a crook.
@@ -126,7 +126,7 @@ if what == "chess":
         if name == "king": men[name] = join([men[name], box((.1, .1, .05), c_ + [-.05, .32, 0]), box((.045, .3, .045), c_ + [0, .2, 0]), box((.2, .05, .045), c_ + [0, .37, 0])])
     meshes = []
     for name, (P, F) in men.items():
-        P, N, F = split(P, F); a = np.abs(N); x = (a[:, 0] >= a[:, 2]) & (a[:, 0] > a[:, 1]); y = (a[:, 1] >= a[:, 0]) & (a[:, 1] > a[:, 2])
+        P, N, F = split(P, F, .45); a = np.abs(N); x = (a[:, 0] >= a[:, 2]) & (a[:, 0] > a[:, 1]); y = (a[:, 1] >= a[:, 0]) & (a[:, 1] > a[:, 2])
         uv = np.where(y[:, None], P[:, [0, 2]], np.where(x[:, None], P[:, [2, 1]], P[:, [0, 1]])) / 1.6; meshes.append((name, P, N, F, {"TEXCOORD_0": uv}))
     write(meshes)
 
@@ -157,10 +157,10 @@ if what == "troll":
         for i in range(4): x = s * .64 + (i - 1.5) * .15; melt(lump((x, .86 - .05 * abs(i - 1.2 * (s > 0) - .9), 2.1), (.085, .11, .1)), .03, 2)
     # Head: small and bald, like a coconut on a wall, fallen a little to one side with the mouth open.
     c = np.array([.1, .44, -1.5]); melt(bone((.02, .48, -.95), (.08, .44, -1.35), .36, .27), .14, 1); melt(lump(c, (.31, .34, .36)), .08, 3)
-    melt(lump(c + [.0, .16, .2], (.27, .2, .2)), .09, 3); melt(lump(c + [0, .29, .02], (.1, .13, .1)), .05, 3)      # jaw and nose
-    for s in (-1, 1): melt(lump(c + [s * .13, .26, -.1], (.13, .07, .06)), .05, 3); melt(lump(c + [s * .33, .02, .0], (.06, .14, .12)), .04, 3); melt(lump(c + [s * .11, .24, -.03], (.055, .05, .045)), .015, 5)
-    melt(lump(c + [-.12, .2, -.26], (.13, .11, .12)), .04, 6)                                                        # the bump
-    d = lump(c + [0, .36, .19], (.17, .13, .055)); q = np.clip(.5 - .5 * (D + d) / .03, 0, 1); part = np.where((d < .02) & (D < .08), 7, part); D = D * (1 - q) - d * q + .03 * q * (1 - q)
+    melt(lump(c + [.0, .16, .2], (.27, .2, .2)), .09, 3); melt(lump(c + [0, .33, .03], (.12, .19, .13)), .05, 3)      # jaw and nose
+    for s in (-1, 1): melt(lump(c + [s * .14, .29, -.1], (.15, .1, .07)), .04, 3); melt(lump(c + [s * .33, .02, .0], (.06, .14, .12)), .04, 3); melt(lump(c + [s * .11, .24, -.03], (.055, .05, .045)), .015, 5)
+    melt(lump(c + [-.1, .2, -.24], (.16, .13, .15)), .07, 6)                                                        # the bump
+    d = lump(c + [0, .36, .19], (.2, .15, .075)); q = np.clip(.5 - .5 * (D + d) / .03, 0, 1); part = np.where((d < .02) & (D < .08), 7, part); D = D * (1 - q) - d * q + .03 * q * (1 - q)
     for x in (-.1, .02, .11): melt(lump(c + [x, .33, .235], (.028, .05, .022)), .008, 8)
     # Warts, folds and hide.
     rng = np.random.default_rng(5); f = lambda s, k: (lambda g: g / g.std())(gaussian_filter(rng.standard_normal(n).astype("f4"), s)) * k
@@ -175,7 +175,7 @@ if what == "troll":
     end = np.clip((np.abs(P[:, 0]) - 1.1) * 2, 0, 1) * (P[:, 2] > .3) + (tag == 2); C = C * (1 - end[:, None] * [.1, .22, .34])
     hide = (tag == 4) | ((P[:, 2] > .62 + .07 * np.sin(P[:, 0] * 9)) & (P[:, 2] < 1.28 + .06 * np.sin(P[:, 0] * 23)) & (tag != 2)); hide &= np.abs(P[:, 0]) < 1.05
     hide &= P[:, 2] < 1.28 + .06 * np.sin(P[:, 0] * 23); C[hide] = np.array([.12, .075, .042]) * (1 + .3 * grain + .2 * blot)[hide, None]
-    C[tag == 6] = [.25, .13, .14]; C[tag == 7] = [.07, .025, .022]; C[tag == 8] = [.42, .36, .22]; C[tag == 5] *= .8
+    C[tag == 6] = [.17, .105, .125]; C[tag == 7] = [.07, .025, .022]; C[tag == 8] = [.42, .36, .22]; C[tag == 5] *= .8
     C *= (np.clip(1 + .75 * soft, .3, 1.25) * (.55 + .45 * np.clip(P[:, 1] / .5, 0, 1)))[:, None]
     # His club, where it rolled.
     club = lathe([(0, 0), (.07, .02), (.075, .5), (.1, 1.0), (.17, 1.5), (.21, 1.9), (.19, 2.1), (.08, 2.2), (0, 2.21)], 14); cp = club[0].copy(); cp += np.sin(cp * 17 + 2) * .014; spikes = []

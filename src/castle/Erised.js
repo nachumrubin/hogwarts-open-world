@@ -17,14 +17,20 @@ export const FLUFFY = { x: X, z: A.z0 + 5.4, line: A.z0 + 9.6 }, HARP = { x: X +
 export const calls = [];
 // Where one comes in from the staircase, and the way he then faces.
 export const wayIn = [X, D, A.z1 - 0.75, PI];
+// The trapdoor behind his paws, and the door by which one leaves the mirror.
+export const TRAP = [X, D, A.z0 + 1.75, 0], mirrorDoor = [X, D, B.z1 - 0.75, PI];
 
 export function forbidden() {
-  const room = new Room("Third Floor", { place: "The Third-Floor Corridor", lo: [X - A.half, D, A.z0], hi: [X + A.half, D + A.h, A.z1], sees: ["Mirror Room"], open: () => false, gloom: [0.115, 0.1, 0.1] }), { m } = room, x0 = X - A.half, x1 = X + A.half;
+  const room = new Room("Third Floor", { place: "The Third-Floor Corridor", lo: [X - A.half, D, A.z0], hi: [X + A.half, D + A.h, A.z1], sees: [], open: () => false, gloom: [0.115, 0.1, 0.1] }), { m } = room, x0 = X - A.half, x1 = X + A.half;
   room.free = true;
-  m.slab("floor", STONE, x0, x1, D - 0.3, D, B.z1 - 0.1, A.z1 + 0.5, "dlrbf");
-  m.chamber("rubble", STONE, x0, x1, A.z0, A.z1, D, D + A.h, { n: [{ at: X, y: D, w: 2.4, h: 4, deep: 0 }] });
+  // The floor goes round a square hole with its lid thrown back.
+  const H = 0.82, hz = TRAP[2];
+  m.slab("floor", STONE, x0, x1, D - 0.3, D, A.z0 - 0.1, hz - H, "dlrbf").slab("floor", STONE, x0, x1, D - 0.3, D, hz + H, A.z1 + 0.5, "dlrbf").slab("floor", STONE, x0, X - H, D - 0.3, D, hz - H, hz + H, "dlrbf").slab("floor", STONE, X + H, x1, D - 0.3, D, hz - H, hz + H, "dlrbf");
+  m.shaded((e) => max(0, 1 - (D - e.y) / 2.4), () => { for (let i = 0; i < 6; i++) m.chamber("plain", 0x7a7066, X - H, X + H, hz - H, hz + H, D - 0.42 * (i + 1), D - 0.42 * i); }); m.box("plain", 0x000000, X, D - 2.5, hz, H * 2, 0.02, H * 2);
+  for (const e of [-1, 1]) m.box("oak", 0xa88e70, X, D + 0.015, hz + e * (H + 0.07), H * 2 + 0.28, 0.07, 0.14).box("oak", 0xa88e70, X + e * (H + 0.07), D + 0.015, hz, 0.14, 0.07, H * 2);
+  m.at(X - H - 0.12, D + 0.06, hz, 0, () => { m.box("planks", 0xc8b090, -0.78, 0.03, 0, 1.56, 0.07, 1.6); for (const e of [-0.5, 0.5]) m.box("plain", IRON, -0.7, 0.075, e, 1.3, 0.02, 0.09); m.lathe("plain", IRON, -1.35, 0.09, 0, [[0.09, -0.015], [0.115, 0], [0.09, 0.015], [0.065, 0]], 14); }, 1, 0, 0.0);
+  m.chamber("rubble", STONE, x0, x1, A.z0, A.z1, D, D + A.h);
   m.vault("trim", 0xcfc6b8, x0, x1, A.z0, A.z1, D + 4.4, 2.7, 1, 4, 0xbdb2a2, 0.2);
-  m.at(X, D, A.z0, 0, () => m.frame("trim", STONE, 2.4, 4, 0.34, 0.16, true, false));
   m.at(X, D, A.z1, PI, () => { m.frame("trim", STONE, 2.1, 3.5, 0.34, 0.16, true, false); for (const s of [0, PI]) m.at(0, 0, 0.05, s, () => m.stand("leaf"), V(1.05, 3.5, 1)); });
   // Half columns carry the ribs. By his place the stone is scored and the floor strewn with what he was given to chew.
   for (let i = 1; i < 4; i++) for (const s of [-1, 1]) { const z = A.z0 + i * 5.5; m.pillar(STONE, X + s * A.half, D, z, 0.24, 4.5, 10); m.at(X + s * A.half, D, z, s * -PI / 2, () => m.foot(0.7, 0.2, { reach: 0.6 })); }
@@ -36,7 +42,7 @@ export function forbidden() {
   m.lathe("plain", IRON, X - A.half + 0.1, D + 0.9, A.z0 + 3, [[0.16, -0.03], [0.2, 0], [0.16, 0.03], [0.13, 0]], 12);
   for (let i = 0; i < 26; i++) { const k = i / 25, at = (q) => [X - A.half + 0.15 + q * 2.2, D + 0.05 + 0.85 * max(0, 1 - q * 3.4) ** 2, A.z0 + 3 + 0.9 * sin(q * 5) + q * 0.6]; m.beam("plain", 0x35302e, at(k), at(min(1, k + 0.034)), i % 2 ? 0.075 : 0.035, i % 2 ? 0.035 : 0.075); }
   harp(room, m);
-  flat(x0, x1, B.z1 - 0.2, A.z1 + 0.6, D); shell(x0, x1, A.z0, A.z1, D, D + A.h, [["n", X, 1.15, 3.9]], 1.5);
+  flat(x0, x1, A.z0, A.z1 + 0.6, D); shell(x0, x1, A.z0, A.z1, D, D + A.h, [], 1.5);
   const bar = gate(wall(X, FLUFFY.line, A.half * 2, 0.3, D - 1, D + A.h)), body = gate(wall(X, FLUFFY.z - 0.2, 2.6, 6.2, D - 1, D + 1.6));
 
   // The dark beneath him.
@@ -125,7 +131,7 @@ function harp(room, m) {
 // What the glass shows is a second room behind the wall, laid out the other way about, so that it moves as a
 // reflection should and costs no second picture. Only you and those with you are in it.
 export function mirrorRoom() {
-  const x0 = X - B.half, x1 = X + B.half, Z = GLASS.z, room = new Room("Mirror Room", { place: "A disused classroom", lo: [x0, D, B.z0], hi: [x1, D + B.h, B.z1], sees: ["Third Floor"], open: () => false, gloom: [0.075, 0.08, 0.11] }), { m } = room;
+  const x0 = X - B.half, x1 = X + B.half, Z = GLASS.z, room = new Room("Mirror Room", { place: "A disused classroom", lo: [x0, D, B.z0], hi: [x1, D + B.h, B.z1], sees: [], open: () => false, gloom: [0.075, 0.08, 0.11] }), { m } = room;
   room.free = true;
   const door = { at: X, y: D, w: 2.4, h: 4, deep: 0 }, glass = { at: X, y: D + GLASS.up, w: GLASS.w, h: GLASS.h, deep: 0 };
   for (const s of [1, -1]) {
@@ -135,7 +141,7 @@ export function mirrorRoom() {
     m.chamber("rubble", STONE, x0, x1, za, zb, D, D + B.h, s > 0 ? { n: [glass], s: [door] } : { n: [door], s: [glass] });
     m.vault("trim", 0xb9b6bc, x0, x1, za, zb, D + 3.9, 3.2, 3, 2, 0xa8a4a8, 0.2);
     m.at(X, D, f(B.z1), s > 0 ? PI : 0, () => m.frame("trim", STONE, 2.4, 4, 0.34, 0.16, true, false));
-    if (s < 0) m.at(X, D, f(B.z1), 0, () => { for (const e of [0, PI]) m.at(0, 0, -0.1, e, () => m.stand("leaf"), V(1.2, 4, 1)); });
+    m.at(X, D, f(B.z1), 0, () => { for (const e of [0, PI]) m.at(0, 0, s * 0.12, e, () => m.stand("leaf"), V(1.2, 4, 1)); });
     for (const e of [-2, 2]) { m.pillar(STONE, X + e, D, f(Z + 6), 0.26, 4, 10, { shafts: 4 }); m.at(X + e, D, f(Z + 6), 0, () => m.foot(0.8, 0, { reach: 0.7 })); }
     // Desks nobody needs any more, stacked against the walls.
     for (const [x, z, yaw, tilt] of [[-4.9, 3.2, 0.1, 0], [-5.0, 4.9, -0.08, 0], [4.9, 8.6, 0.12, 0]]) m.at(X + x, D, f(Z + z), PI / 2 + s * yaw, () => m.stand("desk"));
@@ -181,7 +187,7 @@ export function mirrorRoom() {
   pane.position.set(X, D + GLASS.up, Z - 0.04); pane.renderOrder = 4; room.extras.push(pane);
   // Dust in the light.
   const motes = 40, dust = new T.InstancedMesh(new T.OctahedronGeometry(0.008), new T.MeshBasicMaterial({ color: 0xaebcd8, transparent: true, opacity: 0.55 }), motes), o = new T.Object3D(); dust.frustumCulled = false; room.extras.push(dust);
-  flat(x0, x1, B.z0, A.z0 + 0.2, D); shell(x0, x1, B.z0, B.z1, D, D + B.h, [["s", X, 1.15, 3.9]], 1.5);
+  flat(x0, x1, B.z0, B.z1, D); shell(x0, x1, B.z0, B.z1, D, D + B.h, [], 1.5);
 
   // ---- who is in the glass
   const other = new T.Group(); other.name = "In the glass"; other.matrixAutoUpdate = false; room.extras.push(other);

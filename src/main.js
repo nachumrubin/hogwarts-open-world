@@ -30,6 +30,7 @@ import { broom } from "./flight";
 import { wands, SPELLS } from "./player/Wand";
 import { drift, sounds as bumps } from "./bewitched";
 import { mirror, mirrors } from "./library";
+import { aid } from "./castle/Trials";
 import { hogwarts, carry, stepThrough, hurry, cartRide } from "./castle/Castle";
 import { roomAt } from "./castle/Frame";
 import { nearTree } from "./world/WorldPopulator";
@@ -208,6 +209,8 @@ function fly() {
     toast(p.beak ? "Buckbeak is yours to steer" : "You have the broom");
     return;
   }
+  // One room of the castle is made for it, and there the broom is simply stepped off.
+  if (roomAt(p.x, p.y, p.z)?.airy) { if (p.fly) touchDown(); else { p.fly = true; vertical = 2; } return; }
   if (!p.fly && roomAt(p.x, p.y, p.z)) return toast("No brooms indoors  ·  Mr Filch is watching");
   if (p.fly) return land("Landing  ·  Steer to take over");
   p.fly = true;
@@ -363,7 +366,8 @@ function move(dt) {
   const dodge = (held("KeyD") !== held("KeyA") || Math.abs(joy[0]) > 0.7) && !held("KeyW") && !held("KeyS") && Math.abs(joy[1]) < 0.4;
   // A broom gathers speed, and lets it go again. It does not switch between two of them.
   surge = p.fly ? surge + (+!!boost - surge) * (1 - Math.exp(-dt * (boost ? 2.6 : 2))) : +!!boost;
-  const scale = p.aboard || p.climb
+  const airy = p.fly && !!roomAt(p.x, p.y, p.z)?.airy;
+  const scale = airy ? 5.4 + 3 * surge : p.aboard || p.climb
     ? 0
     : p.beak ? (p.fly ? 12 + 12 * surge : boost ? 5.6 : 1.9)
     : p.fly
@@ -482,7 +486,7 @@ function move(dt) {
     speed = side = 0;
   } else if (p.fly) {
     if (!auto) vertical +=
-      (v * (10 + 9 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
+      (v * (airy ? 4.2 : 10 + 9 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
     const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;
@@ -655,6 +659,7 @@ function draw(t = performance.now()) {
   if (p.beak) moments.wild.buck.carry(dt, p);
   mount(p, side, speed, dt, magic, moments.wild.buck.seat);
   magic.update(dt);
+  aid.lit = magic.state.lit; aid.dust = magic.dust;
   if (lampLit !== magic.state.lit) $("#lumos").setAttribute("aria-pressed", String((lampLit = magic.state.lit)));
   school.update(dt, p, toast);
   school.shell.update(p.hour);
