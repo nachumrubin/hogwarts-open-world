@@ -12,6 +12,10 @@ import { robe, gaits } from "./player/Student";
 import { eyeMaterial, face } from "./face";
 import { hands } from "./handheld";
 import { enlist, under } from "./bewitched";
+import { lumen } from "./lumen";
+
+// Where everybody is, for the soft shade beneath those who stand on an indoor floor.
+export const stances = [];
 
 const HOUSE = { Gryffindor: [0x7a1620, 0xc58a2a], Hufflepuff: [0xc9971f, 0x1d1b1c], Ravenclaw: [0x1b3a78, 0x9a7a4c], Slytherin: [0x17573a, 0xa9b1b5] };
 const HAIR = [0xffffff, 0x8a7a72, 0xffb27a, 0xffd9a0, 0x5c5452, 0xff8a55].map((c) => new T.Color(c));
@@ -59,7 +63,7 @@ const BUILD = { lips: [0, 1.537, 0.034, 0.0125], tie: [1.316, 0.029], mouth: 1.4
 function dyed(material, look, build) {
   const m = material.clone();
   m.onBeforeCompile = dyeing(look, build);
-  m.customProgramCacheKey = () => (build.cloth && look.coat ? "person in colour" : build.cloth ? "villager" : "person");
+  m.customProgramCacheKey = () => (build.cloth && look.coat ? "person in colour" : build.cloth ? "villager" : build.ruddy ? "person, ruddy" : "person");
   return m;
 }
 // The same dyes for any material. A mesh that was baked in a pose keeps its standing shape in `rest`.
@@ -80,7 +84,7 @@ export function dyeing(look, build, rest = "position", wool = null) {
  float flesh=smoothstep(.09,.17,warm_)*smoothstep(.1,.2,c_.r);
  // Calm the painted blush, but leave the lips their colour.
  vec2 lip_=(vRest.xy-lips_.xy)/lips_.zw;
- float blush_=smoothstep(.6,.42,c_.g/max(c_.r,.001))*flesh*step(.5,vDye.b)*smoothstep(.85,1.25,length(lip_));
+ ${build.ruddy ? "// Ginger hair and red wool are no blush.\n float blush_=0.*" : "float blush_="}smoothstep(.6,.42,c_.g/max(c_.r,.001))*flesh*step(.5,vDye.b)*smoothstep(.85,1.25,length(lip_));
  c_=mix(c_,vec3(c_.r*1.03,c_.r*.565,c_.r*.44),blush_*.85);
  // Fine hair over skin is neither, so on the face anything light takes the tint.
  flesh=max(flesh,max(smoothstep(.05,.16,l_),step(vDye.g,.5))*step(lips_.y-.012,vRest.y));
@@ -163,6 +167,8 @@ function prepare({ scene: model, animations }, id) {
     bones.FingersR.add(wand);
     const hang = robe(bones, body, light), mixer = new T.AnimationMixer(actor), acts = Object.fromEntries(animations.map((c) => [c.name, mixer.clipAction(c)])), eye = new T.Vector3(), live = face({ skin: levels[0], eyes, mouth, head: bones.Head, number });
     let held = 0;
+    const stance = { actor, d: 99, t: -9, ghost: false, levels };
+    stances.push(stance);
     // The player's own running stride, once his model has come.
     function running() {
       const clip = gaits.Jog;
@@ -177,13 +183,14 @@ function prepare({ scene: model, animations }, id) {
     // The shape for this distance, and the face. Returns the distance.
     function show(dt, t, talking) {
       const d = eye.setFromMatrixPosition(actor.matrixWorld).distanceTo(camera.position), level = d < NEAR ? 0 : d < FAR ? 1 : 2;
-      levels.forEach((m, i) => { m.visible = i === level; if (light) m.castShadow = d < 36; });
+      levels.forEach((m, i) => { m.visible = i === level; if (light) m.castShadow = !stance.ghost && d < (lumen.indoors > 0.5 ? 6 : 36); });
+      stance.d = d; stance.t = clock.value;
       live(dt, t, level === 0, talking);
       return d;
     }
     const holding = hands(number, body, bones);
     const self = {
-      actor, body, voice: id, seen: -9, hex: null, habit: null, slump: 0, startle: 0, modern: true, look, build, bones, show,
+      actor, body, stance, voice: id, seen: -9, hex: null, habit: null, slump: 0, startle: 0, modern: true, look, build, bones, show,
       // Puts a hand (-1 right, 1 left) at a place given in his own space, over whatever clip is playing.
       reach(side, x, y, z, k, tilt = 0) {
         if (away > NEAR * 1.8) return;

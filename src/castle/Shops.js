@@ -59,6 +59,7 @@ export const goods = {
   books(m) { let y = 0; for (let i = 0; i < 5; i++) { const h = chance(0.03, 0.06); m.at(0, y + h / 2, 0, chance(-0.3, 0.3), () => m.box("cloth", one([0x7a1f24, 0x1f4a3a, 0x24366e, 0x6b4420, 0x4a2660]), 0, 0, 0, 0.26, h, 0.19).box("cloth", 0xe0d2ac, 0.005, 0, 0.004, 0.255, h * 0.7, 0.19)); y += h; } },
 };
 export const put = (m, kind, ...more) => {
+  if (kind === "tavern") { const k = (more[0] ?? 0.62) / 0.53; return m.at(0, 0, 0, 0, () => m.stand("pub-table"), V(k, 1, k)); }
   if (!goods[kind]) return m.stand(kind);
   if (!MODELS.has(kind) || (kind === "jar" && more[0])) return goods[kind](m, ...more);
   if (kind === "round") { const k = (more[0] ?? 0.62) / 0.47; return m.at(0, 0, 0, 0, () => m.stand(kind), V(k, 0.99, k)); }
@@ -161,7 +162,7 @@ function premises(id, place, W, D, H, { door = -1, win = 1.5, wide = 2.4, walls 
   room.sit = [];
   const r_ = room; room.seats = [0x8a5a34, 0.75];
   // Someone on a chair beside a table at (x, z), `a` round it.
-  room.guest = (id, x, z, a, r = 0.86, house = "Gryffindor") => { const X = x + sin(a) * r, Z = z + cos(a) * r; m.at(X, Y, Z, a + PI, () => chair(m, 1.05, r_.seats)); solidAt(X, Y, Z, 0.45, 0.9, 0.45, a + PI); if (id !== null) room.sit.push({ id, house, x: X, y: Y - 0.01, z: Z, yaw: a + PI }); };
+  room.guest = (id, x, z, a, r = 0.86, house = "Gryffindor") => { const X = x + sin(a) * r, Z = z + cos(a) * r; m.at(X, Y, Z, a + PI, () => chair(m, 1.05, r_.chairs ? "tavern" : r_.seats)); solidAt(X, Y, Z, 0.45, 0.9, 0.45, a + PI); if (id !== null) room.sit.push({ id, house, x: X, y: Y - 0.01, z: Z, yaw: a + PI }); };
   room.shopper = (id, x, z, yaw, house = "Hufflepuff") => room.sit.push({ id, house, x, y: Y, z, yaw, stand: true });
   list.push(room);
   return room;
@@ -169,7 +170,7 @@ function premises(id, place, W, D, H, { door = -1, win = 1.5, wide = 2.4, walls 
 
 // ---- The Three Broomsticks -----------------------------------------------
 function broomsticks() {
-  const r = premises("broomsticks", "The Three Broomsticks", 7.4, 6, 4.7, { door: 0, win: 4, wide: 3, dado: 0xffe0c4, walls: ["plain", 0xf0dcb8], beams: 0xf0d4b4, gloom: [0.2, 0.14, 0.085] }), { m, u, v } = r;
+  const r = premises("broomsticks", "The Three Broomsticks", 7.4, 6, 4.7, { door: 0, win: 4, wide: 3, dado: 0xffe0c4, walls: ["plain", 0xf0dcb8], beams: 0xf0d4b4, gloom: [0.2, 0.14, 0.085] }), { m, u, v } = r; r.chairs = true;
   // The bar, along the west wall, with the good bottles behind it.
   counter(r, u(-4.9), v(-1.6), PI / 2, 5.4, 0.7); counter(r, u(-6.05), v(1.35), 0, 1.6, 0.55);
   for (const z of [-3.3, -1.6, 0.1]) m.at(u(-7.18), Y + 0.95, v(z), PI / 2, () => shelves(m, 1.6, 1.9, 4, stock(["bottle", 0.12], [["bottle", 0.13], ["butterbeer", 0.17]], ["bottle", 0.12], [["jar", 0.22], ["bottle", 0.13]]), { d: 0.3 }));
@@ -186,7 +187,7 @@ function broomsticks() {
   // Tables, and who is at them.
   const T_ = [[-1.6, -3.6, [[140, 0.6], [143, 2.6], [149, 4.6]]], [1.7, -3.9, [[152, 1.1], [155, 3.6]]], [0.4, -0.6, [[158, 0.2], [161, 2.2], [null, 4.2]]], [-2.6, 2.9, [[164, 1.8], [167, 4.7]]], [2.6, 2.6, [[170, 0.3], [173, 3.4], [null, 1.8]]], [5.7, 3.4, [[176, 2.6], [null, 5.2]]]];
   T_.forEach(([x, z, who], i) => {
-    m.at(u(x), Y, v(z), i, () => put(m, "round")); drum(u(x), v(z), 0.55, Y, Y + 0.8);
+    m.at(u(x), Y, v(z), i, () => put(m, "tavern")); drum(u(x), v(z), 0.55, Y, Y + 0.8);
     who.forEach(([id, a], k) => { r.guest(id, u(x), v(z), a, 0.98, ["Gryffindor", "Ravenclaw", "Hufflepuff", "Slytherin"][(i + k) % 4]); if (id !== null) m.at(u(x) + sin(a + 0.3) * 0.4, Y + 0.77, v(z) + cos(a + 0.3) * 0.4, a, () => put(m, "butterbeer")); });
     m.tube("gilt", BRASS, u(x), Y + 0.77, v(z), 0.06, 0.015, 10); r.candle(u(x), Y + 1.12, v(z)); if (i % 2) m.at(u(x) - 0.16, Y + 0.77, v(z) + 0.1, i, () => m.stand(i % 4 === 1 ? "platter" : "pancakes"), 0.8);
   });
@@ -407,10 +408,10 @@ function goats(r, x, y, z) {
 }
 // ---- The Hog's Head ------------------------------------------------------
 function hogshead() {
-  const r = premises("hogshead", "The Hog’s Head", 5, 4.4, 3, { door: 2, win: -1.6, wide: 1.8, studs: false, walls: ["rubble", 0x9a8c7c], floor: ["planks", 0x6a5c50], beams: 0x5a4a3c, ceiling: 0x5a4c42, gloom: [0.12, 0.098, 0.075], light: 2.4 }), { m, u, v } = r;
+  const r = premises("hogshead", "The Hog’s Head", 5, 4.4, 3, { door: 2, win: -1.6, wide: 1.8, studs: false, walls: ["rubble", 0x9a8c7c], floor: ["planks", 0x6a5c50], beams: 0x5a4a3c, ceiling: 0x5a4c42, gloom: [0.12, 0.098, 0.075], light: 2.4 }), { m, u, v } = r; r.chairs = true;
   // Centuries of dirt, and sawdust to hide it.
   for (let i = 0; i < 90; i++) m.at(u(chance(-4.8, 4.8)), Y + 0.004 + i * 0.00005, v(chance(-4.2, 4.2)), chance(0, 6), () => m.box("cloth", one([0x5a4a34, 0x6a583c, 0x3a3026]), 0, 0, 0, chance(0.1, 0.5), 0.004, chance(0.05, 0.3), "d"));
-  counter(r, u(-0.8), v(-2.3), 0, 5.2, 0.65, 0x7a6250);
+  for (const x of [-2.1, 0.5]) m.at(u(x), Y, v(-2.3), 0, () => m.stand("pub-bar"), V(1, 1.34, 0.86)); solidAt(u(-0.8), Y, v(-2.3), 5.2, 1.1, 0.8);
   m.at(u(-0.8), Y + 0.9, v(-4.2), 0, () => shelves(m, 5, 1.7, 4, stock([["bottle", 0.13], ["bottle", 0.15], ["jar", 0.23, 0x4a4030]], ["bottle", 0.14], [["bottle", 0.17], ["butterbeer", 0.2]], ["bottle", 0.13]), { d: 0.3, }));
   for (const [x, k] of [[-2.9, "cask"], [-1.5, "butterbeer"], [-0.4, "bottle"], [0.8, "till"]]) m.at(u(x), Y + 1.07, v(-2.3), 0, () => put(m, k), k === "cask" ? 0.8 : 1);
   for (const x of [-2.4, -1.2, 0, 1.2]) { m.at(u(x), Y, v(-1.5), x, () => put(m, "stool", 0x6a5444)); drum(u(x), v(-1.5), 0.2, Y, Y + 0.6); }
@@ -418,7 +419,7 @@ function hogshead() {
   m.at(u(-0.8), Y + 2.13, v(-3.76), 0, () => m.stand("boar")); goats(r, u(-3.1), Y, v(-0.4));
   hearth(r, u(-4.5), v(0.6), PI / 2, 0.52);
   const T_ = [[-2.5, 1.6, [[300, 0.7], [303, 3.5]]], [2.6, -0.6, [[306, 2.2], [null, 5]]], [0.1, 1.9, [[null, 1], [null, 3.6]]], [4, 2.6, []]];
-  T_.forEach(([x, z, who], i) => { m.at(u(x), Y, v(z), i, () => put(m, "round", 0.55), V(1, 1, 1), 0, i === 2 ? 0.03 : 0); drum(u(x), v(z), 0.5, Y, Y + 0.8); who.forEach(([id, a], k) => { r.guest(id, u(x), v(z), a, 0.92, "Slytherin"); if (id !== null) m.at(u(x) + sin(a) * 0.3, Y + 0.77, v(z) + cos(a) * 0.3, k, () => m.stand("goblet")); }); m.tube("cloth", 0xd8c8a0, u(x), Y + 0.77, v(z), 0.035, 0.06, 8); r.flame(u(x), Y + 0.88, v(z), 0.07, i < 3 ? 3 : 0, WARM); });
+  T_.forEach(([x, z, who], i) => { m.at(u(x), Y, v(z), i, () => put(m, "tavern", 0.55), V(1, 1, 1), 0, i === 2 ? 0.03 : 0); drum(u(x), v(z), 0.5, Y, Y + 0.8); who.forEach(([id, a], k) => { r.guest(id, u(x), v(z), a, 0.92, "Slytherin"); if (id !== null) m.at(u(x) + sin(a) * 0.3, Y + 0.77, v(z) + cos(a) * 0.3, k, () => m.stand("goblet")); }); m.tube("cloth", 0xd8c8a0, u(x), Y + 0.77, v(z), 0.035, 0.06, 8); r.flame(u(x), Y + 0.88, v(z), 0.07, i < 3 ? 3 : 0, WARM); });
   for (const [x, z] of [[4.3, -3.6], [4.4, -2.8], [3.6, -3.9], [-4.5, 3.8]]) { m.at(u(x), Y, v(z), x, () => put(m, "barrel")); drum(u(x), v(z), 0.33, Y, Y + 0.9); }
   // A portrait of a girl, who is not always in it.
   m.at(u(1.9), Y + 1.85, v(-4.36), 0, () => framed(m, 0.7, 0.9, 0x2a3a34, () => m.ball("cloth", 0xe0c0a0, 0, 0.1, 0.03, 0.17, 0.22, 0.02, 10).ball("cloth", 0xd8b060, 0, 0.16, 0.025, 0.26, 0.26, 0.02, 10).ball("cloth", 0x6a8ab0, 0, -0.28, 0.03, 0.4, 0.5, 0.02, 10)));

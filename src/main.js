@@ -1,7 +1,7 @@
-import { careful, forget, haze, light, stoop } from "./light";
+import { careful, forget, haze, light, stoop, store, watch } from "./light";
 import { drawn, place, strip } from "./placing";
 import { plainer } from "./castle/Mason";
-import { quiet, tend } from "./quiet";
+import { openGate, quiet, tend } from "./quiet";
 import { clouds } from "./world/Clouds";
 import { airborne } from "./world/Airborne";
 import { balance } from "./player/Balance";
@@ -23,7 +23,9 @@ import { encounters } from "./encounters";
 import { depths } from "./depths";
 import { railway } from "./train";
 import { END, buried, sheltered, south } from "./world/LineLand";
-import { BEYOND } from "./world/AlleyLand";
+import { inAlley } from "./world/AlleyLand";
+import { HOME, atBurrow } from "./world/BurrowLand";
+import { theBurrow } from "./world/TheBurrow";
 import { broom } from "./flight";
 import { wands, SPELLS } from "./player/Wand";
 import { drift, sounds as bumps } from "./bewitched";
@@ -73,6 +75,9 @@ const canvas = $("#world"),
     canvas,
     powerPreference: "high-performance",
   });
+watch(renderer);
+// Asking the driver for its report on every program makes the whole game wait for the answer.
+renderer.debug.checkShaderErrors = import.meta.env.DEV && location.search.includes("shaders");
 loadSolids();
 const p = {
   // On the train, or in a cart under Gringotts: somebody else does the steering.
@@ -86,7 +91,9 @@ const p = {
   weather: "Clear",
   climate: "Dynamic",
   sensitivity: 1,
+  pov: false,
 };
+try { p.pov = localStorage.getItem("hogwarts view") === "eyes"; } catch {}
 let speed = 0,
   side = 0,
   vertical = 0,
@@ -161,19 +168,7 @@ nature();
 region();
 scene.children.slice(mark).forEach(mirrored);
 const hogsmeade = village(renderer);
-const keeper = keepersHut(), diagon = alley();
-// A tap leaves both thumbs free for steering and altitude. Secondary
-// touches (while holding the stick) do not always generate a click.
-const boostButton = $("#boost");
-let touchBoost = false;
-function setBoost(enabled) {
-  touchBoost = enabled;
-  boostButton.setAttribute("aria-pressed", String(enabled));
-}
-boostButton.onpointerdown = () => { setBoost(!touchBoost); };
-boostButton.onclick = (e) => {
-  if (e.detail === 0) setBoost(!touchBoost);
-};
+const keeper = keepersHut(), diagon = alley(), weasleys = theBurrow();
 const recoil = new T.Vector2(), poise = balance();
 let shake = 0;
 function travel(index) {
@@ -181,7 +176,6 @@ function travel(index) {
   recoil.set(0, 0);
   poise.clear();
   shake = 0;
-  setBoost(false);
   p.landing = p.climb = null;
   p.beak = false;
   const [, x, z, yaw, pitch] = places[index];
@@ -201,7 +195,7 @@ function travel(index) {
 const touch = matchMedia("(pointer: coarse)").matches;
 function fly() {
   if (p.aboard || p.watch || p.climb) return;
-  if (south(p.z)) return toast(p.z > BEYOND ? "No brooms in the Alley  ·  Mind the awnings" : "Not in front of the Muggles");
+  if (south(p.z) && !atBurrow(p.z)) return toast(inAlley(p.z) ? "No brooms in the Alley  ·  Mind the awnings" : "Not in front of the Muggles");
   if (p.beak && !p.fly) return alight();
   if (!p.fly && grounded(p.x,p.y,p.z)) return toast("The canopy is too tangled to fly");
   if (!p.fly && p.y < 0) {
@@ -214,14 +208,13 @@ function fly() {
     toast(p.beak ? "Buckbeak is yours to steer" : "You have the broom");
     return;
   }
-  setBoost(false);
   if (!p.fly && roomAt(p.x, p.y, p.z)) return toast("No brooms indoors  ·  Mr Filch is watching");
   if (p.fly) return land("Landing  ·  Steer to take over");
   p.fly = true;
   {
     vertical = 8;
     toast(matchMedia("(pointer: coarse)").matches
-      ? "↑ ↓ to change height  ·  Tap Boost for speed"
+      ? "↑ ↓ to change height"
       : "Space to rise  ·  C to descend  ·  Shift to boost");
   }
 }
@@ -230,15 +223,15 @@ function alight() {
   for (const a of [-1.57, 1.57, 2.5, -2.5, 3.14, 0]) {
     const x = p.x + 1.9 * sin(p.yaw + a), z = p.z - 1.9 * cos(p.yaw + a);
     if (!canStep({ ...p, beak: false }, x, z)) continue;
-    p.beak = false; p.x = x; p.z = z; speed = side = 0; setBoost(false);
+    p.beak = false; p.x = x; p.z = z; speed = side = 0;
     return toast("He will find his own way home  ·  Unless you climb up again");
   }
   toast("No room to climb off here");
 }
 function takeOff() {
   if (grounded(p.x, p.y, p.z)) return toast("The canopy is too tangled to fly");
-  p.fly = true; vertical = 9; setBoost(false);
-  toast(touch ? "↑ ↓ to change height  ·  Tap Boost to fly faster" : "Space to rise  ·  C to descend  ·  Shift to fly faster  ·  F to land");
+  p.fly = true; vertical = 9;
+  toast(touch ? "↑ ↓ to change height  ·  Land to come down" : "Space to rise  ·  C to descend  ·  Shift to fly faster  ·  F to land");
 }
 // Getting on: a step up beside him, and over.
 function clamber(dt) {
@@ -247,13 +240,12 @@ function clamber(dt) {
   speed = side = vertical = 0;
   p.x = c.x + (me.x - c.x) * k; p.z = c.z + (me.z - c.z) * k; p.y = ground(p.x, p.z) + 1.72;
   p.yaw = c.yaw + Math.atan2(sin(turn), cos(turn)) * k;
-  if (c.t === 1) { p.climb = null; toast(touch ? "↑ to take off  ·  Boost to gallop" : "Space to take off  ·  Shift to gallop  ·  F to climb off"); }
+  if (c.t === 1) { p.climb = null; toast(touch ? "↑ to take off  ·  Push the stick right out to gallop" : "Space to take off  ·  Shift to gallop  ·  F to climb off"); }
 }
 // The broom finds its own way down. See player/Autopilot.js.
 function land(message) {
   p.landing = plan(p, speed);
   if (!p.landing) return toast("Nowhere to land here");
-  setBoost(false);
   toast(message);
 }
 function touchDown() {
@@ -268,7 +260,6 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => {
   keys.clear();
-  setBoost(false);
 });
 let drag = null,
   joy = [0, 0], looked = -9;
@@ -353,7 +344,7 @@ for (let id of ["rise", "sink"]) {
 }
 const held = (k) => +keys.has(k);
 // How long he has been on his feet and moving. He walks at first, then jogs.
-let stroll = 0, idle = 0, swing = 0, surge = 0, veer = 0, wedged = 0;
+let stroll = 0, swing = 0, surge = 0, veer = 0, wedged = 0;
 function move(dt) {
   if (p.watch) {
     speed = side = 0;
@@ -362,9 +353,7 @@ function move(dt) {
   // A staircase that moves takes whoever stands on it along.
   if (!p.fly) p.yaw -= carry(p);
   const thumb = hypot(...joy);
-  if (touchBoost && !p.fly && !thumb && !held("KeyW")) idle += dt; else idle = 0;
-  if (idle > 1.2) setBoost(false);
-  const boost = held("ShiftLeft") || held("ShiftRight") || touchBoost || p.sprinting,
+  const boost = held("ShiftLeft") || held("ShiftRight") || (p.sprinting && (!p.fly || p.beak)),
     sub = !p.fly && !p.aboard && ground(p.x, p.z) < -1.2 && p.y < 1;
   if (sub && !p.swimming) toast(matchMedia("(pointer: coarse)").matches ? "Hold ↓ to dive · Hold ↑ to surface" : "Hold C or ↓ to dive · Space or ↑ to surface");
   p.swimming=sub;
@@ -378,7 +367,7 @@ function move(dt) {
     ? 0
     : p.beak ? (p.fly ? 12 + 12 * surge : boost ? 5.6 : 1.9)
     : p.fly
-      ? 13 + 13 * surge
+      ? 21 + 19 * surge
       : sub
         ? (boost ? 6 : 3.4)
         : boost
@@ -414,7 +403,7 @@ function move(dt) {
   if (thumb && (!p.aboard || p.dining)) {
     // The view swings round after him, so one thumb is enough to go anywhere.
     // Left alone for a moment, it also comes back to level.
-    if (clock.value - looked > 1.6 && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
+    if (clock.value - looked > 1.6 && !p.cart && !(sub && p.y < 0)) p.pitch += (-0.03 - p.pitch) * (1 - Math.exp(-dt * 1.4));
   }
   // It comes round gently, and not at all while he is walking straight on.
   veer += ((thumb && !p.aboard && !p.fly && !p.beak && joy[1] < 0.55 ? joy[0] * (0.7 + 0.6 * abs(joy[0])) : 0) - veer) * (1 - Math.exp(-dt * 7));
@@ -443,11 +432,11 @@ function move(dt) {
   dx += recoil.x * (1 - decay);
   dz += recoil.y * (1 - decay);
   recoil.multiplyScalar(decay);
-  const rushing = p.fly && !auto && !p.beak && abs(speed) > 19 ? abs(speed) * dt : 0;
+  const rushing = p.fly && !auto && !p.beak && abs(speed) > 29 ? abs(speed) * dt : 0;
   let steps = Math.ceil(hypot(dx, dz) / 0.33);
   for (let i = 0; i < steps; i++) {
-    let x = clamp(p.x + dx / steps, -1249, 1249),
-      z = clamp(p.z + dz / steps, ...(p.z > BEYOND ? [BEYOND + 50, BEYOND + 400] : south(p.z) ? [1300, END + 72] : [-1249, 1249]));
+    let x = clamp(p.x + dx / steps, ...(atBurrow(p.z) ? [HOME.x - 300, HOME.x + 300] : [-1249, 1249])),
+      z = clamp(p.z + dz / steps, ...(atBurrow(p.z) ? [HOME.z - 300, HOME.z + 300] : inAlley(p.z) ? [5200, 5550] : south(p.z) ? [1300, END + 72] : [-1249, 1249]));
     if (canStep(p, x, z)) { p.x = x; p.z = z; continue; }
     // Slip round trunks and corners rather than stopping dead.
     const sx = x - p.x, sz = z - p.z;
@@ -493,7 +482,7 @@ function move(dt) {
     speed = side = 0;
   } else if (p.fly) {
     if (!auto) vertical +=
-      (v * (7 + 7 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
+      (v * (10 + 9 * surge) + speed * sin(p.pitch) * 0.65 - vertical) * ease;
     const water = waterLevelAt(p.x, p.z);
     const overWater = water > floor - 1.72 + 0.08;
     const clearance = overWater ? water + (p.beak ? 1.95 : 0.87) : 1.3;
@@ -571,9 +560,11 @@ function move(dt) {
   }
   shake = max(0, shake - dt);
   bob += dt * hypot(speed, side) * 2;
+  // His feet find every stone and tussock. The eye glides over them.
+  const eye = (p.level = glide(p, dt));
   camera.position.set(
     p.x,
-    p.y +
+    eye +
       (p.fly
         ? 0.067 * sin(clock.value * 2)
         : sub ? .035*sin(clock.value*2.2)*min(1,abs(p.y)*4) : sin(bob) * 0.033 * min(1, hypot(speed, side)) * (p.beak ? 0 : 1)),
@@ -589,6 +580,14 @@ function move(dt) {
     camera.fov += (f - camera.fov) * ease;
     camera.updateProjectionMatrix();
   }
+}
+const level = { y: 0, v: 0, on: false };
+function glide(p, dt) {
+  const walking = !p.fly && !p.aboard && !p.climb && !p.beak && p.y > 0.6;
+  if (!walking || !level.on || abs(p.y - level.y) > 1.2) { level.on = walking; level.y = p.y; level.v = 0; return p.y; }
+  const w = 11, n = Math.ceil(dt / 0.012) || 0, h = n ? dt / n : 0;
+  for (let i = 0; i < n; i++) { level.v += (w * w * (p.y - level.y) - 2 * w * level.v) * h; level.y += level.v * h; }
+  return level.y = clamp(level.y, p.y - 0.32, p.y + 0.32);
 }
 function tumble() {
   shake = 0.5; toast("You lose your balance!");
@@ -674,7 +673,7 @@ function draw(t = performance.now()) {
   const squid = dive(p);
   animateCreatures(p, dt, clock.value, q, audio);
   visibility(q === "Balanced" && (light ? p.fly || beat.step > 3 : beat.step > 2) ? "Performance" : q);
-  fill.value = p.z > BEYOND ? 1 : p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
+  fill.value = inAlley(p.z) ? 1 : atBurrow(p.z) ? 0 : p.z < END - 200 ? 0 : sheltered(p.x, p.z) ? 1 : 0.35;
   if (light) { plainer(camera.position); stoop(camera.position.y - max(0, height(camera.position.x, camera.position.z)), camera.position.y, camera.position); }
   air(p.hour, p.weather);
   school.lighting();
@@ -698,14 +697,14 @@ function draw(t = performance.now()) {
   cumulus.update(dt, p); veil.value = cumulus.inside;
   // Highland air: thin, cold and pale about the village streets.
   keeper.update(dt, p);
-  diagon.update(dt, p, toast);
+  diagon.update(dt, p, toast); weasleys.update(dt, p, toast);
   // A hundred chimneys, brews and dinners make the air between the shops golden.
-  if (p.z > BEYOND) { scene.fog.density += 0.0125; scene.fog.color.lerp(murk.setRGB(0.05 + day.value * 0.66, 0.035 + day.value * 0.5, 0.03 + day.value * 0.33), 0.62); }
+  if (inAlley(p.z)) { scene.fog.density += 0.0125; scene.fog.color.lerp(murk.setRGB(0.05 + day.value * 0.66, 0.035 + day.value * 0.5, 0.03 + day.value * 0.33), 0.62); }
   const { cold, near } = hogsmeade.update(dt, p, clock.value, hypot(speed, side));
   for (const { calls } of [hogsmeade.beasts, hogsmeade.windows, hogsmeade.evening]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   for (const c of school.nuisance.calls.splice(0)) audio.voice(p, c, c.kind);
   haunt.update(dt, p);
-  for (const calls of [diagon.calls, deepCalls, haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
+  for (const calls of [school.growls, diagon.calls, weasleys.calls, deepCalls, haunt.calls, below, ...rail.calls()]) for (const c of calls.splice(0)) audio.voice(p, c, c.kind);
   if (tree.state.say) { toast(tree.state.say); tree.state.say = null; }
   audio.inn(p, hogsmeade.evening.tavern);
   if (near > 0.01 && p.y > 0) {
@@ -721,7 +720,7 @@ function draw(t = performance.now()) {
   if (school.deep || south(p.z)) renderer.render(scene, camera); else water(renderer, squid, !!roomAt(p.x, p.y, p.z));
 
   if (!ready) {
-    ready = true;
+    ready = true; setTimeout(openGate, 1500);
     $("#load").style.opacity = 0;
     setTimeout(() => $("#load").remove(), 650);
   }
@@ -742,7 +741,7 @@ const told = (name, l) => {
   return `${name} ${(1000 * l.length / gaps.reduce((a, b) => a + b)).toFixed(0)}/s · ${at(gaps, 0.5)}-${at(gaps, 0.95)}-${at(gaps, 1)} · ${at(work, 0.5)}-${at(work, 0.95)}`;
 };
 $("#settings")?.addEventListener("click", () => {
-  $("#report").textContent = [told("Air", tally.air), told("Ground", tally.land), `${light ? "Phone" : "Full"}${careful ? " careful" : ""} ${beat.step} · ${canvas.width}×${canvas.height} · ${renderer.info.memory.textures}/${renderer.info.memory.geometries}`].filter(Boolean).join("\n");
+  $("#report").textContent = [told("Air", tally.air), told("Ground", tally.land), `${light ? "Phone" : "Full"}${careful ? " careful" : ""} ${beat.step} · ${canvas.width}×${canvas.height} · ${renderer.info.memory.textures}/${renderer.info.memory.geometries} · ${(store.pictures / 1048576).toFixed(0)} MB${store.small ? ` (${store.small} put away)` : ""}`].filter(Boolean).join("\n");
 });
 function loop(t) {
   requestAnimationFrame(loop);
@@ -751,6 +750,7 @@ function loop(t) {
 }
 if (import.meta.env.DEV)
   window.debug = {
+    store,
     camera,
     renderer,
     scene,
@@ -770,7 +770,7 @@ if (import.meta.env.DEV)
     dive,
     settled,
     hogsmeade,
-    keeper, diagon,
+    keeper, diagon, weasleys,
     magic,
     play,
     haunt,

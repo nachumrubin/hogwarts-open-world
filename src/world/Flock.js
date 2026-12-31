@@ -5,12 +5,15 @@ import { stand } from "../solids";
 import * as T from "three";
 import { camera, scene } from "../kit";
 import { read } from "../creatures";
+import { light as phone } from "../light";
 import { shaded } from "./AncientTrees";
 
 const { max, min, floor } = Math;
 const files = new Map();
-async function picture(bytes, colour) {
-  const map = new T.Texture(await createImageBitmap(new Blob([bytes], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+// Seen by nobody but those who go to him, on a phone at half the size.
+const HALVED = { cerberus: 1024 };
+async function picture(bytes, colour, size) {
+  const map = new T.Texture(await createImageBitmap(new Blob([bytes], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none", ...(size && { resizeWidth: size, resizeHeight: size, resizeQuality: "high" }) }));
   map.flipY = false;
   map.generateMipmaps = true;
   map.minFilter = T.LinearMipmapLinearFilter;
@@ -34,7 +37,7 @@ async function open(id) {
     g.setAttribute("joint", new T.BufferAttribute(take(Uint8Array, n * 4), 4));
     return g;
   });
-  const [map, normalMap, emissiveMap] = await Promise.all(meta.textures.map((n, i) => (n ? picture(take(Uint8Array, n), i !== 1) : null)));
+  const [map, normalMap, emissiveMap] = await Promise.all(meta.textures.map((n, i) => (n ? picture(take(Uint8Array, n), i !== 1, phone && HALVED[id]) : null)));
   return { meta, bones, shapes, map, normalMap, emissiveMap, clips: Object.fromEntries(meta.clips.map((c) => [c.name, c])) };
 }
 export const kind = (id) => files.get(id) ?? files.set(id, open(id)).get(id);
@@ -60,7 +63,7 @@ const head = `attribute vec4 joint;attribute vec4 weight;attribute float part;at
   }
 `;
 // Those too big to step over. There is one of each.
-const GIRTH = { hound: 0.35, werewolf: 0.5, dragon: 2.2 };
+const GIRTH = {  hound: 0.35, werewolf: 0.5, dragon: 2.2 };
 const object = new T.Object3D();
 // options: room, key (for a second look), own (a second lot of the same animal elsewhere), near (metres for each step in detail), far, shadow, material, bend (GLSL).
 export function flock(id, { room, key = id, near = [14, 40], far = 120, shadow = false, material, vertex = "", rest = "", bend = "", fragment = "", fragmentHead = "", glow = "", prepare, uniforms = {}, dark = 0.6, own = false } = {}) {

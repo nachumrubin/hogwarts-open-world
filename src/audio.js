@@ -569,6 +569,14 @@ export function ambience() {
       note(1500 + Math.random() * 900, 0.16, 0.16 * v, 1.5, 0, pan, 0.004); note(700, 0.3, 0.05 * v, 1.2, 0.03, pan, 0.01);
     } else if (kind === "creak") {
       const f = 210 + Math.random() * 160; for (let j = 0; j < 16; j++) rasp(f * (1 + 0.02 * j), 0.07, 0.16 * v * sin((j / 15) * 3.1), pan, j * (0.055 + 0.02 * Math.random()));
+    } else if (kind === "chop") {
+      for (let j = 0; j < 5; j++) { puff(520, 0.05, 0.4 * v, pan, j * 0.19, 1.6, 0.003); puff(2600, 0.03, 0.16 * v, pan, j * 0.19, 2, 0.002); }
+    } else if (kind === "pour") {
+      for (let j = 0; j < 14; j++) note(380 + j * 28 + Math.random() * 160, 0.09, 0.03 * v, 1.3, j * 0.09 + Math.random() * 0.03, pan, 0.01); puff(1500, 1.2, 0.07 * v, pan, 0, 0.7, 0.2);
+    } else if (kind === "snip") {
+      for (const at of [0, 0.24, 0.48]) { puff(4600, 0.05, 0.2 * v, pan, at, 3, 0.003); note(2900, 0.12, 0.012 * v, 1, at + 0.02, pan, 0.002); }
+    } else if (kind === "scribble") {
+      for (let j = 0; j < 11; j++) puff(3600 + Math.random() * 1800, 0.05 + Math.random() * 0.05, 0.12 * v, pan, j * 0.1 + Math.random() * 0.04, 2.2, 0.012);
     } else if (kind === "scratch") {
       for (let j = 0; j < 4; j++) { puff(1900 - j * 160, 0.34, 0.4 * v, pan, j * 0.4, 2.4, 0.03); rasp(320, 0.26, 0.12 * v, pan, j * 0.4); }
     } else if (kind === "thud") {
@@ -614,6 +622,10 @@ export function ambience() {
       note(f * 4.05, l * 0.6, 0.008 * v, 0.72, 0.1, pan, 0.05);
     } else if (kind === "squeak") {
       for (let j = 0; j < 3; j++) note(5600 + Math.random() * 1800, 0.05, 0.012 * v, 0.75, j * 0.09, pan, 0.006);
+    } else if (kind === "cluck") {
+      for (let j = 0; j < 4; j++) rasp(520 + Math.random() * 160 + (j === 3 ? 240 : 0), j === 3 ? 0.2 : 0.06, 0.32 * v, pan, j * 0.17);
+    } else if (kind === "gnome") {
+      for (let j = 0; j < 3; j++) rasp(640 - j * 90 + Math.random() * 60, 0.1, 0.3 * v, pan, j * 0.13);
     } else if (kind === "honk") {
       // Geese carry a long way, and answer each other.
       const w = pos.far ? 0.42 * smooth(260, 60, d) : (pos.soft ? 0.4 : 1) * v, n = pos.soft ? 1 : 2 + Math.floor(Math.random() * 3);
@@ -631,6 +643,19 @@ export function ambience() {
       for (let j = 0; j < 7; j++) puff(74 + Math.random() * 26, 0.6, 0.9 * v, pan, j * 0.3, 3, 0.2);
       for (let j = 0; j < 26; j++) puff(150 + Math.random() * 60, 0.07, 0.6 * v * sin((j / 26) * 3.14), pan, j * 0.082, 4, 0.01);
       note(41, 2.3, 0.2 * v, 0.86, 0, pan, 0.4);
+    } else if (kind === "hound") {
+      // Something the size of a cart, with three throats.
+      for (const [at, f] of [[0, 104], [0.28, 82], [0.62, 122]]) { rasp(f + Math.random() * 14, 0.24, 0.62 * v, pan, at); rasp(f * 1.52, 0.18, 0.24 * v, pan, at + 0.01); puff(300, 0.22, 0.8 * v, pan, at, 1.1, 0.01); }
+    } else if (kind === "snore") {
+      for (let j = 0; j < 14; j++) puff(120 + 40 * sin(j * 0.22), 0.1, 0.34 * v * sin(((j + 1) / 15) * 3.14), pan, j * 0.085, 3, 0.02);
+      puff(480, 1.5, 0.16 * v, pan, 1.75, 0.6, 0.5);
+    } else if (kind === "harp") {
+      // An old slow air, a little different every time.
+      const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]; let step = 4 + Math.floor(Math.random() * 3);
+      for (let b = 0; b < 4; b++) {
+        const root = [0, 9, 5, 7][b]; for (const [j, n] of [0, 7, 12].entries()) note(130.8 * 2 ** ((root + n) / 12), 2.8, 0.05 * v, 0.999, b * 1.6 + j * 0.07, pan, 0.006);
+        for (let j = 0; j < 4; j++) { if (j === 3 && Math.random() < 0.4) continue; step = Math.max(1, Math.min(10, step + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)])); const f = 261.6 * 2 ** (scale[step] / 12); note(f, 1.9, 0.06 * v, 0.9995, b * 1.6 + 0.2 + j * 0.36, pan, 0.004); note(f * 2.003, 0.8, 0.016 * v, 1, b * 1.6 + 0.2 + j * 0.36, pan, 0.003); }
+      }
     } else if (kind === "tread") {
       puff(62 + Math.random() * 14, 0.42, 0.95 * v, pan, 0, 2, 0.01);
       puff(420, 0.22, 0.14 * v, pan, 0.03, 0.8, 0.02);

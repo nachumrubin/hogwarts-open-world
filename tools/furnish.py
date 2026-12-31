@@ -87,7 +87,8 @@ KINDS = {
     "pub-front": dict(size=13.2, axis=1, levels=["14000q", "6000q", "1500s"], pictured=True, picture=1024), "wand-shop": dict(size=10.4, axis=1, levels=["13000q", "6000q", "1500s"], pictured=True, picture=1024),
     "book-shop": dict(size=12.4, axis=1, levels=["12000q", "5000q", "1300s"], pictured=True, picture=1024), "brick-shop": dict(size=9.6, axis=1, levels=["11000q", "5000q", "1300s"], pictured=True, picture=1024), "crooked-shop": dict(size=8.2, axis=1, levels=[7226, "4000q", "1200s"], pictured=True, picture=1024),
     "bank-counter": dict(size=3.84, axis=0, levels=[9997, "4000q", "900s"], pictured=True, picture=1024), "mine-cart": dict(fit=(1.2, 1.12, 2.15), levels=[9000, "3500q", "800s"], pictured=True, picture=1024, turn="quarter"),
-    "vault-door": dict(size=2.8, axis=1, levels=[8000, "3000q", "700s"], pictured=True, picture=1024), "coin-heap": dict(size=1.7, axis=0, levels=[5204, "2400q", "700s"], pictured=True, picture=512),
+    "vault-door": dict(size=2.8, axis=1, levels=[8000, "3000q", "700s"], pictured=True, picture=1024), "coin-heap": dict(size=1.7, axis=0, levels=[10000, "3600p", "900s"], pictured=True, picture=1024), "gold-bars": dict(size=.92, axis=0, levels=[9000, "2400q", "500s"], pictured=True, picture=1024),
+    "money-bag": dict(size=.78, axis=1, levels=[9000, "2800q", "600s"], pictured=True, picture=1024), "silver-ingots": dict(size=.6, axis=0, levels=[7000, "1800q", "400s"], pictured=True, picture=1024),
     "dark-shop": dict(size=10.6, axis=1, levels=["14000q", "6000q", "1500s"], pictured=True, picture=1024), "book-cart": dict(size=2.05, axis=1, levels=["8000q", "3500q", "800s"], pictured=True, picture=1024),
     "cafe-set": dict(size=2.05, axis=0, levels=["8000q", "3500q", "900s"], pictured=True, picture=512), "crates": dict(size=1.75, axis=0, levels=[9996, "4500p", "700s"], pictured=True, picture=1024),
     "barrel-goods": dict(size=1.35, axis=0, levels=[3931, "2000q", "600s"], pictured=True, picture=512), "book-pile": dict(size=.95, axis=1, levels=["6000q", "2400q", "600s"], pictured=True, picture=1024),
@@ -102,11 +103,23 @@ KINDS = {
     "pantry": dict(size=2.2, axis=1, levels=["16000p", "5000p", "1000s"], pictured=True, picture=1024), "iron-cage": dict(size=.95, axis=1, levels=["14000p", "6000p", "1400s"], pictured=True, picture=512),
     "ice-counter": dict(size=3.2, axis=0, levels=[3960, "2000p", "500s"], pictured=True, picture=1024), "withered-hand": dict(size=.24, axis=1, levels=[5000, "2000p", "500s"], pictured=True, picture=512),
     "mistletoe": dict(size=.55, axis=1, levels=["12000p", "3500p", "900s"], pictured=True, picture=512),
+    # The Leaky Cauldron's own.
+    "great-bar": dict(fit=(4.6, 2.9, 2.75), levels=["18000p", "7000p", "1600s"], pictured=True, picture=1536), "candle-ring": dict(size=2, axis=0, levels=["11000p", "4500p", "1400s"], pictured=True, picture=1024, still=True),
+    "pub-table": dict(fit=(1.06, .77, 1.06), levels=["4000q", "1200q", "360s"], pictured=True, picture=1024), "pub-chair": dict(size=.98, axis=1, levels=["5000p", "1700p", "480s"], pictured=True, picture=1024),
     # The country along the line.
     "barn": dict(size=15, axis=2, levels=["6000q", "3500q", "900s"], pictured=True, picture=1024), "farmhouse": dict(size=13, axis=0, levels=["9000q", "4500q", "1040s"], pictured=True, picture=1024), "country-station": dict(size=20, axis=0, levels=["15000q", "7000q", "1560s"], pictured=True, picture=1024),
     "terraced-houses": dict(size=44, axis=0, levels=["12000q", "7000q", "1560s"], pictured=True, picture=1024), "warehouse": dict(size=19, axis=1, levels=["11000q", "5000q", "1170s"], pictured=True, picture=1024), "ruined-tower": dict(size=13, axis=1, levels=["7000q", "4000q", "910s"], pictured=True, picture=1024),
     "signal-box": dict(size=4.6, axis=0, levels=["9000q", "4000q", "910s"], pictured=True, picture=512), "signal": dict(size=4.6, axis=1, levels=["5000q", "2600q", "650s"], pictured=True, picture=512), "telegraph-pole": dict(size=7.6, axis=1, levels=[1200, "480q", "160s"], pictured=True, picture=512),
     "hay-bale": dict(size=1.5, axis=1, levels=[1500, "600q", "300s"], pictured=True, picture=512), "shed": dict(size=11, axis=0, levels=[2600, "1700q", "400s"], pictured=True, picture=512), "windmill": dict(size=17, axis=1, levels=["11000q", "5000q", "1200s"], pictured=True, picture=1024),
+    # For the Burrow.
+    "cabbage": dict(size=.42, axis=0, levels=[4589, "1500q", "300s"], pictured=True, picture=512), "poppies": dict(size=.8, axis=1, levels=["4800p", "1500p", "300s"], pictured=True, picture=512), "gold-poppies": dict(size=.7, axis=1, levels=["4800p", "1500p", "300s"], pictured=True, picture=512),
+    "runner-beans": dict(size=2.05, axis=1, levels=["2600p", "1000p", "300s"], pictured=True, picture=512),
+    "kitchen-island": dict(fit=(1.66, .84, .31), levels=[5000, "1800q", "400s"], pictured=True, picture=1024), "cottage-bed": dict(fit=(1.36, 1.1, 2.1), vivid=2.4, levels=[3800, "1700q", "500s"], pictured=True, picture=1024),
+    "gnome": dict(size=.42, axis=1, levels=["8000q", "3000q", "700s"], pictured=True, picture=1024, mend=True),
+    "bouquet": dict(size=.3, axis=1, vivid=1.35, levels=["9000p", "3400p", "700s"], pictured=True, picture=512, mend=True), "daisy-clump": dict(size=.42, axis=1, levels=["4600p", "1500p", "300s"], pictured=True, picture=512, mend=True), "carrot-bed": dict(size=.95, axis=0, levels=["7000p", "2400p", "420s"], pictured=True, picture=512, mend=True),
+    "foxglove": dict(size=.95, axis=1, levels=["3400p", "1100p", "300s"], pictured=True, picture=512),
+    "hen": dict(size=.42, axis=1, levels=[4400, "1700q", "500s"], pictured=True, picture=512), "kitchen-sink": dict(fit=(1.65, 1.25, .84), levels=[9000, "3200q", "700s"], pictured=True, picture=1024),
+    "farm-table": dict(fit=(2.9, .79, 1.12), levels=[7000, "2600q", "600s"], pictured=True, picture=1024), "writing-stand": dict(size=1.28, axis=1, levels=[9000, "3000q", "700s"], pictured=True, picture=1024),
     "cow": dict(size=1.45, axis=1, levels=[4000, "1600q", "520s"], pictured=True, picture=512), "highland-cow": dict(size=1.3, axis=1, levels=[4000, "1600q", "520s"], pictured=True, picture=512), "sheep": dict(size=.95, axis=1, levels=[3600, "1440q", "468s"], pictured=True, picture=512), "stag": dict(size=1.95, axis=1, levels=[5000, "2000q", "650s"], pictured=True, picture=512, turn="quarter"),
     "clatter": dict(size=1.45, axis=1, levels=[], picture=2048, normal=1024, lift=(0.9, 3), bones=True),
 }
@@ -197,6 +210,26 @@ if K["levels"]:
             subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lods.mjs"), d, *map(str, slack)], check=True)
             LEVELS = [np.fromfile(f"{d}/o{i}", "<u4") for i in range(len(slack))]
 
+if K.get("mend"):     # a face simplified along the edge of its patch of the picture shows a corner of somebody else's patch: draw it in towards its own
+    from PIL import ImageDraw
+    t = F.reshape(-1, 3); patch = np.arange(len(UV))
+    while True:
+        low = patch.copy(); m = patch[t].min(1)
+        for c in range(3): np.minimum.at(low, t[:, c], m)
+        low = low[low]
+        if (low == patch).all(): break
+        patch = low
+    whose = Image.new("I", (2048, 2048), -1); pen = ImageDraw.Draw(whose)
+    for f in t: pen.polygon([tuple(v) for v in UV[f] * 2048], fill=int(patch[f[0]]), outline=int(patch[f[0]]))
+    whose = np.asarray(whose); grid = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)]) / 6
+    def strays(q, own): at_ = np.clip(np.einsum("gc,fcd->fgd", grid, q) * 2048, 0, 2047).astype(int); seen = whose[at_[..., 1], at_[..., 0]]; return ((seen != own[:, None]) & (seen >= 0)).any(1)
+    for l, t in enumerate(LEVELS[:2]):
+        t = t.reshape(-1, 3).copy(); own = patch[t[:, 0]]; bad = strays(UV[t], own) | (patch[t] != own[:, None]).any(1); old, own = t[bad], own[bad]; best = np.repeat(UV[old[:, :1]], 3, 1); todo = np.ones(len(old), bool)
+        for k in (.8, .6, .4, .25, .1):
+            for c in range(3): q = UV[old[:, c:c + 1]] * (1 - k) + UV[old] * k; good = todo & (patch[old] == patch[old[:, :1]]).all(1) & ~strays(q, own); best[good] = q[good]; todo &= ~good
+        print("mended", bad.sum(), "flat", todo.sum()); t[bad] = len(Q) + np.arange(len(old) * 3).reshape(-1, 3); LEVELS[l] = t.astype("<u4").ravel()
+        Q, N, UV = np.concatenate([Q, Q[old.ravel()]]), np.concatenate([N, N[old.ravel()]]), np.concatenate([UV, best.reshape(-1, 2).astype("<f4")]); patch = np.concatenate([patch, patch[old.ravel()]])
+
 if K.get("turn") == "wall" and kind == "torch": Q[:, 2] -= Q[:, 2].min()
 if "seat" in K: a, b = K["seat"]; h = Q[:, 1].max(); Q[:, 1] = np.interp(Q[:, 1], [0, a * h, h], [0, b, h])
 if fit is not None: Q = (Q * fit).astype("<f4"); N = N / fit; N = (N / np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))).astype("<f4")
@@ -218,6 +251,7 @@ def drape(im):
         for f in t[part]: q = [tuple((UV[i] % 1) * im.size[0]) for i in f]; pen.polygon(q, fill=255); pen.line(q + q[:1], fill=255, width=5)
         k = (np.asarray(mask) / 255 * np.clip((132 - lum) / 14, 0, 1) * np.clip((34 - (a[..., 0] - a[..., 2])) / 8, 0, 1))[..., None]; a = a * (1 - k) + k * (lum / light)[..., None] * np.array(colour)
     return Image.fromarray(a.clip(0, 255).astype("u1"))
+def vivid(im): a = np.asarray(im).astype(float); g = a.mean(-1, keepdims=True); return Image.fromarray((g + (a - g) * K.get("vivid", 1)).clip(0, 255).astype("u1"))
 def tinted(im): a = np.asarray(im).astype(float).mean(-1, keepdims=True); return Image.fromarray((np.minimum(1.5, a / np.median(a)) ** .8 * np.array(K["dyed_all"], float)).clip(0, 255).astype("u1"))
 def picture(ref, size, lift=None):
     v = doc["bufferViews"][doc["images"][(lambda t: t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][ref["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
@@ -240,6 +274,7 @@ def picture(ref, size, lift=None):
     if K.get("dyed"):
         a = np.asarray(im).astype(float); blue = np.clip((a[..., 2] / np.maximum(1, a[..., 0]) - 1.12) / .2, 0, 1)[..., None]; light = a.max(-1, keepdims=True)
         im = Image.fromarray((a * (1 - blue) + blue * np.minimum(1, light / 160 + .1) * np.array(K["dyed"])).clip(0, 255).astype("u1"))
+    if K.get("vivid"): im = vivid(im)
     global FLAT; FLAT = im.resize((256, 256), Image.BOX) if not K.get("bones") else None
     f = io.BytesIO(); im.save(f, "JPEG", quality=86, optimize=True); return {"bufferView": view(f.getvalue()), "mimeType": "image/jpeg"}
 m = doc["materials"][0]; images = [picture(m["pbrMetallicRoughness"]["baseColorTexture"], K["picture"], K.get("lift"))]
@@ -249,7 +284,7 @@ def copied(f):
     from scipy.spatial import cKDTree
     t = f.reshape(-1, 3); cols = int(np.ceil(np.sqrt((len(t) + 1) // 2))); size = 256 if cols <= 18 else 512; cell = size / cols; rng = np.random.default_rng(1)
     v = doc["bufferViews"][doc["images"][(lambda q: q["source"] if "source" in q else q["extensions"]["EXT_texture_webp"]["source"])(doc["textures"][doc["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]])]["bufferView"]]; o = v.get("byteOffset", 0)
-    art = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((1024, 1024), Image.BOX); art = np.asarray(tinted(art) if K.get("dyed_all") else art).astype(float)
+    art = Image.open(io.BytesIO(blob[o:o + v["byteLength"]])).convert("RGB").resize((1024, 1024), Image.BOX); art = np.asarray(tinted(art) if K.get("dyed_all") else vivid(art) if K.get("vivid") else art).astype(float)
     whole = F.reshape(-1, 3); p, u = Q[whole], UV[whole]; n_ = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); area = np.linalg.norm(n_, axis=1); n_ = n_ / np.maximum(1e-12, area)[:, None]
     k = rng.choice(len(whole), 260000, p=area / area.sum()); w = rng.random((len(k), 2)); w = np.where(w.sum(1, keepdims=True) > 1, 1 - w, w); w = np.c_[1 - w.sum(1), w]; reach = np.ptp(Q, 0).max() * .06
     near = cKDTree(np.c_[np.einsum("ij,ijk->ik", w, p[k]), n_[k] * reach]); at = np.einsum("ij,ijk->ik", w, u[k]) % 1; paint = art[(at[:, 1] * 1023).astype(int), (at[:, 0] * 1023).astype(int)]

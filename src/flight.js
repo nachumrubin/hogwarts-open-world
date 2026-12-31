@@ -135,7 +135,7 @@ export function broom() {
     for (let i = 1; i <= n; i++) {
       probe.copy(eye).addScaledVector(boom, i / n);
       const { x, z } = probe;
-      if (indoors && deckUnder(x, z, p.y) === -Infinity) break;
+      if (indoors && (deckUnder(x, z, p.y) === -Infinity || (indoors.shop && probe.y > indoors.hi.y - 0.45))) break;
       let low = (p.fly ? Math.max(floorAt(x, z, p.y), waterLevelAt(x, z)) : floorAt(x, z, p.y)) + 0.28;
       if (wet) low = floorAt(x, z, p.y) + 0.28;
       if (probe.y < low) {
@@ -145,31 +145,50 @@ export function broom() {
       }
       // The view stays on the same side of the water as the swimmer.
       if (wet) probe.y = depth < 0.5 ? Math.max(probe.y, 0.3) : Math.min(probe.y, -0.22);
-      if (hit(x, probe.y, z, 0.23)) break;
+      if (hit(x, probe.y, z, 0.23, indoors?.shop ? 0.2 : 1.6)) break;     // in a shop it looks over tables and chairs
       // Nor does it look out from inside a buttress. Over the benches of the greenhouses it may pass.
       if (!indoors && !p.fly && p.y > 74 && !(x > -307 && x < -271 && z < -224) && solidAt(x, p.y - 1.72, z)) break;
       // In the air a trunk is past before the view could dodge it.
-      if (!p.fly && nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
+      // The shops lie under open country, and its trees are nothing to them.
+      if (!p.fly && !indoors && nearTree(x, z, (q, d) => q.type !== "deadfall" && d < (q.r + 0.16) ** 2 && probe.y < q.y + q.h)) break;
       t = i / n;
       if (move) contact.copy(probe);
     }
     return t;
   }
   // Whatever moved the view, it never ends up inside a wall, where the wall could not be seen.
-  function clear() {
+  function clear(inside) {
     boom.copy(contact).sub(eye);
     const n = Math.ceil(boom.length() / 0.12);
     for (let i = 1; i <= n; i++) {
       probe.copy(eye).addScaledVector(boom, i / n);
-      if (hit(probe.x, probe.y, probe.z, 0.2)) { contact.copy(eye).addScaledVector(boom, Math.max(0.05, (i - 1) / n)); shift = 0; return; }
+      if (hit(probe.x, probe.y, probe.z, 0.2, inside ? 0.2 : 1.6)) { contact.copy(eye).addScaledVector(boom, Math.max(0.05, (i - 1) / n)); shift = 0; return; }
     }
   }
   const arms = [0, 1, 2, 3, 4].map(() => new T.Vector3());
-  let using = 0;
+  let using = 0, lean = 0.3, reachOut = 0.5;
   function follow(p, dt) {
     const f = seat, w = swim;
     const b = smooth(0, 1, astride);
-    eye.set(p.x, p.y - 0.18 * f - 0.3 * (1 - f) + 0.25 * w + 0.85 * b, p.z);
+    // Through his own eyes. On the broom they are a little ahead of the saddle, over his hands.
+    if (p.pov && !p.watch) {
+      // The eyes go where his head goes as he leans into his speed, and looking down they
+      // are held out over his own collar, or he would see where his head should be.
+      const up = 0.1 * f + 0.55 * b, down = smooth(0.1, 1, -p.pitch);
+      let ahead = 0.5;
+      if (player?.head && f > 0.5 && dt > 0) {
+        player.head.getWorldPosition(probe).sub(player.root.position);
+        const now = probe.x * sin(p.yaw) - probe.z * Math.cos(p.yaw);
+        if (Math.abs(now) < 1.5) lean += (now - lean) * (1 - Math.exp(-dt * 5));
+        ahead = Math.max(0.5, lean + 0.12 + 0.26 * down);
+      }
+      reachOut += (ahead - reachOut) * (1 - Math.exp(-dt * 9));
+      const on = reachOut * f;
+      camera.position.set(p.x + sin(p.yaw) * on, camera.position.y + up, p.z - Math.cos(p.yaw) * on);
+      arm = 1; using = 0; shift = 0; glide.copy(camera.position);
+      return f > 0.5 && !p.beak ? 0.7 : 0;
+    }
+    eye.set(p.x, (p.level ?? p.y) - 0.18 * f - 0.3 * (1 - f) + 0.25 * w + 0.85 * b, p.z);
     const back = 3.65 + 0.4 * f + 0.7 * w + 3 * b, up = 0.62 + 0.03 * f + 0.25 * w + 0.65 * b, side = 0.43 * (1 - f) * (1 - w) * (1 - b);
     // Over the right shoulder, the left, straight behind, from high up, or
     // from right above him when his back is against a wall.
@@ -200,7 +219,7 @@ export function broom() {
       shift = Math.max(0, shift - dt * 2.4);
       const k = smooth(0, 1, shift);
       glide.lerp(contact, 1 - k);
-      if (glide.distanceTo(eye) < 8) { contact.copy(glide); clear(); }
+      if (glide.distanceTo(eye) < 8) { contact.copy(glide); clear(roomAt(p.x, p.y, p.z)?.shop); }
     }
     glide.copy(contact);
     camera.position.copy(contact);
@@ -230,6 +249,8 @@ export function broom() {
     if (player) {
       const { root, figure, wood, probes, shaft } = player;
       root.visible = active && near > 0.62;
+      // Seen from inside it, a head is only in the way.
+      (player.head ??= root.getObjectByName("Head"))?.scale.setScalar(p.pov && !p.watch ? 0.001 : 1);
       const sit = smooth(0, 1, seat), pace = Math.hypot(speed, side);
       // On foot he turns to face the way he walks.
       let want = Math.PI - p.yaw;

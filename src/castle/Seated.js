@@ -7,6 +7,7 @@ import { WORK, work, apply } from "./Lessons";
 import { level } from "./Frame";
 import { TABLES } from "./GreatHall";
 import { post } from "./Staff";
+import { light } from "../light";
 
 const { PI, sin } = Math, F = level(0);
 const seats = {
@@ -89,6 +90,27 @@ export function seat(room, admit) {
   }
 }
 // A soft dark patch under the visitor, where there is no sun to throw a shadow.
+// The same for everyone else who is on his feet near by, drawn all at once. How dark each is goes in the unused height.
+export function patches(stances, n = 20) {
+  const own = patch(), o = new T.InstancedMesh(own.geometry, own.material, n), m = new T.Matrix4(), at = new T.Vector3(); let looked = -9;
+  o.material.vertexShader = "varying vec2 q;varying float k;void main(){q=uv*2.-1.;k=instanceMatrix[1][1];gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}";
+  o.material.fragmentShader = o.material.fragmentShader.replace("uniform float k", "varying float k");
+  o.name = "Footings"; o.renderOrder = 1; o.frustumCulled = false; o.count = 0;
+  o.follow = (t) => {
+    let c = 0;
+    // Whoever is behind a wall has not been looked at lately, and need not be drawn over again for a shadow.
+    if (light && t - looked > 0.3) { looked = t; for (const s of stances) if (t - s.t > 0.4 && s.levels[0]?.castShadow) for (const l of s.levels) l.castShadow = false; }
+    if (t < looked) looked = t;
+    for (const s of stances) {
+      if (c === n) break;
+      if (s.ghost || s.d > 18 || t - s.t > 0.4 || !s.actor.visible || !s.actor.parent) continue;
+      at.setFromMatrixPosition(s.actor.matrixWorld);
+      o.setMatrixAt(c++, m.makeScale(0.95, Math.min(1, (18 - s.d) / 5), 0.95).setPosition(at.x, at.y + 0.025, at.z));
+    }
+    o.count = c; o.instanceMatrix.needsUpdate = true;
+  };
+  return o;
+}
 export function patch() {
   const o = new T.Mesh(new T.PlaneGeometry(1.25, 1.25).rotateX(-PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 } }, vertexShader: "varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 q;uniform float k;void main(){float d=length(q);gl_FragColor=vec4(0.,0.,0.,k*.62*pow(max(0.,1.-d),1.4));}" }));
   o.name = "Footing";

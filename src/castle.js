@@ -3,6 +3,7 @@
 import * as T from "three";
 import { rand, PI, tau, sin, cos, hypot } from "./land";
 import { add, both, box, plane, cyl, rod, ball, slate, plain, lit, flame, glow, paint, flush } from "./kit";
+import { lampposts } from "./lumen";
 const trim = 0x8d806b, dark = 0x393236, roof = 0x434b58, brass = 0xb28b47;
 function lancet(luminous) {
   const map = paint(256, 640, (g, w, h) => {
@@ -138,7 +139,7 @@ export function lamp(x, y, z, s = 1) {
       s * 0.024,
     );
   }
-  glow(x + 0.18 * s, y + 2.58 * s, z + 0.28 * s, 3.26 * s);
+  lampposts.push(glow(x + 0.18 * s, y + 2.58 * s, z + 0.28 * s, 3.26 * s));
 }
 // Lamps along the paths of the court.
 export function castle() {

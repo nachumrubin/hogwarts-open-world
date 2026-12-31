@@ -1,6 +1,7 @@
 // Rabbits in the clearings and along the wood's edge, and monarch butterflies
 // wherever the sun reaches the flowers.
 import * as T from "three";
+import { yearly } from "../season";
 import { alarms } from "../alarms";
 import { struck } from "../player/glim";
 import { clock, day, detail } from "../kit";
@@ -103,7 +104,8 @@ export function smallGame() {
   const sunny = (x, z) => canopy(x, z) < 0.42 && bog(x, z) < 0.3 && dry(x, z) && height(x, z) < 95 && !reserved(x, z) && !scorched(x, z, 4) && !clearing(x, z);
   let flutter = 0;
   function drift(dt, p, speed) {
-    const t = clock.value, warm = day.value > 0.3 && p.weather !== "Rain", few = detail.value === "Performance" ? 10 : 24, over = p.y - height(p.x, p.z);
+    // Not in the snow, and not in a town: London and the Alley also lie so far out that anything so small is drawn crumpled.
+    const t = clock.value, warm = day.value > 0.3 && p.weather !== "Rain" && yearly.value.x < 0.5 && p.z < 1300, few = detail.value === "Performance" ? 10 : 24, over = p.y - height(p.x, p.z);
     flutter = min(1, flutter + dt);
     flies.forEach((f, i) => {
       if (!f.out) {

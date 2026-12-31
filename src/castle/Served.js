@@ -13,8 +13,14 @@ export function fetchModel(kind) {
   }
   return files.get(kind);
 }
+// What a room is furnished with, fetched before anybody goes in: what they would miss first, first, and a few at a time.
+export function prepare(stands) {
+  const main = (k) => /table|chair|bar|stool|counter|desk/.test(k), list = Object.keys(stands ?? {}).sort((a, b) => main(b) - main(a));
+  const next = () => { const kind = list.shift(); return kind && fetchModel(kind).catch(() => {}).then(next); };
+  for (let i = 0; i < 4; i++) next();
+}
 // How far each level of detail is good for, in metres.
-const REACH = { piano: [6, 20], suitcases: [4, 14], owlcage: [4, 14], trolley: [6, 20], trainseat: [5, 12], knight: [7, 18], platter: [3.4, 10], breakfast: [3.4, 10], pancakes: [3.4, 10], goblet: [2.2, 9], jug: [2.6, 9], throne: [5, 26], bed: [14, 40], leaf: [5, 24], lectern: [6, 26], readstand: [4, 18], appletree: [14, 40], stove: [6, 22], nightstand: [4, 14], cage: [5, 16], mandrake: [4, 14], succulent: [4, 14], clover: [4, 14], firebowl: [5, 18], candlestand: [5, 24], orb: [5, 16], cushion: [4, 14], hourglass: [8, 34], bookcase: [2.4, 5.5], bench: [3, 24], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
+const REACH = { piano: [6, 20], suitcases: [4, 14], owlcage: [4, 14], trolley: [6, 20], trainseat: [5, 12], knight: [7, 18], platter: [2.2, 5.5], breakfast: [2.2, 5.5], pancakes: [2.2, 5.5], goblet: [1.8, 6], jug: [2.2, 7], throne: [5, 26], bed: [14, 40], leaf: [5, 24], lectern: [6, 26], readstand: [4, 18], appletree: [14, 40], stove: [6, 22], nightstand: [4, 14], cage: [5, 16], mandrake: [4, 14], succulent: [4, 14], clover: [4, 14], firebowl: [5, 18], candlestand: [5, 24], orb: [5, 16], cushion: [4, 14], hourglass: [8, 34], bookcase: [2.4, 5.5], bench: [2.4, 11], torch: [5, 22], phials: [2.6, 9], potions: [2.6, 9], bust: [5, 60], chair: [4, 26], chandelier: [7, 40] };
 // Furniture is lit by the room it stands in. mean: how light it is as a rule, against which a dye is judged.
 const LOOK = {
   piano: { gain: 1.5, sheen: 0.12 }, suitcases: { gain: 1.9, sheen: 0.08 }, owlcage: { gain: 1.8, sheen: 0.4 }, trolley: { gain: 1.25, sheen: 0.12 }, trainseat: { gain: 1.3, sheen: 0.12 },
@@ -28,9 +34,9 @@ export const fetchFurniture = () => { for (const kind of FURNITURE) fetchModel(k
 // What the shops sell is only fetched by whoever goes in: how far the two finer levels reach, then gain, sheen and glow.
 for (const [kinds, near, far, gain, sheen = 0.12, glow = 0] of [
   ["jar lollipops chocbox butterbeer teapot teacup macarons biter ink letters bombs top fudge", 3.4, 7, 1.9, 0.3], ["frog", 3.4, 9, 1.8, 0.5], ["sweets socks cloth scrolls parcel books quill spellbook wreath", 3.4, 8, 1.6, 0.05],
-  ["bottle box_ rocket radio balls till", 3.4, 8, 1.7, 0.25], ["scales gadget armillary gramophone", 3.4, 9, 1.9, 0.5], ["cask stool round writingdesk hatstand perch toychest counter", 4, 12, 1.7, 0.1], ["teatable cherub", 4.5, 12, 2.1, 0.15], ["shelf", 4, 14, 2.6, 0.08], ["robe boar goat", 4, 12, 1.7, 0.04], ["bank-counter", 5, 14, 1.5, 0.12], ["vault-door", 5, 15, 1.5, 0.5], ["mine-cart", 6, 20, 1.6, 0.25], ["coin-heap", 5, 14, 1.5, 0.9, 0.06],
-  ["ladder quidditch-gear", 5, 14, 1.6, 0.08], ["dark-cabinet", 5, 14, 3, 0.15], ["drawers", 5, 14, 1.5, 0.15], ["book-pile", 4, 11, 1.7, 0.06], ["sundae", 3, 8, 1.3, 0.35], ["toad", 3, 8, 1.8, 0.35],
-  ["rat-cage", 3, 8, 2.1, 0.35], ["glass-case", 5, 14, 1.6, 0.25], ["pub-bar", 6, 14, 1.5, 0.3], ["jar-dresser", 5, 13, 2.2, 0.15], ["pantry", 5, 13, 1.7, 0.15], ["iron-cage", 3, 8, 2, 0.25], ["ice-counter", 6, 14, 1.25, 0.25], ["withered-hand", 4, 9, 2.2, 0.15], ["mistletoe", 3.4, 8, 1.4, 0.06], ["snowy-owl", 4, 12, 3.4, 0.03],
+  ["bottle box_ rocket radio balls till", 3.4, 8, 1.7, 0.25], ["scales gadget armillary gramophone", 3.4, 9, 1.9, 0.5], ["cask stool round writingdesk hatstand perch toychest counter", 4, 12, 1.7, 0.1], ["teatable cherub", 4.5, 12, 2.1, 0.15], ["shelf", 4, 14, 2.6, 0.08], ["robe boar goat", 4, 12, 1.7, 0.04], ["bank-counter", 5, 14, 1.5, 0.12], ["kitchen-sink", 5, 13, 1.2, 0.2], ["farm-table", 5, 14, 1.35, 0.1], ["writing-stand", 4, 12, 1.7, 0.12], ["vault-door", 5, 15, 1.5, 0.5], ["mine-cart", 6, 20, 3, 0.3], ["coin-heap", 4, 12, 1.6, 0.9, 0.05], ["gold-bars", 4, 12, 1.7, 1.1, 0.06], ["money-bag", 4, 12, 1.7, 0.4, 0.03], ["silver-ingots", 4, 12, 1.5, 1, 0.03],
+  ["kitchen-island", 4, 11, 1.7, 0.12], ["bouquet", 2.6, 8, 1.7, 0.08], ["cottage-bed", 5, 13, 1.35, 0.04], ["ladder quidditch-gear", 5, 14, 1.6, 0.08], ["dark-cabinet", 5, 14, 3, 0.15], ["drawers", 5, 14, 1.5, 0.15], ["book-pile", 4, 11, 1.7, 0.06], ["sundae", 3, 8, 1.3, 0.35], ["toad", 3, 8, 1.8, 0.35],
+  ["rat-cage", 3, 8, 2.1, 0.35], ["glass-case", 5, 14, 1.6, 0.25], ["pub-bar", 6, 14, 1.5, 0.3], ["great-bar", 7, 16, 2.1, 0.3], ["candle-ring", 6, 18, 2.4, 0.2], ["pub-table", 4, 12, 1.5, 0.2], ["pub-chair", 3.5, 10, 2.6, 0.08], ["jar-dresser", 5, 13, 2.2, 0.15], ["pantry", 5, 13, 1.7, 0.15], ["iron-cage", 3, 8, 2, 0.25], ["ice-counter", 6, 14, 1.25, 0.25], ["withered-hand", 4, 9, 2.2, 0.15], ["mistletoe", 3.4, 8, 1.4, 0.06], ["snowy-owl", 4, 12, 3.4, 0.03],
 ]) for (const kind of kinds.split(" ")) { REACH[kind] = [near, far]; LOOK[kind] = { gain, sheen, glow }; }
 const cooked = new Map(), warm = new WeakMap();
 export async function parts(kind, room) {
@@ -71,12 +77,12 @@ export function serve(room, kind, spots) {
       }).catch((e) => { state = 0; retry = t + 8; console.warn("Not served", kind, e); });
       return;
     }
-    // Sorted again a few times a second.
+    // Sorted again a few times a second. In a house of several floors, another floor is far away.
     if (t < next && next - t < 1 && !swinging.some((m) => m.swing.moved)) return;
     for (const m of swinging) m.swing.moved = false;
     next = t + 0.2;
     const full = [0, 0, 0], [near, far] = REACH[kind] ?? [6, 60];
-    spots.forEach((m, i) => { const d = Math.hypot(at[i].x - p.x, at[i].y - p.y, at[i].z - p.z), l = d < near ? 0 : d < far ? 1 : 2, n = full[l]++; meshes[l].setMatrixAt(n, m); meshes[l].geometry.attributes.dye?.setXYZW(n, ...dyes[i]); });
+    spots.forEach((m, i) => { const e = Math.abs(at[i].y - p.y), d = Math.hypot(at[i].x - p.x, room.storeys ? e + 5 * Math.max(0, e - 1.9) : e, at[i].z - p.z), l = d < near ? 0 : d < far ? 1 : 2, n = full[l]++; meshes[l].setMatrixAt(n, m); meshes[l].geometry.attributes.dye?.setXYZW(n, ...dyes[i]); });
     meshes.forEach((o, l) => { o.count = full[l]; o.instanceMatrix.needsUpdate = true; if (o.geometry.attributes.dye) o.geometry.attributes.dye.needsUpdate = true; });
   });
 }

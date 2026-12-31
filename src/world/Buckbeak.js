@@ -2,6 +2,7 @@
 // ground is, bends every joint to suit, looks at what interests him, folds his wings
 // when he has finished with them, and flies by beating the air.
 import { stand } from "../solids";
+import { breathe } from "../quiet";
 import * as T from "three";
 import { clock } from "../kit";
 import { height } from "../land";
@@ -29,12 +30,12 @@ const QUILLS = [[0, 0, 100], [0.22, 0.02, 92], [0.42, -0.03, 82], [0.62, -0.17, 
 const SHUT = [75, 78, -36, -30, 84, 84, 82, 80].map((a, i) => { const p = QUILLS[i], q = QUILLS[i + 1]; return { from: atan2(q.v - p.v, q.u - p.u), to: (a * PI) / 180, long: hypot(q.u - p.u, q.v - p.v) }; });
 const LAID = [97, 96, 95, 93, 91, 90, 89, 88, 87].map((a) => (a * PI) / 180);
 // Which feather a point of the wing belongs to, counted along the leading edge.
+const EDGE = Array.from({ length: 81 }, (_, k) => { const at = k / 10, i = min(7, Math.floor(at)), f = at - i, p = QUILLS[i], q = QUILLS[i + 1], a = mix(p.a, q.a, f); return [mix(p.u, q.u, f), mix(p.v, q.v, f), cos(a), sin(a)]; });
 function feather(u, v) {
   let best = 0, least = 1e9;
   for (let k = 0; k <= 80; k++) {
-    const at = k / 10, i = min(7, Math.floor(at)), f = at - i, p = QUILLS[i], q = QUILLS[i + 1], x = u - mix(p.u, q.u, f), y = v - mix(p.v, q.v, f), a = mix(p.a, q.a, f);
-    const along = x * cos(a) + y * sin(a), off = abs(x * sin(a) - y * cos(a)), far = along < 0 ? hypot(x, y) : off;
-    if (far < least) { least = far; best = at; }
+    const [U, W, c, s] = EDGE[k], x = u - U, y = v - W, far = x * c + y * s < 0 ? Math.sqrt(x * x + y * y) : abs(x * s - y * c);
+    if (far < least) { least = far; best = k / 10; }
   }
   return best;
 }
@@ -71,11 +72,17 @@ function graft(a) {
   }); }
   const plumes = [0, 1].map((i) => [index["Wing" + i], index["Wrist" + i]]);
   mesh.bind(new T.Skeleton(all, inverse), mesh.bindMatrix);
-  const share = (g) => {
+  const share = async (g) => {
     if (g.userData.grafted) return;
     g.userData.grafted = true;
     const p = g.attributes.position, j = g.attributes.skinIndex, w = g.attributes.skinWeight;
-    for (let i = 0; i < p.count; i++) for (const q of plan) for (let k = 0; k < 4; k++) {
+    // A few hundred points between one picture and the next.
+    const own = { j: j.clone(), w: w.clone() };
+    await dress(p, own.j, own.w);
+    j.array.set(own.j.array); w.array.set(own.w.array); j.needsUpdate = w.needsUpdate = true;
+  };
+  const dress = async (p, j, w) => {
+    for (let i = 0; i < p.count; i++) { if (i % 500 === 499) await breathe(); for (const q of plan) for (let k = 0; k < 4; k++) {
       if (j.getComponent(i, k) !== index[q.from]) continue;
       const have = w.getComponent(i, k), part = have * q.share(p.getX(i), p.getY(i), p.getZ(i));
       if (part < 0.004) continue;
@@ -84,9 +91,9 @@ function graft(a) {
       if (part > have * 0.98) { j.setComponent(i, k, index[q.name]); continue; }
       if (w.getComponent(i, spare) > 0.03) { if (part > have / 2) j.setComponent(i, k, index[q.name]); continue; }
       j.setComponent(i, spare, index[q.name]); w.setComponent(i, spare, part); w.setComponent(i, k, have - part);
-    }
+    } }
     const spot = V(), have = new Map();
-    for (let i = 0; i < p.count; i++) for (const side of [0, 1]) {
+    for (let i = 0; i < p.count; i++) { if (i % 500 === 499) await breathe(); for (const side of [0, 1]) {
       let wing = 0;
       for (let k = 0; k < 4; k++) if (plumes[side].includes(j.getComponent(i, k))) wing += w.getComponent(i, k);
       if (wing < 0.004) continue;
@@ -98,8 +105,7 @@ function graft(a) {
       put(index.Back, wing - own); put(index["Quill" + side + a], own * (1 - f + a)); put(index["Quill" + side + (a + 1)], own * (f - a));
       const top = [...have].sort((x, y) => y[1] - x[1]).slice(0, 4), sum = top.reduce((n, v) => n + v[1], 0);
       for (let k = 0; k < 4; k++) { j.setComponent(i, k, top[k]?.[0] ?? 0); w.setComponent(i, k, top[k] ? top[k][1] / sum : 0); }
-    }
-    j.needsUpdate = w.needsUpdate = true;
+    } }
   };
   return { by, at, share };
 }

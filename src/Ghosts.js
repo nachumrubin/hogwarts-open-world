@@ -37,7 +37,7 @@ function spectral(map, blood, rest) {
     // Basic materials skip normals unless something asks for them.
     s.vertexShader = s.vertexShader.replace("#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )", "#if 1");
     s.fragmentShader = "varying vec3 vRest,vEye,vOut;uniform float time_;uniform vec4 own_;\n" + s.fragmentShader.replace("#include <map_fragment>", `
- vec3 c_=texture2D(map,vMapUv).rgb;float l_=pow(dot(c_,vec3(.3,.5,.2)),.62);
+ vec3 c_=texture2D(map,vMapUv).rgb;float l_=mix(.42,pow(dot(c_,vec3(.3,.5,.2)),.62),.6);
  float rim_=pow(1.-abs(dot(normalize(vOut),normalize(vEye))),2.2);
  float face_=smoothstep(own_.x-.42,own_.x-.2,vRest.y);
  vec3 pearl_=mix(vec3(.2,.3,.4),vec3(.86,.95,1.),clamp(l_*1.15,0.,1.))+rim_*vec3(.35,.45,.5);
@@ -47,7 +47,7 @@ function spectral(map, blood, rest) {
  float stain_=smoothstep(.55,.75,drop_+.35-length((vRest.xy-vec2(.03,1.2))*vec2(2.6,1.7)))*smoothstep(0.,.08,vRest.z)*smoothstep(1.5,1.42,vRest.y);
  mark_=stain_;pearl_=mix(pearl_,vec3(.93,1.,1.08),stain_);` : ""}
  float veil_=.5+.5*sin(vRest.y*9.-time_*.9+own_.w)*sin(vRest.x*7.+time_*.6);
- float a_=(.3+.24*l_+.5*rim_+.2*face_+.06*veil_+.4*mark_)*smoothstep(.0,.62,vRest.y);
+ float a_=(.12+.17*l_+.44*rim_+.2*face_+.06*veil_+.4*mark_)*smoothstep(.0,.62,vRest.y);
  diffuseColor=vec4(pearl_*own_.y,min(.92,a_)*own_.z);`);
   };
   m.customProgramCacheKey = () => "ghost" + (blood ? " stained" : "");
@@ -119,7 +119,7 @@ export function ghost({ habit, file, name, scale = 1, stout = 1, severed = false
     const t = clock.value, awake = !hours || hours(p.hour), dist = hypot(p.x - at.x, p.z - at.z, p.y - at.y - 1.6);
     if (state === "away" && dist < 90 && t >= retry) {
       state = "called";
-      loadPerson(file).then((make) => { person = make(name.length, { house: "Ravenclaw", hair: 0, skin: 0, eyes: "grey", scale }); person.actor.name = name + "'s form"; person.ghost = true; person.title = name; group.add(person.actor); dress(); group.traverse((o) => o.layers.enable(1)); }).catch(() => { state = "away"; retry = t + 8; });
+      loadPerson(file).then((make) => { person = make(name.length, { house: "Ravenclaw", hair: 0, skin: 0, eyes: "grey", scale }); person.actor.name = name + "'s form"; person.ghost = person.stance.ghost = true; person.title = name; group.add(person.actor); dress(); group.traverse((o) => o.layers.enable(1)); }).catch(() => { state = "away"; retry = t + 8; });
     }
     // Always on the move, seen or not.
     const goal = round[leg % round.length], step = min(0.1, dt);

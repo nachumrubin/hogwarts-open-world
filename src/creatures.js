@@ -2,6 +2,7 @@ import { stand } from "./solids";
 import {approved} from "./world/approved";
 import {Coat} from "../tools/variants";
 import * as T from "three";
+import { lighter } from "./light";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 
@@ -12,7 +13,7 @@ const assets = new Map();
 export const residents = [];
 export async function read(name) {
   const embedded = globalThis.highlandWildlife?.[name];
-  const response = await fetch(embedded || import.meta.env.BASE_URL + "creatures/" + name);
+  const response = await fetch(embedded || lighter(import.meta.env.BASE_URL + "creatures/" + name));
   if (!response.ok) throw Error("Could not load " + name);
   const bytes = await response.arrayBuffer();
   if (new Uint8Array(bytes)[0] !== 31) return bytes;

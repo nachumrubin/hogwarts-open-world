@@ -44,7 +44,7 @@ function hats() {
 const DYES = [0x7a2432, 0x2c5a48, 0x34487e, 0x5c3470, 0xa86a24, 0x3a3440, 0x6a7a3a, 0x9a4460, 0x2e6a74, 0x8a7458, 0xb04a2a, 0x46506a, 0x7e6a9e, 0x24242c].map((c) => new T.Color(c));
 const FELTS = [0x2c2430, 0x6a2a8a, 0x2f7a4a, 0x8a2430, 0x24406e, 0x5a4030, 0xb8862e, 0x7a9a46, 0x3a3238, 0xa84a6a].map((c) => new T.Color(c));
 const SKINS = [0xffffff, 0xf6e2d2, 0xd9b79e, 0xffffff, 0x9e8571, 0xeccdb6].map((c) => new T.Color(c));
-const HATLESS = new Set(["hedgewitch", "witchmother", "aberforth"]), SOBER = new Set(["dealer"]);
+const HATLESS = new Set(["hedgewitch", "witchmother", "aberforth", "goblin"]), SOBER = new Set(["dealer"]);
 const BROWN = [0xd8b890, 0xc89a68, 0xe0c8a0, 0xb88a90, 0x98a8b8, 0xa8b890].map((c) => new T.Color(c));
 function wrapped() { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#f4f0e8"; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(90,60,30,${0.05 + 0.07 * ((i * 0.37) % 1)})`; g.fillRect((i * 23) % 64, (i * 41) % 64, 14, 2); } g.fillStyle = "#8a2a30"; g.fillRect(28, 0, 7, 64); g.fillRect(0, 28, 64, 7); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 

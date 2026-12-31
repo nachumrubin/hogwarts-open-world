@@ -19,6 +19,7 @@ const REGIONS={
  shops1:{rooms:['The Three Broomsticks','Honeydukes','Zonko’s Joke Shop','Scrivenshaft’s Quills','Dervish & Banges']}, shops2:{rooms:['Gladrags Wizardwear','Hogsmeade Post Office','Madam Puddifoot’s','The Hog’s Head']},
  village1:{box:[-990,-850,-190,70],seeds:[[-857,-30],[-930,-34]],ms:16000}, village2:{box:[-861,-735,-190,70],seeds:[[-857,-30],[-770,-56]],ms:16000},
  alleyshops1:{rooms:['The Leaky Cauldron','Ollivanders','Flourish & Blotts','Madam Malkin’s','Eeylops Owl Emporium','Magical Menagerie']}, alleyshops2:{rooms:['Quality Quidditch Supplies','Slug & Jiggers Apothecary','Potage’s Cauldron Shop','Florean Fortescue’s','Gambol & Japes','Weasleys’ Wizard Wheezes','Borgin and Burkes']},
+ burrowin:{rooms:['Weasleys'],ms:6000}, burrowout:{box:[-745,-660,6572,6645],seeds:[[-701.5,6635]],ms:14000},
  bank:{rooms:['Gringotts','Vaults'],ms:4000}, alley1:{box:[-735,-650,5345,5430],seeds:[[-705,5415]],ms:16000,open:1}, alley2:{box:[-735,-650,5270,5347],seeds:[[-705,5300]],ms:16000,open:1},
  london:{box:[-780,-640,4940,5080],seeds:[[-705,5067]],ms:12000}, hut:{box:box(150,60,60),seeds:[[148,74]],ms:12000}, pitch:{box:box(-580,40,115),seeds:[[-580,79]],ms:9000},
  woods:{box:box(300,20,90),seeds:[[285,12]],ms:14000},hollow:{box:box(880,109,85),seeds:[[880,109]],ms:16000},glades:{box:box(503,-243,105),seeds:[[503,-243]],ms:16000},bog:{box:box(600,458,95),seeds:[[600,458]],ms:16000},rise:{box:box(198,-45,60),seeds:[[198,-45]]},heights:{box:box(750,-642,90),seeds:[[750,-642]]},stream:{box:box(717,-540,60),seeds:[[717,-540]]},viaduct:{box:[-196,-60,-170,-80],seeds:[[-129,-125]]},
@@ -28,7 +29,7 @@ if(region==='pack'){pack();process.exit()}
 function pack(){
  // Runs of cells along x: [z, first x, how many, floor in half metres], one after another.
  const all=[];for(const r in REGIONS){const f=work+'/'+r+'.json';if(!fs.existsSync(f)){console.log('missing',r);continue}
-  const rows=new Map();for(const [x,y,z] of JSON.parse(fs.readFileSync(f))){if(r==='stairs'&&Math.hypot(x+300,z+195.5)<9.7)continue;{const k=Math.round(z*4)+','+Math.round(y*2);(rows.get(k)??rows.set(k,new Set).get(k)).add(Math.round(x*4))}}
+  const rows=new Map();for(const [x,y,z] of JSON.parse(fs.readFileSync(f))){if(r==='burrowin'&&Math.hypot(x+299.65,z+230.9)<2.5)continue;{const k=Math.round(z*4)+','+Math.round(y*2);(rows.get(k)??rows.set(k,new Set).get(k)).add(Math.round(x*4))}}
   let n=0;for(const [k,set] of rows){const [z,y]=k.split(',').map(Number),xs=[...set].sort((a,b)=>a-b);for(let i=0;i<xs.length;){let j=i;while(xs[j+1]===xs[j]+1)j++;all.push(z,xs[i],j-i+1,y);i=j+1;n++}}console.log(r,n)}
  const floors=JSON.parse(fs.readFileSync(new URL('./solids/turf.json',import.meta.url)));fs.writeFileSync('public/solids.json',JSON.stringify({solid:all,floors}));console.log(all.length/4,'runs',fs.statSync('public/solids.json').size)}
 const b=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--js-flags=--max-old-space-size=6000']});const p=await (await b.newContext({viewport:{width:64,height:48}})).newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>m.text().startsWith('>')&&console.log(m.text()));

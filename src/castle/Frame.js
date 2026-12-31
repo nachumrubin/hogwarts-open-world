@@ -54,10 +54,10 @@ export const outer = { on: false };
 export const add = (o, b) => { o.outer = outer.on; return file(walls, o, b); };
 export function wall(x, z, w, d, y0, y1, yaw = 0, slim = false) {
   const c = Math.cos(yaw), s = Math.sin(yaw), a = w / 2, b = d / 2, u = abs(a * c) + abs(b * s), v = abs(a * s) + abs(b * c);
-  return add({ y0, y1: slim ? y1 : y1 + 1.6, hit: (X, Z, r) => { const p = X - x, q = Z - z; return abs(p * c - q * s) < a + r && abs(p * s + q * c) < b + r; } }, [x - u, x + u, z - v, z + v]);
+  return add({ y0, y1: slim ? y1 : y1 + 1.6, slim, hit: (X, Z, r) => { const p = X - x, q = Z - z; return abs(p * c - q * s) < a + r && abs(p * s + q * c) < b + r; } }, [x - u, x + u, z - v, z + v]);
 }
 export const slab = (x0, x1, z0, z1, y0, y1) => wall((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, y0, y1, 0, true);
-export const drum = (x, z, R, y0, y1, slim = false) => add({ y0, y1: slim ? y1 : y1 + 1.6, hit: (X, Z, r) => hypot(X - x, Z - z) < R + r }, [x - R, x + R, z - R, z + R]);
+export const drum = (x, z, R, y0, y1, slim = false) => add({ y0, y1: slim ? y1 : y1 + 1.6, slim, hit: (X, Z, r) => hypot(X - x, Z - z) < R + r }, [x - R, x + R, z - R, z + R]);
 // A round wall. `gaps`: [angle, half width in metres, bottom, top] for each doorway.
 export const ring = (x, z, r0, r1, y0, y1, gaps = []) => add({ y0, y1, hit(X, Z, r, Y) {
   const p = X - x, q = Z - z, d = hypot(p, q);
@@ -73,11 +73,11 @@ export const ring = (x, z, r0, r1, y0, y1, gaps = []) => add({ y0, y1, hit(X, Z,
 // Something that can open.
 export const gate = (o) => { o.open = false; const was = o.hit; o.hit = (...a) => !o.open && was(...a); return o; };
 
-function blocked(x, y, z, r) {
+function blocked(x, y, z, r, over = 1.6) {
   if (!within(x, z)) return false;
   const list = walls.get(key(x, z));
   let free;
-  if (list) for (const o of list) if (y > o.y0 && y < o.y1 && o.hit(x, z, r, y) && !(o.outer && (free ??= !!roomAt(x, y, z)?.free))) return true;
+  if (list) for (const o of list) if (y > o.y0 && y < (o.slim === false ? o.y1 - 1.6 + over : o.y1) && o.hit(x, z, r, y) && !(o.outer && (free ??= !!roomAt(x, y, z)?.free))) return true;
   return false;
 }
 barriers.push(blocked);

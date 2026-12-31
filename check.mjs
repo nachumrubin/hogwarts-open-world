@@ -117,7 +117,7 @@ async function check() {
       } else if (v === "night") {
         d.p.hour = 23;
         d.travel(1);
-      } else if (v !== "shops" && v !== "kingscross" && v !== "alley" && v !== "vaults" && v !== "alleyshops") d.travel(+v);
+      } else if (v !== "shops" && v !== "kingscross" && v !== "alley" && v !== "vaults" && v !== "burrow" && v !== "fluffy" && v !== "alleyshops") d.travel(+v);
       d.draw();
       if (v === "5") {
         await d.moments.game.prepare();
@@ -254,7 +254,7 @@ async function check() {
         renderer.render = () => {};
         let now = performance.now() + 1e4;
         const go = (n, until) => { for (let i = 0; i < n && !until?.(); i++) draw((now += 50)); };
-        for (const r of school.all.filter((r) => r.porch && !!(r.diagon || r.shop === "bank") === here)) {
+        for (const r of school.all.filter((r) => r.porch && r.shop !== "burrow" && !!(r.diagon || r.shop === "bank") === here)) {
           const [x, z, yaw, y] = r.porch;
           Object.assign(p, { x: x + Math.sin(yaw) * 2.4, z: z + Math.cos(yaw) * 2.4, y: y + 1.72, yaw: -yaw, pitch: 0, fly: false, ride: false }); go(3);
           key(1); go(70, () => school.room); key(0);
@@ -330,7 +330,7 @@ async function check() {
       assert.ok(trip.returning.some((z) => z > 40));
       assert.deepEqual(trip.home, [false, 0, -769.6, -56]);
     }
-    if (v === "alley" || v === "vaults") {
+    if (v === "alley" || v === "vaults" || v === "burrow" || v === "fluffy") {
       // From the London street through the pub, the wall and the bank to the deepest vault, and up again.
       const seen = await p.evaluate(async (part) => {
         const { p, draw, renderer, travel, diagon, school } = debug, render = renderer.render, key = (on) => dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code: "KeyW" })), out = {};
@@ -344,19 +344,35 @@ async function check() {
         const pub = school.all.find((r) => r.shop === "pub"); await walk(pub.X - 2, pub.Z - 1); await walk(...pub.back); await rest(400, () => diagon.ready); out.yard = p.z > 5400;
         await walk(-705, 5418); out.shut = p.z > 5420; diagon.strike(p); await rest(90); await walk(-705, 5412); out.through = p.z < 5414;
         Object.assign(p, { x: -705, z: 5290.5, y: 31 }); await rest(200, () => school.all.find((r) => r.shop === "bank").group); await walk(-705, 5284); await rest(5); out.bank = p.z < 0;
+        } else if (part === "fluffy") {
+        // In at the forbidden door. Nobody gets by while he is awake; the harp sends him to sleep, and the mirror is behind him.
+        const keep = school.all.find((r) => r.name === "Third Floor"), him = keep.fluffy; travel(0); Object.assign(p, { x: -289.25, y: 95.92, z: -187.5 }); await rest(10); await walk(-289.25, -183); await rest(400, () => him.dog.data); out.corridor = p.y > 67 && p.y < 69 && him.dog.data != null;
+        await walk(-320, -214); await walk(-323.4, -214); await walk(-323.4, -224); await rest(60); out.kept = p.z > -218 && !him.asleep;
+        await walk(-320, -213); await walk(-318.4, -210.2); await rest(80); out.asleep = him.asleep; await walk(-323.4, -214); await walk(-323.4, -225.4); out.past = p.z < -224;
+        await walk(-320, -225.6); await rest(40); await walk(-320, -232); await walk(-320, -238.5); await rest(60); const seen = school.room; await rest(300, () => seen.glass?.family); out.mirror = seen.name === "Mirror Room" && seen.glass.twins.length > 0 && seen.glass.family.length === 2;
+        await walk(-320, -246); out.solid = p.z > -240.6; await walk(-320, -232); await walk(-320, -225.4); await walk(-323.4, -224.5); await walk(-323.4, -214); await walk(-320, -209); await walk(-320, -203); await rest(4); out.home = p.y > 90;
+        } else if (part === "burrow") {
+        // Up the path, in at the door, up round the tree to the top, and out by the chimney.
+        const home = school.all.find((r) => r.shop === "burrow"), cx = -299.65, cz = -230.9; travel(22); await rest(300, () => debug.weasleys.ready); out.garden = p.z > 6600;
+        await walk(-704.5, 6626); await walk(-704.2, 6612); await walk(-703.4, 6606.5); await walk(-703.4, 6604); await rest(200, () => home.group); await rest(8); out.kitchen = p.z < 0 && p.y > 481 && p.y < 482;
+        await walk(-298.2, -227.4); for (let k = 0; k <= 72; k++) { const a = 0.25 + k * Math.PI / 12; await walk(cx + Math.sin(a) * 1.65, cz + Math.cos(a) * 1.65); if (k === 24) out.nook = p.y > 484.8 && p.y < 485.6; } out.attic = p.y > 491.5; await walk(-298.4, -227); await walk(-298.5, -226.5); out.top = p.y > 491.5;
+        Object.assign(p, { x: -296, z: -230.5, y: 481.72 }); await rest(3); await walk(-295.9, -234.2); await rest(8); out.pub = p.y < 40 && p.z < 0;
+        await walk(-413.5, -214.4); await rest(3); await walk(-409.5, -214.4); await rest(5); out.back = p.y > 400;
+        Object.assign(p, { x: -701, z: 6630, y: 29 }); await rest(4); debug.fly(); await rest(4); out.broom = !!p.fly; p.fly = false;
         } else {
-        Object.assign(p, { x: -400, z: -150, y: 31.72 }); await walk(-400, -160); await rest(200, () => school.all.find((r) => r.shop === "vaults").group); await rest(20);
-        await walk(-316.2, -176.2); await rest(2); out.cart = !!p.cart; await rest(1100, () => !p.cart); out.vault = p.y < 9 && p.x < -400;
-        await walk(-409, -248.5); await rest(60); await walk(-416.5, -248.5); out.gold = p.x < -415.8;
-        await walk(-409, -248.5); await walk(-405.6, -248.5); await walk(-404, -249.6); await rest(2); out.back = !!p.cart; await rest(1100, () => !p.cart); out.top = p.y > 21;
-        await walk(-314, -174.5); await walk(-314, -170); await rest(5); out.hall = p.y > 30 && p.z > -163;
-        await walk(-400, -140); await walk(-400, -132); await rest(5); out.street = p.z > 5280;
+        Object.assign(p, { x: -400, z: -150, y: 31.72, fly: false }); await walk(-400, -160); await walk(-400, -163); await rest(200, () => school.all.find((r) => r.shop === "vaults").group); await rest(20);
+        // Down: a long way, to a sudden stop. The door is shut until the goblin has been to it.
+        const cave = school.all.find((r) => r.shop === "vaults"); await walk(-314, -109.3); await rest(2); out.cart = !!p.cart; await rest(160); cave.ride.k = 0.6; await rest(1200, () => !p.cart); out.vault = Math.abs(p.y - 315.7) < 0.6 && p.x < -400;
+        await walk(-409, -201.5); await walk(-412, -200); out.shut = p.x > -414; await rest(700, () => cave.ride.melted); await rest(10); await walk(-417, -200); out.gold = p.x < -415.8;
+        await walk(-409, -200.5); await rest(60); await walk(-404.2, -201); await rest(2); out.back = !!p.cart; await rest(100); cave.ride.k = 0.94; await rest(900, () => !p.cart); out.top = p.y > 430;
+        await walk(-314, -106); await walk(-314, -103); await rest(5); out.hall = p.y > 30 && p.y < 60;
+        await walk(-400, -140); await walk(-400, -121); await rest(5); out.street = p.z > 5280;
         }
         renderer.render = render;
         return out;
       }, v);
       console.log(seen);
-      assert(Object.values(seen).every(Boolean), "The way through Diagon Alley is blocked");
+      assert(Object.values(seen).every(Boolean), "The way through is blocked");
     }
     if (v === "kingscross") {
       // From the street, through the hall and the wall to the Express, and back again.
@@ -549,14 +565,14 @@ async function check() {
         walk("KeyW", 1);
       }
     const street = debug.p.z;
-    const boost = document.querySelector("#boost");
     const flightDistance = (accelerate) => {
       debug.travel(6);
       debug.p.y = 80;
       debug.fly();
-      if (accelerate) boost.click();
       const start = debug.p.z;
+      if (accelerate) dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft" }));
       walk("KeyW", 20);
+      if (accelerate) dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft" }));
       debug.fly();
       return start - debug.p.z;
     };
@@ -586,13 +602,11 @@ async function check() {
     const fast = flightDistance(true);
     return {
       hall, storey, surface, deep, portal, street, cruise, fast, landings, taken,
-      landed: boost.getAttribute("aria-pressed"),
     };
   });
   console.log(route);
   assert.ok(route.street < -169, "High street should be walkable end to end");
   assert.ok(route.cruise > 7 && route.fast > route.cruise * 1.35);
-  assert.equal(route.landed, "false");
   assert.ok(route.taken, "Steering should take over from the autopilot");
   for (const l of route.landings)
     assert.ok(!l.flying && l.fall < 16 && l.touch < 1.2 && l.y > 1.9, "Landing " + JSON.stringify(l));
@@ -603,6 +617,12 @@ async function check() {
     return { back: -(dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw)), shown: scene.getObjectByName("Player")?.visible };
   });
   assert.ok(seen.shown && seen.back > 2, "The camera should stay behind the player " + JSON.stringify(seen));
+  const pov = await p.evaluate(() => {
+    const pick = document.querySelector("#view"), choose = (v) => { pick.value = v; pick.onchange({ target: pick }); }, { camera, p, scene } = debug;
+    choose("eyes"); for (let i = 0; i < 5; i++) { debug.move(0.05); debug.mount(p, 0, 0, 0.05); }
+    const out = { off: Math.hypot(camera.position.x - p.x, camera.position.z - p.z), shown: scene.getObjectByName("Player")?.visible }; choose("behind"); return out;
+  });
+  assert.ok(pov.off < 0.1 && !pov.shown, "First person view " + JSON.stringify(pov));
   assert.ok(
     route.hall < -156 &&
       route.storey > 81 &&

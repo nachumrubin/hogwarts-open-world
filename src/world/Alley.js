@@ -9,11 +9,12 @@ import { burning } from "../air";
 import { roomAt } from "../castle/Frame";
 import { Mason } from "../castle/Mason";
 import { goods } from "../castle/Shops";
-import { creature } from "../creatures";
-import { ALLEY, BEYOND, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, kerb, middle, mouth, rise, PATH } from "./AlleyLand";
+import { flight, hinge, owlFlying, plumage } from "./Nightlife";
+import { ALLEY, BEYOND, inAlley, LINE_END, KNOCK, PUB, SQUARE, TOP, X, YARD, Z, alleyGround, arch, clear, crook, edge, kerb, middle, mouth, rise, PATH } from "./AlleyLand";
 import { LOTS } from "./AlleyLots";
 import { BRASS, IRON, SCALE, chance, hanging, house, lamplight, lantern, materials, one, register, reseed } from "./AlleyHouses";
 import { speak } from "../voices";
+import { lampposts } from "../lumen";
 import { brickArch } from "./BrickArch";
 import { shoppers, summon } from "./AlleyFolk";
 import { wonders } from "./Wonders";
@@ -96,8 +97,8 @@ function bank(m) {
     const front = (w, h, z, holes, y = 0) => m.wall("snow", W, [w / 2, z], [-w / 2, z], y, y + h, holes);
     front(16.6, 9.6, 0, [{ at: 8.3, y: 0, w: 3.6, h: 5.4, deep: 0.9, arch: false }, ...[-5.8, 5.8].map((x) => ({ at: 8.3 - x, y: 1.6, w: 1.5, h: 4.6, deep: 0.5, arch: false }))]);
     for (const x of [-5.8, 5.8]) { m.quad("pane", 0xffffff, V(x - 0.75, 1.6, -0.45), V(x + 0.75, 1.6, -0.45), V(x + 0.75, 6.2, -0.45), V(x - 0.75, 6.2, -0.45), [[0, 0], [1, 0], [1, 1], [0, 1]]); for (let i = 0; i < 5; i++) m.beam("plain", 0x5a4a2c, [x - 0.6 + i * 0.3, 1.6, -0.3], [x - 0.6 + i * 0.3, 6.2, -0.3], 0.05); }
-    // The Alley ends on either hand in old garden walls, with roofs behind.
-    for (const e of [-1, 1]) { m.box("brick", 0xd8ccc4, e * 12, 2.4, 1.2, 7, 7.2, 0.6).box("snow", D, e * 12, 6.1, 1.2, 7.2, 0.24, 0.9); m.at(e * 13.2, 0, -7, e * 0.05, () => m.box("brick", 0xc8b4a8, 0, 4, 0, 10.5, 10, 7).quad("tiles", 0xd8c8bc, V(-5.6, 8.7, 4), V(5.6, 8.7, 4), V(5.6, 12.8, 0), V(-5.6, 12.8, 0)).box("brick", 0xb8a498, e * 3, 12.6, -0.4, 1.1, 3, 0.8)); }
+    // The Alley ends on either hand in old garden walls, with roofs behind, and no way round.
+    for (const e of [-1, 1]) { m.box("brick", 0xd8ccc4, e * 12, 2.4, 1.2, 7, 7.2, 0.6).box("snow", D, e * 12, 6.1, 1.2, 7.2, 0.24, 0.9).box("brick", 0xd8ccc4, e * 11.42, 2.4, 3.1, 0.6, 7.2, 4.4).box("snow", D, e * 11.42, 6.1, 3.1, 0.9, 0.24, 4.6).box("flags", 0xc8c4bc, e * 10, -0.98, 2.9, 3.4, 0.2, 4.2); m.at(e * 13.2, 0, -7, e * 0.05, () => m.box("brick", 0xc8b4a8, 0, 4, 0, 10.5, 10, 7).quad("tiles", 0xd8c8bc, V(-5.6, 8.7, 4), V(5.6, 8.7, 4), V(5.6, 12.8, 0), V(-5.6, 12.8, 0)).box("brick", 0xb8a498, e * 3, 12.6, -0.4, 1.1, 3, 0.8)); }
     // Burnished bronze doors.
     for (const e of [-1, 1]) { m.box("gilt", 0xa87434, e * 0.9, 2.7, -0.86, 1.76, 5.4, 0.12); for (let j = 0; j < 4; j++) { m.box("gilt", 0xc89048, e * 0.9, 0.75 + j * 1.3, -0.78, 1.3, 1.02, 0.05).box("gilt", 0x8c5c28, e * 0.9, 0.75 + j * 1.3, -0.75, 1.06, 0.8, 0.05); m.ball("gilt", 0xd8a858, e * 0.9, 0.75 + j * 1.3, -0.72, 0.36, 0.36, 0.1, 10); } m.ball("gilt", 0xe0b868, e * 0.2, 2.2, -0.72, 0.18); }
     // Columns, in three tiers that lean this way and that.
@@ -147,11 +148,16 @@ function overhead(m) {
     });
   });
 }
+const TALL = 13;
 function yard(m) {
+  // Windows somebody bricked up long ago.
+  const blind = () => { for (const [x, h] of [[-1.7, 3.6], [1.7, 3.6], [0, 6.8]]) m.box("brick", 0x9c8c82, x, h + 0.75, 0.012, 0.95, 1.5, 0.03).box("flags", 0xb8b0a4, x, h - 0.05, 0.06, 1.15, 0.1, 0.14).box("flags", 0xb8b0a4, x, h + 1.58, 0.04, 1.2, 0.16, 0.1); };
   const { half, deep } = YARD, y = ALLEY.y, z0 = Z(0), z1 = Z(-deep);
   m.slab("cobbles", 0xc8c0b8, X(-half - 0.3), X(half + 0.3), y - 0.3, y, z0 - 1.2, z1, "dlrbf");
-  for (const e of [-1, 1]) { m.box("brick", 0xd0c0b4, X(e * (half + 0.2)), y + 1.85, (z0 + z1) / 2, 0.4, 3.7, deep + 0.2, "d").box("flags", 0xc0b8ac, X(e * (half + 0.2)), y + 3.76, (z0 + z1) / 2, 0.52, 0.12, deep + 0.3); m.box("brick", 0xd0c0b4, X(e * (half + 0.62)), y + 1.6, z0 - 0.3, 0.9, 3.8, 0.5); }
-  m.box("flags", 0xc0b8ac, X(0), y + 3.78, z0, half * 2 + 1.2, 0.12, 0.42);
+  for (const e of [-1, 1]) { m.box("brick", 0xd0c0b4, X(e * (half + 0.2)), y + TALL / 2 - 0.6, (z0 + z1) / 2, 0.4, TALL - 1.2, deep + 0.2, "d").box("flags", 0xc0b8ac, X(e * (half + 0.2)), y + TALL - 1.14, (z0 + z1) / 2, 0.52, 0.12, deep + 0.3); m.at(X(e * half), y, (z0 + z1) / 2, -e * PI / 2, blind); m.box("brick", 0xd0c0b4, X(e * (half + 0.62)), y + 1.6, z0 - 0.3, 0.9, 3.8, 0.5); }
+  // Above the bricks that move, the wall goes on up, higher than any roof behind it.
+  m.box("flags", 0xc0b8ac, X(0), y + 3.78, z0, half * 2 + 1.2, 0.12, 0.42).box("brick", 0xc8b4a6, X(0), y + (3.84 + TALL) / 2, z0, half * 2 + 1.7, TALL - 3.84, 0.34).box("flags", 0xc0b8ac, X(0), y + TALL + 0.06, z0, half * 2 + 1.9, 0.14, 0.52);
+  m.at(X(0), y + 1.4, z0 + 0.17, 0, blind); m.at(X(0), y + 1.4, z0 - 0.17, PI, blind);
   // The back of the pub, and what London keeps behind it.
   m.at(X(0), y, z1, PI, () => {
     m.wall("brick", 0xb8a89c, [5, 0], [-5, 0], 0, 9, [{ at: 5, y: 0, w: 1.2, h: 2.2, deep: 0.3, arch: false }]).box("planks", 0x6a5848, 0, 1.1, -0.24, 1.2, 2.2, 0.08).box("flags", 0xb8b0a4, 0, 2.32, 0.03, 1.6, 0.24, 0.12); for (const q of [0.4, 1.75]) m.box("plain", IRON, 0, q, -0.18, 1, 0.06, 0.03);
@@ -174,7 +180,7 @@ function knockturn(m) {
 // ---- All of it -----------------------------------------------------------
 export function alley(audioCalls) {
   const root = new T.Group(); root.name = "Diagon Alley"; root.visible = false; scene.add(root);
-  barriers.push((x, y, z, r) => z > BEYOND && !clear(x, z, r));
+  barriers.push((x, y, z, r) => inAlley(z) && !clear(x, z, r));
   for (const o of LOTS) if (o.name) register(o);
   const INN = { name: "The Leaky Cauldron", colour: 0x1d1a18, ink: "#c9a04c", goods: "bottles", sign: "cauldron", model: "pub-front", board: 3.35, hang: -2.3, door: 0 }; register(INN);
   const updates = [], calls = [], pools = [];
@@ -202,7 +208,7 @@ export function alley(audioCalls) {
   ];
   // Lamplight on the stones at night.
   function lamps() {
-    const spots = []; for (const o of LOTS) if (o.name) { const [x, z] = o.out(o.dx - (o.door || 1) * 0.9, 1.1); spots.push([x, alleyGround(x, z) + 0.05, z, 2.6], [...((q) => [q[0], alleyGround(q[0], q[1]) + 0.05, q[1]])(o.out(o.dx ? -o.dx * 0.5 : 0, 1)), 3]); }
+    const spots = []; for (const o of LOTS) if (o.name) { const [x, z] = o.out(o.dx - (o.door || 1) * 0.9, 1.1); lampposts.push([x, alleyGround(x, z) + 2.3, z, 0.24]); spots.push([x, alleyGround(x, z) + 0.05, z, 2.6], [...((q) => [q[0], alleyGround(q[0], q[1]) + 0.05, q[1]])(o.out(o.dx ? -o.dx * 0.5 : 0, 1)), 3]); }
     const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, "rgba(255,170,80,.75)"); f.addColorStop(0.5, "rgba(255,140,60,.22)"); f.addColorStop(1, "rgba(255,130,50,0)"); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
     const mat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, blending: T.AdditiveBlending, depthWrite: false }), o = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), mat, spots.length), at = new T.Object3D(); spots.forEach(([x, y, z, r], i) => { at.position.set(x, y, z); at.scale.setScalar(r); at.updateMatrix(); o.setMatrixAt(i, at.matrix); }); o.frustumCulled = false; o.renderOrder = 3; root.add(o);
     updates.push(() => { mat.opacity = lampPower.value * 0.6; o.visible = mat.opacity > 0.03; });
@@ -226,8 +232,11 @@ export function alley(audioCalls) {
     // An orrery outside the instrument shop, whose planets have let go of their arms.
     { const o = LOTS.find((o) => o.name === "Magical Instruments"), [x, z] = o.out(o.dx * 0.25, 1.35), y = alleyGround(x, z), stand = thing((m) => m.tube("plain", 0x3a2a24, 0, 0, 0, 0.42, 0.06, 20).tube("oak", 0x8a6448, 0, 0.06, 0, 0.2, 0.62, 14).tube("oak", 0x9a7050, 0, 0.68, 0, 0.46, 0.06, 24).tube("gilt", BRASS, 0, 0.695, 0, 0.475, 0.03, 24)); stand.position.set(x, y, z); block(x, z, 0.8, 0.8, y - 0.2, 1.9); alone("orrery", x, z, phone ? 30 : 50, (mesh) => { mesh.material.roughness = 0.4; mesh.material.color.setScalar(1.35); const { group, update } = orrery(mesh); group.position.set(x, y + 0.735, z); return { object: group, update }; }); }
     updates.push(wonders(root, calls, thing, LOTS));
-    const owls = []; for (let i = 0; i < (phone ? 2 : 4); i++) { const a = creature(root, "owl", 0.9, i * 1.7); a.range = 60; owls.push(a); }
-    updates.push((dt, p, t) => owls.forEach((a, i) => { const lap = 34 + i * 7, k = ((t + i * 13) % lap) / lap, s = i % 2 ? 128 - k * 126 : 2 + k * 126, w = 1.6 * sin(t * 0.4 + i * 2); a.root.position.set(X(middle(s) + w), ALLEY.y + rise(0, s) + 6.6 + i * 0.8 + 0.7 * sin(t * 0.7 + i), Z(s)); a.root.rotation.y = i % 2 ? 0 : PI; a.pose("Fly", 1); }));
+    // The owls with the post, on spread wings.
+    const N = phone ? 3 : 5, post = flight(root, owlFlying(), N, "post owl wings", hinge("0.075", "0.27"), plumage("mix(vec3(.2,.155,.105),vec3(.3,.25,.18),.5+.5*sin(skin_.z*62.)*sin(abs(skin_.x)*58.+skin_.z*20.))", "120.", "vec3(.05,.05,.05)")), shade = [[3, 3, 2.94], [1.25, 1.25, 1.22], [1.6, 1.6, 1.57]].map((q) => new T.Color(...q)), from = new T.Vector3(), to = new T.Vector3();
+    post.mesh.name = "Post owls"; for (let i = 0; i < N; i++) post.mesh.setColorAt(i, shade[i % 3]);
+    const spot = (i, t, v) => { const lap = 26 + i * 5, k = ((t + i * 9) % lap) / lap, s = i % 2 ? 128 - k * 126 : 2 + k * 126; return v.set(X(middle(s) + 1.6 * sin(t * 0.4 + i * 2)), ALLEY.y + rise(0, s) + 6.6 + i * 0.8 + 0.7 * sin(t * 0.7 + i), Z(s)); };
+    updates.push((dt, p, t) => { post.clear(); for (let i = 0; i < N; i++) { spot(i, t, from); spot(i, t + 0.1, to).sub(from); const beat = 0.35 + 0.65 * max(0, sin(t * 0.8 + i * 2.1)), w = t * 13 + i * 1.7; if (to.lengthSq() < 9) post.put(from, -0.6 * to.y / max(0.1, hypot(to.x, to.z)), atan2(to.x, to.z), -0.25 * cos(t * 0.4 + i * 2), 1.35, 0.1 + 0.55 * beat * sin(w), 0.34 * beat * sin(w - 1) - 0.06); } post.done(); });
   }
   // The front of the pub on the London side. Most people's eyes slide from the big bookshop to the record shop.
   let front; function inn(p) {
@@ -245,9 +254,9 @@ export function alley(audioCalls) {
       const k = (ALLEY.z - ray.origin.z) / ray.direction.z; if (!(k > 0)) return false; const u = ray.origin.x + k * ray.direction.x - ALLEY.x, y = ray.origin.y + k * ray.direction.y - ALLEY.y;
       return abs(u) < YARD.half && y > 0 && y < 3.7 && wall.strike(u, y);
     },
-    strike: (p) => p.z > BEYOND && p.z > ALLEY.z && !!wall?.strike(1, 1.46),
+    strike: (p) => inAlley(p.z) && p.z > ALLEY.z && !!wall?.strike(1, 1.46),
     update(dt, p, say) {
-      const here = p.z > BEYOND; inn(p); const pub = roomAt(p.x, p.y, p.z)?.diagon; if (pub || here || (p.z > LINE_END && p.z < BEYOND && hypot(p.x - PUB.x, p.z - PUB.z) < 45)) summon(); if (pub) folk?.warm();
+      const here = inAlley(p.z); inn(p); const pub = roomAt(p.x, p.y, p.z)?.diagon; if (pub || here || (p.z > LINE_END && p.z < BEYOND && hypot(p.x - PUB.x, p.z - PUB.z) < 45)) summon(); if (pub) folk?.warm();
       // The first of it is made while the visitor is still in the pub. Whoever is in the yard already waits for nothing.
       if (!ready && (here || pub)) { if (here) { while (made < 2) next(); } next(); }
       root.visible = here; if (!here) { if (wall?.state === 2) wall.update(dt, 99, false); else if (wall?.state === 3) wall.update(dt, 99, false); was = false; return; }
