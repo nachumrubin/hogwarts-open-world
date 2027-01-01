@@ -11,6 +11,8 @@ import { leaves } from "../nature";
 import { villageKit } from "./VillageKit";
 import { villageAir } from "./VillageAir";
 import { villagers } from "./Villagers";
+import { errands, choppingBlock } from "../Errands";
+import { loadVillagers } from "../students";
 import { LIGHT, villageEvening } from "./VillageEvening";
 import { assignTrades, shopWindows } from "./ShopWindows";
 import { shopNames } from "./ShopNames";
@@ -143,6 +145,16 @@ function crossings(kit) {
     }
   }
 }
+// In the yard somebody splits the winter's logs by day: three strokes, and the log falls in two.
+function woodcutter() {
+  const root = new T.Group(), x = yard.x + 2.6, z = yard.z - 2.2, yaw = 0.5, bx = x + 0.95 * sin(yaw), bz = z + 0.95 * cos(yaw); root.name = "Woodcutter"; scene.add(root);
+  const split = choppingBlock(root, bx, height(bx, bz), bz, yaw); block(bx, bz, 0.6, 0.6, height(bx, bz) - 0.5, 1.2);
+  let apart = 0;
+  const work = errands(root, [{ x, y: height(x, z), z, yaw, far: 45, make: () => loadVillagers().then((create) => create(4, { house: "Gryffindor" })), open: (p) => p.hour > 7 && p.hour < 18.5, does: [["Chop", 0.967 * 4], ["Gather", 2.5], ["Idle", 1.2], ["Chop", 0.967 * 3], ["Gather", 2.5], ["Fold", 6]],
+    each: (clip, u, dt) => { const on = clip === "Chop" ? u > 0.967 * 2.5 : clip === "Gather" && u < 1.2; apart = on ? min(1, apart + dt * 3.2) : clip === "Gather" || clip === "Chop" ? 0 : apart; split(apart, clip !== "Chop"); } }]);
+  return (dt, p) => { const near = hypot(p.x - x, p.z - z) < 160; root.visible = near; if (near) work(dt, p); };
+}
+
 // One length of parapet, following the lie of the ground.
 function wall(kit, x, z, yaw, size = 1, clear = 0) {
   const half = 2 * size, ax = x - cos(yaw) * half, az = z + sin(yaw) * half, bx = x + cos(yaw) * half, bz = z - sin(yaw) * half;
@@ -335,7 +347,7 @@ export function village(renderer) {
     const p = brook[floor((i / 34) * brook.length)], off = i % 3 ? 5 : 22 * sin(i * 2.4);
     return { x: p.x + off, y: p.y + 2.2 + (i % 4) * 0.5, z: p.z + 6 * sin(i * 1.7), phase: (i * 0.618) % 1, trait: [17 + 9 * ((i * 0.37) % 1), 0.1 + 0.05 * (i % 3), 0, 0] };
   });
-  const air = villageAir(chimneys, glows, mists), people = villagers(seats, doors), beasts = villageLife(tops), windows = shopWindows(lots.filter((l) => l.trade)), peaks = highlands(), evening = villageEvening(air.halo);
+  const air = villageAir(chimneys, glows, mists), people = villagers(seats, doors), splitting = woodcutter(), beasts = villageLife(tops), windows = shopWindows(lots.filter((l) => l.trade)), peaks = highlands(), evening = villageEvening(air.halo);
   const sweet = lots.find((l) => l.trade === "sweets"), [cx, cz] = inPlot(sweet, -2.1 * (sweet.flip ? -1 : 1), sweet.d / 2 + 1.5), left = leftAbout({ x: cx, z: cz, yaw: sweet.yaw });
   shopNames();
   // The models arrive after the first picture is on the screen.
@@ -353,7 +365,7 @@ export function village(renderer) {
       lampPower.value = burning();
       kit.update(distance);
       air(distance);
-      people(dt, p, t);
+      people(dt, p, t); splitting(dt, p);
       beasts.update(dt, p, speed);
       windows.update(dt, p);
       evening.update(dt, p, distance);

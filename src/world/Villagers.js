@@ -5,6 +5,7 @@ import { scene } from "../kit";
 import { seeded, range, hypot, max, sin, cos, PI, ground, smooth } from "../land";
 import { loadVillagers, folkOf, voiceOf } from "../students";
 import { speak } from "../voices";
+import { listening } from "../moves";
 import { approved } from "./approved";
 import { walk, square, yard } from "./VillageLand";
 
@@ -80,7 +81,9 @@ export function villagers(seats, doors) {
       if (person.create && !person.student && !admitted) {
         admitted++;
         person.student = person.create(id, style, false);
-        person.student.habit = now.seated ? (id % 3 ? null : "read") : id % 4 === 3 || id % 7 === 2 ? "books" : null;
+        // Every fifth of those who walk about is carrying something home.
+        person.load = !now.seated && now.pace && id % 5 === 0;
+        person.student.habit = person.load ? null : now.seated ? (id % 3 ? null : "read") : id % 4 === 3 || id % 7 === 2 ? "books" : null;
         group.add(person.student.actor);
         person.student.pose(0, false, false, 0, 1, "Idle");
         // They are taught to sit 0.455 m high. The inn's benches are a hair lower.
@@ -95,7 +98,10 @@ export function villagers(seats, doors) {
       group.rotation.y = spot.yaw;
       const chat = (t + id * 5) % 17 < 8 || t < (person.says ?? 0);
       if (d < 12 && !now.moving) close.push(person);
-      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, now.seated ? (chat ? "Sit talk" : "Sit") : now.clip === "Idle" && chat ? "Talk" : now.clip);
+      // After dark some of them bring a lantern.
+      const lamp = now.pace && !person.load && id % 3 === 1 && (p.hour < 6.7 || p.hour > 18.3);
+      const clip = now.seated ? (chat ? "Sit talk" : "Sit") : person.load ? (now.moving ? "Carry" : "Hold") : lamp ? (now.moving ? "Lantern walk" : "Lantern") : now.clip === "Idle" ? (chat ? "Talk" : listening(t, id)) : now.clip;
+      person.student.pose(dt, now.moving, false, t + id, now.pace ?? 1, clip);
     }
     // A few words from whoever is nearest, one at a time.
     if (close.length && t > word) {

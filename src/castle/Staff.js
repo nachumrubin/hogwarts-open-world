@@ -137,7 +137,7 @@ export function post(room, id, { x, y, z, yaw, sit = 0, reach = 3.6, teach = 0 }
     turn -= 2 * PI * Math.round(turn / (2 * PI));
     face += turn * (1 - exp(-min(0.1, dt) * (moving ? 5 : 3)));
     person.actor.rotation.y = face;
-    person.pose(dt, moving, !near && !teach, t, moving ? 0.72 : 1, moving ? "Walk" : near || teach ? (talking ? "Talk" : "Idle") : talking ? "Talk" : undefined);
+    person.pose(dt, moving, !near && !teach, t, moving ? 0.72 : 1, moving ? "Formal" : near || teach ? (talking ? "Talk" : "Idle") : talking ? "Talk" : !who.rests && !person.habit && (t + z) % 37 < 20 ? "Fold" : undefined);
     // Some show as well as tell.
     if (teach && !moving && who.shows) apply(person, work(who.shows, 3, t, false), dt);
   });

@@ -11,6 +11,7 @@ import { drawn } from "./placing";
 import { robe, gaits } from "./player/Student";
 import { eyeMaterial, face } from "./face";
 import { hands } from "./handheld";
+import { MOVES, fit, loadMoves } from "./moves";
 import { enlist, under } from "./bewitched";
 import { lumen } from "./lumen";
 
@@ -124,6 +125,7 @@ const stick = new T.CylinderGeometry(0.004, 0.0075, 0.32, 7), wood = new T.MeshS
 // For src/world/Throng.js, which draws many of one person at once.
 export const bodies = new Map();
 function prepare({ scene: model, animations }, id) {
+  loadMoves();
   const materials = new Map(), build = { ...BUILD, ...model.userData.look };
   let material;
   model.traverse((o) => { if (o.isSkinnedMesh) { material = o.material; for (const t of [material.map, material.normalMap]) t.anisotropy = 8; } });
@@ -178,6 +180,12 @@ function prepare({ scene: model, animations }, id) {
       for (const k of own.tracks) if (k.name === "Hips.position") { k.values = k.values.slice(); for (let i = 1; i < k.values.length; i += 3) k.values[i] *= bones.Hips.position.y / 0.929; }
       return (acts.Run = mixer.clipAction(own));
     }
+    // One of the movements everybody shares, when it is first asked for.
+    function shared(name) {
+      const clip = fit(id, name, model, animations); if (!clip) return null;
+      const act = mixer.clipAction(clip); if (MOVES[name].once) { act.setLoop(T.LoopOnce); act.clampWhenFinished = true; }
+      return (acts[name] = act);
+    }
     let playing, slack = 0, owed = 0, turn = number, away = 0;
     const ahead = new T.Vector3();
     // The shape for this distance, and the face. Returns the distance.
@@ -224,23 +232,24 @@ function prepare({ scene: model, animations }, id) {
         if (playing && ++turn % every && owed < 0.2 && !self.hex) { actor.still = drawn.n; return; }
         dt = owed; owed = 0;
         const moment = (t + number * 7.7) % 36;
-        const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? (name === "Run" ? running() : acts.Idle);
+        const name = override ?? (moving ? "Walk" : gathering && moment < 2.8 ? "Wave wand" : !gathering && moment < 3.4 ? "Greet" : "Idle"), act = acts[name] ?? (name === "Run" ? running() : shared(name) ?? (moving ? acts.Walk : acts.Idle)), own = act === acts[name] ? MOVES[name] : null;
         self.sits = name.startsWith("Sit");
         if (act !== playing) {
           act.reset().play();
           if (playing) act.crossFadeFrom(playing, 0.3);
           const long = act.getClip().duration;
-          act.time = name === "Greet" || name === "Wave wand" ? Math.min(long, moment) % long : (number * 0.53) % long;
+          act.time = own?.begin ? 0 : name === "Greet" || name === "Wave wand" ? Math.min(long, moment) % long : (number * 0.53) % long;
           playing = act;
         }
         act.timeScale = name === "Run" ? (pace * act.getClip().duration) / (5.02 * look.scale * 0.95) : moving ? pace / (speed * look.scale) : 1;
-        wand.visible = name === "Wave wand" || held > 0.3;
+        wand.visible = name === "Wave wand" || name === "Cast" || held > 0.3;
         mixer.update(dt);
         holding.hide();
         if (self.hex) {
           if (self.slump) { for (const b of ["Spine2", "Chest"]) bones[b].quaternion.multiply(turned.setFromAxisAngle(across, 0.36 * self.slump)); self.nod(0.8 * self.slump); }
           if (self.startle > 0.02) for (const s of [-1, 1]) self.reach(s, s * 0.34, self.sits ? 1.2 : 1.55, 0.3, self.startle, -0.4);
-        } else if (self.habit && away < 22) holding.show(self.habit, name, t, self.reach, self.nod);
+        } else if (own?.prop) { if (own.lift) self.reach(-1, -0.06 + 0.12 * Math.sin(t * 0.9), own.lift + 0.03 * Math.sin(t * 2.1), 0.42, act.getEffectiveWeight()); if (away < 70) holding.carry(own.prop); }
+        else if (self.habit && away < 22 && !own?.hands) holding.show(self.habit, name, t, self.reach, self.nod);
         const d = show(dt, t, name === "Talk" || name === "Sit talk" || name === "Wave wand" && moment > 0.9 && moment < 2);
         // Seated, the clip itself lays the robe over the knees.
         if (name.startsWith("Sit")) return;

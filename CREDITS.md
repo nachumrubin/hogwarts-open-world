@@ -98,6 +98,7 @@ Most of the people, buildings, furniture and magical creatures are my own models
 | --- | --- | --- |
 | Ground, rock, bark, stone and wood textures, the sky, and some trees, plants and rocks | [Poly Haven](https://polyhaven.com) | CC0 |
 | Walking, running and swimming | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) by Quaternius | CC0 |
+| Folded arms, carrying, lanterns, planting, watering, chopping, leaning on a rail, falling and getting up | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) and [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary2.html) by Quaternius | CC0 |
 | Voices | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad. The lines were written for the game, and no real person's voice was copied | Apache 2.0 |
 | The lake's water, caustics and kelp, adapted | [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura | MIT |
 | 3D engine | [Three.js](https://threejs.org) | MIT |

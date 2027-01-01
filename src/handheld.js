@@ -60,12 +60,41 @@ export const plume = () => once("plume", () => {
 });
 const feather = [0xf4eee0, 0xb9c6d2, 0x6d5138, 0xa83a34].map((color) => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, color }));
 
+// A brown paper parcel, an axe, a watering can and a lantern, each with its origin where it is held.
+const TIN = new T.Color(0x7d8a86), IRON_ = new T.Color(0x2a2a2c), STEEL = new T.Color(0x9aa0a4), ASH = new T.Color(0x8a6238), BROWN = new T.Color(0xb08a5c), STRING = new T.Color(0xe8dcc0), FLAME = new T.Color(1, 0.72, 0.3);
+const WRAPS = [0xb08a5c, 0x9a7a52, 0x8a3a34, 0x3c5a4a, 0x46506a].map((c) => new T.Color(c));
+const tools = {
+  parcel: (n) => once("parcel" + (n % 5), () => shape((quad, box) => {
+    const c = WRAPS[n % 5], w = 0.15, h = 0.1 + 0.02 * (n % 3), d = 0.115; box(c, -w, w, 0, 2 * h, -d, d);
+    for (const [a, b] of [[0.012, d + 0.002], [w + 0.002, 0.012]]) box(STRING, -a, a, -0.001, 2 * h + 0.003, -b, b);
+    if (n % 2) { const y = 2 * h; box(WRAPS[(n + 2) % 5], -0.1, 0.08, y, y + 0.1, -0.08, 0.07); box(STRING, -0.016, -0.004, y, y + 0.103, -0.082, 0.072); }
+  })),
+  // Along x, the head at the far end.
+  axe: () => once("axe", () => shape((quad, box) => { box(ASH, -0.1, 0.56, -0.014, 0.014, -0.02, 0.02); box(IRON_, 0.47, 0.55, -0.022, 0.022, -0.03, 0.04); quad(STEEL, [0.47, 0.02, 0.04], [0.55, 0.02, 0.04], [0.58, 0, 0.16], [0.44, 0, 0.16]); quad(STEEL, [0.55, -0.02, 0.04], [0.47, -0.02, 0.04], [0.44, 0, 0.16], [0.58, 0, 0.16]); })),
+  // Its handle on top, the spout forward.
+  can: () => once("can", () => shape((quad, box) => {
+    const N = 10, y0 = -0.27, y1 = -0.07, r = 0.085;
+    for (let i = 0; i < N; i++) { const a = (i / N) * 2 * PI, b = ((i + 1) / N) * 2 * PI, k = TIN.clone().multiplyScalar(0.8 + 0.25 * cos(a)); quad(k, [r * sin(a), y0, r * cos(a)], [r * sin(b), y0, r * cos(b)], [r * sin(b) * 0.9, y1, r * cos(b) * 0.9], [r * sin(a) * 0.9, y1, r * cos(a) * 0.9]); quad(k, [0, y1, 0], [0, y1, 0], [r * sin(a) * 0.9, y1, r * cos(a) * 0.9], [r * sin(b) * 0.9, y1, r * cos(b) * 0.9]); }
+    box(TIN, -0.012, 0.012, -0.012, 0.012, -0.08, 0.08); for (const z of [-0.08, 0.07]) box(TIN, -0.01, 0.01, y1 - 0.01, 0.01, z, z + 0.012);
+    for (const x of [-0.014, 0.014]) quad(TIN, [x, -0.23, 0.07], [x, -0.19, 0.07], [x, -0.06, 0.26], [x, -0.09, 0.26]); quad(TIN, [-0.014, -0.19, 0.07], [0.014, -0.19, 0.07], [0.014, -0.06, 0.26], [-0.014, -0.06, 0.26]); box(TIN, -0.035, 0.035, -0.1, -0.04, 0.25, 0.275);
+  })),
+  lantern: () => once("lantern", () => shape((quad, box) => {
+    for (const s of [-1, 1]) { box(IRON_, s * 0.045 - 0.003, s * 0.045 + 0.003, -0.1, 0, -0.003, 0.003); for (const z of [-1, 1]) box(IRON_, s * 0.05 - 0.005, s * 0.05 + 0.005, -0.27, -0.12, z * 0.05 - 0.005, z * 0.05 + 0.005); }
+    box(IRON_, -0.048, 0.048, -0.004, 0.004, -0.004, 0.004); box(IRON_, -0.065, 0.065, -0.285, -0.265, -0.065, 0.065); box(IRON_, -0.065, 0.065, -0.125, -0.11, -0.065, 0.065); box(IRON_, -0.035, 0.035, -0.11, -0.085, -0.035, 0.035);
+    box(FLAME, -0.038, 0.038, -0.262, -0.13, -0.038, 0.038);
+  })),
+};
+// The flame gives no light of its own, for the sake of phones, but it is bright.
+const lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+
+export function axe() { const o = new T.Mesh(tools.axe(), paper); o.castShadow = true; return o; }
+
 // What one person has in their hands. Everything is placed in their own space, and the hands put to it.
 export function hands(number, body, bones) {
-  const own = {}, v = new T.Vector3(), n = abs(number);
+  const own = {}, grip = new T.Vector3(), blade = new T.Vector3(), away_ = new T.Vector3(), along = new T.Vector3(1, 0, 0), up_ = new T.Vector3(0, 1, 0), v = new T.Vector3(), n = abs(number);
   const get = (kind) => {
     if (!own[kind]) {
-      const o = own[kind] = new T.Mesh(kind === "pile" ? pile(n) : kind === "open" ? spread(n) : plume(), kind === "quill" ? feather[n % 4] : paper);
+      const o = own[kind] = new T.Mesh(tools[kind] ? tools[kind](n) : kind === "pile" ? pile(n) : kind === "open" ? spread(n) : plume(), kind === "quill" ? feather[n % 4] : kind === "lantern" ? lit : paper);
       o.name = "Held " + kind; o.castShadow = true; o.layers.mask = body.parent.children[0].layers.mask;
       body.traverse((q) => { if (q.isSkinnedMesh) o.layers.mask = q.layers.mask; }); body.add(o);
     }
@@ -94,6 +123,15 @@ export function hands(number, body, bones) {
         const o = get("pile"), y = v.y - 0.02; o.position.set(v.x + 0.075, y, v.z + 0.135); o.rotation.set(-0.1, 0.16, -0.1);
         reach(1, v.x + 0.0, y - 0.045, v.z + 0.215, 1);
       }
+    },
+    // A tool or a load, wherever the clip has put the hands.
+    carry(kind) {
+      const o = get(kind); body.updateWorldMatrix(true, false);
+      const spot = (name, out) => { bones[name].updateWorldMatrix(true, false); return body.worldToLocal(out.setFromMatrixPosition(bones[name].matrixWorld)); };
+      spot("FingersR", o.position);
+      if (kind === "parcel") { spot("FingersL", v); const wide = v.distanceTo(o.position); o.position.add(v).multiplyScalar(0.5); o.position.y += 0.02; o.scale.setScalar(max(0.8, min(1.3, wide / 0.3))); }
+      else if (kind === "axe") { spot("FingersL", v).sub(o.position); spot("TipsR", grip).sub(o.position).normalize(); o.position.addScaledVector(grip, 0.03); spot("HandR", blade); spot("ForearmR", away_); blade.sub(away_).normalize(); o.quaternion.setFromUnitVectors(along, blade.addScaledVector(up_, max(-0.75, min(0.9, (o.position.y - 1.32) * 2.6))).normalize()); }
+      else { o.position.y -= 0.02; o.rotation.set(kind === "can" ? 0.5 : 0, 0, 0); }
     },
     // The quill, wherever the writing hand is just now.
     quill(t) {

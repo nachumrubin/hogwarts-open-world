@@ -32,7 +32,10 @@ import { shops, shopDoors } from "./Shops";
 import { alleyShops, alleyDoors } from "./AlleyShops";
 import { vaultRooms, vaultDoors, cartRide } from "./Vaults";
 import { burrowRooms, burrowDoors } from "./BurrowRooms";
-import { growGreenhouses } from "./Greenhouses";
+import { growGreenhouses, houses } from "./Greenhouses";
+import { GROUND } from "./Frame";
+import { errands } from "../Errands";
+import { loadPeople } from "../students";
 import { mandrakes } from "./Mandrakes";
 
 export { carry, stepThrough, hurry, cartRide };
@@ -44,6 +47,13 @@ export function hogwarts() {
   outer.on = false;
   scene.add(shell.group);
   const greenery = growGreenhouses(), repotting = mandrakes();
+  const pupil = (number, house) => () => loadPeople().then((create) => create(number, { house }));
+  // Between lessons somebody has to do the watering.
+  const lessons = (p) => p.hour > 7.5 && p.hour < 19, garden = new T.Group(); garden.name = "Greenhouse duty"; scene.add(garden);
+  const watering = errands(garden, [
+    [houses[0], -2.6, 1, "Hufflepuff", [["Pour", 11.4], ["Handle", 4], ["Fold", 5]]], [houses[0], 2.7, -1, "Ravenclaw", [["Take", 0.83], ["Handle", 6], ["Plant", 5.54], ["Idle", 3]]],
+    [houses[1], 1.4, 1, "Gryffindor", [["Pour", 15.2], ["Idle", 4]]], [houses[1], -4, -1, "Slytherin", [["Handle", 4], ["Take", 0.83], ["Plant", 2.77], ["Yes", 2.5]]],
+  ].map(([h, u, s, house, does], i) => ({ x: h.x + u, y: GROUND + 0.06, z: h.z + s * 1.5, yaw: s > 0 ? 0 : Math.PI, far: phone ? 24 : 40, does, make: pupil(1210 + i * 7, house), open: lessons })));
   const bank = vaultRooms(), alleys = alleyShops(), weasleys = burrowRooms();
   const all = [entranceHall(), greatHall(), grandStaircase(hang), corridor(hang, portrait), commonRoom(hang), spiralRoom("Boys"), spiralRoom("Girls"), dormitory(), libraryHall(hang), ...classrooms(hang), ...undercroft(hang), geodeRoom(hang), burrow(), shackRoom(), ...shops(), ...alleys, ...bank, weasleys, orchardCellar(hang), potions(hang), orreryLoft(hang), forbidden(), ...trials(), mirrorRoom()], byName = new Map(all.map((r) => [r.name, r]));
   const well = byName.get("Grand Staircase"), hall = byName.get("Entrance Hall"), under = byName.get("Undercroft");
@@ -72,6 +82,10 @@ export function hogwarts() {
   }
   const admit = (o) => o.traverse((c) => c.layers.enable(INDOORS));
   for (const r of all) { r.admit = admit; seat(r, admit); }
+  // There is always somebody at the rails, to see where the stairs will go.
+  let watchers; const rails = [[2, 1, 4.6, "Gryffindor", "Lean"], [3, -1, -4.5, "Ravenclaw", "Lean"], [4, 1, -6.4, "Hufflepuff", "Call"], [4, 1, -7.6, "Gryffindor", "Fold"], [5, -1, 5.2, "Slytherin", "Lean"], [6, 1, 2.2, "Ravenclaw", "Call"]].slice(0, phone ? 4 : 6)
+    .map(([n, s, v, house, does], i) => ({ x: GS.x + s * (GS.well + 0.42), y: level(n), z: GS.z + v, yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2, far: phone ? 26 : 40, does: does === "Call" ? [["Lean", 11], ["Call", 2.5], ["Lean", 6]] : does === "Fold" ? [["Fold", 8], ["Yes", 2.5], ["Talk", 6]] : [["Lean", 30], ["Idle", 4]], make: pupil(1260 + i * 11, house) }));
+  well.updates.push((dt, p) => { watchers ??= errands(well.group, rails, admit); watchers(dt, p); });
   highTable(byName.get("Great Hall"));
   ways(byName.get("Shack"));
   shopDoors(); alleyDoors(); vaultDoors(bank); burrowDoors(weasleys, all);
@@ -125,7 +139,7 @@ export function hogwarts() {
       // The rooms behind the shop doors lie beside the castle, but whoever is in one has no use for its furniture.
       if (roomAt(p.x, p.y, p.z)?.shop) { if (!stoned) { stoned = true; fetchStone(); } }
       else if (away < 420) { loadPictures(); if (!fetched) { fetched = true; fetchStone(); fetchFurniture(); } }
-      swing(clock.value); greenery(); repotting(dt, p, say);
+      swing(clock.value); greenery(); repotting(dt, p, say); watering(dt, p);
       viewer.value.set(p.x, p.y, p.z);
       room = roomAt(p.x, p.y, p.z) ?? null;
       if (room) open(room);
