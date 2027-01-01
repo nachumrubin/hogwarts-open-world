@@ -1,5 +1,4 @@
 import { buckbeak } from "./world/Buckbeak";
-import { firCrown } from "./nature";
 import * as T from "three";
 import { group, model, sweep, oval, line, shade, halo, V } from "./sculpt";
 import { creature, onFoot } from "./creatures";

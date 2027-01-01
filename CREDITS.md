@@ -22,6 +22,7 @@ Harry Potter, Hogwarts, Hogsmeade and all related names, characters and places w
 | [RABBIT - Realistic 3D Model (DEMO FREE)](https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-d70284ea0d7644988bdcd327c3ffb59a) | WildMesh 3D | CC BY-NC 4.0 |
 | [Black Dragon with Idle Animation](https://sketchfab.com/3d-models/black-dragon-with-idle-animation-fb0053a2e59b43868e934c239bf4eb36) | 3DHaupt | CC BY-NC 4.0 |
 | [Hagrid's hut](https://sketchfab.com/3d-models/hagrids-hut-915ea9ebeda44e08b3f9957e31b66b85) | Katydid | [Sketchfab Standard](https://sketchfab.com/licenses) |
+| Trees of the hills, the birch glades and the island (oak, lime, birch, spruce, fir, pine) | generated with [Free Tree](https://freetreegenerator.com) | [Free Tree Output License 1.0](https://freetreegenerator.com/?legal=terms) |
 | Feral Werewolf in Tattered Clothes | bravedrifter872 (Meshy Community) | CC0 |
 | Candy floss cart with lollipop jars | NightFoundry (Meshy Community) | CC0 |
 | Vintage Train Passenger Bench | cobaltcanyon (Meshy Community) | CC0 |

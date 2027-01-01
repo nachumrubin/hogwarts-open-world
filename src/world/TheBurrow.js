@@ -7,6 +7,7 @@ import { barriers, block, clock, day, flush, lampPower, plain, plane, scene, art
 import { burning } from "../air";
 import { rand, range, seeded, pick } from "../land";
 import { oakCrown, meadowGrass } from "../nature";
+import { hill } from "./HillTrees";
 import { Mason } from "../castle/Mason";
 import { fetchModel } from "../castle/Served";
 import { member } from "../castle/Staff";
@@ -119,7 +120,7 @@ function crowns(root) {
   for (let i = 0; i < 9; i++) { const q = i * 2.4, r = i ? range(1.4, 3.4) : 0; put(sin(q) * r, 19.4 + range(-1, 1.6), -3.6 + cos(q) * r, range(3.2, 4.4)); }
   for (const [u, y, v, n, s] of [[-5.3, 9.5, 5.4, 6, 1.7], [5.9, 11, -1.9, 6, 2], [-7.6, 8.5, 1.4, 0, 2]]) for (let i = 0; i < n; i++) put(u + range(-0.9, 0.9), y + range(-0.5, 0.9), v + range(-0.9, 0.9), s * range(0.8, 1.25));
   const o = new T.InstancedMesh(geo, oakCrown, list.length), tint = new T.Color(); list.forEach(([u, y, v, s], i) => { at.position.set(X(u), HOME.y + y, Z(v)); at.rotation.set(range(-0.4, 0.4), rand() * 6.3, range(-0.4, 0.4)); at.scale.setScalar(s); at.updateMatrix(); o.setMatrixAt(i, at.matrix); o.setColorAt(i, tint.set(pick(leaf)).multiplyScalar(range(0.85, 1.2))); });
-  o.castShadow = o.receiveShadow = true; o.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: oakCrown.map, alphaTest: oakCrown.alphaTest, side: T.DoubleSide }); o.computeBoundingSphere(); root.add(o);
+  o.castShadow = o.receiveShadow = true; o.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: oakCrown.map, alphaTest: oakCrown.alphaTest, side: T.DoubleSide }); oakCrown.userData.shade(o.customDepthMaterial); o.computeBoundingSphere(); root.add(o);
 }
 
 // ---- The garden --------------------------------------------------------------
@@ -177,9 +178,9 @@ function grass(root) {
   for (const c of cells) for (const [g, list] of [[geo, c.filter((_, i) => i % 5)], [wild, c.filter((_, i) => i % 5 === 0)]]) if (list.length) { const o = new T.InstancedMesh(g, mat, list.length); o.name = "Grass"; list.forEach(([u, v], i) => { const near = v > -6 && v < 36 && abs(u) < 26, k = range(0.7, 1.25) * (near ? 0.66 : 1.05); at.position.set(X(u), Y(u, v) - 0.02, Z(v)); at.rotation.y = rand() * 6; at.scale.set(k, k * range(0.8, 1.35), k); at.updateMatrix(); o.setMatrixAt(i, at.matrix); o.setColorAt(i, tint.setRGB(range(0.85, 1.15), range(0.9, 1.15), range(0.75, 1))); }); o.receiveShadow = true; o.computeBoundingSphere(); root.add(o); }
 }
 function countryside() {
-  const OAK = [0x8f9a45, 0xa3963c, 0x77883c, 0x6d8040], tree = (u, v, h) => { const y = Y(u, v); plane(oakCrown, pick(OAK), X(u), y + h * 0.5 - 0.3, Z(v), h * 0.84, h, rand() * PI); plane(oakCrown, pick(OAK), X(u), y + h * 0.5 - 0.3, Z(v), h * 0.84, h, rand() * PI); };
+  const OAK = [0x8f9a45, 0xa3963c, 0x77883c, 0x6d8040], tree = (u, v, h) => { const y = Y(u, v); const c = pick(OAK), q = rand() * PI; pick(OAK); rand(); const tint = hill({ x: X(u), y: y - 0.3, z: Z(v) }, h, false, false, q, c); for (const k of [0, 1.57]) plane(oakCrown, tint, X(u), y + h * 0.5 - 0.3, Z(v), h * 0.96, h, q + k); };
   // Hedges between the fields, with a tree in them now and then.
-  const hedge = (u, v, du, dv, n) => { for (let i = 0; i < n; i++) { const a = u + du * i, b = v + dv * i; if (hypot(a, b) < 60 || abs(b - lane(a)) < 4 || rand() < 0.04) continue; for (let k = 0; k < 2; k++) plane(oakCrown, pick([0x5f7a34, 0x6d8040, 0x77883c]), X(a) + range(-0.5, 0.5), Y(a, b) + 0.9, Z(b) + range(-0.5, 0.5), 4.4, 3, k * 1.5 + rand()); if (rand() < 0.13) tree(a, b, range(8, 14)); } };
+  const hedge = (u, v, du, dv, n) => { for (let i = 0; i < n; i++) { const a = u + du * i, b = v + dv * i; if (hypot(a, b) < 60 || abs(b - lane(a)) < 4 || rand() < 0.04) continue; for (let k = 0; k < 2; k++) plane(oakCrown, pick([0x5f7a34, 0x6d8040, 0x77883c]), X(a) + range(-0.5, 0.5), Y(a, b) - 0.25, Z(b) + range(-0.5, 0.5), 4.4, 5.3, k * 1.5 + rand()); if (rand() < 0.13) tree(a, b, range(8, 14)); } };
   for (let k = -4; k <= 4; k++) { hedge(-300, k * 58 - 4, 3.1, 0, 195); hedge(k * 74 - 6, -270, 0, 3.1, 175); }
   for (let i = 0; i < 90; i++) { const a = rand() * 6.283, r = range(240, 420); tree(sin(a) * r, cos(a) * r, range(9, 16)); } for (const [u, v, h] of [[-42, 30, 11], [-48, 8, 13], [48, 34, 12], [44, 8, 10], [-14, -34, 13], [3, -44, 14], [-46, -32, 12], [14, 62, 12], [-22, 58, 13], [54, -44, 13]]) { tree(u, v, h); block(X(u), Z(v), 0.7, 0.7, Y(u, v) - 1, 5); }
   for (let i = 0; i < 90; i++) { const u = range(-60, 60), v = lane(u) + (i % 2 ? 1 : -1) * range(2.6, 4.4); if (abs(u - path(38)) < 3) continue; plane(meadowGrass, pick([0x8a9448, 0x96994b]), X(u), Y(u, v) + 0.4, Z(v), 1.7, 0.9, rand() * PI); }

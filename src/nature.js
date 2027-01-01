@@ -1,3 +1,4 @@
+import { pictures } from "./world/HillTrees";
 import { sirensRest } from "./world/SirensRest";
 import {populate} from "./world/WorldPopulator";
 import * as T from "three";
@@ -8,6 +9,7 @@ import {
   clock,
 } from "./kit";
 import {
+  skip,
   rand,
   range,
   pick,
@@ -40,6 +42,7 @@ function foliage(map, wind = 0.06) {
   m.customProgramCacheKey = () => String(wind);
   return m;
 }
+// Painted trees: still the small firs of the village, and the model workshop's.
 export function leaves(pine) {
   const m = foliage(
     paint(640, 1024, (g) => {
@@ -183,8 +186,12 @@ export function boulder(x, y, z, w, h, d) {
 }
 export let firCrown, oakCrown, meadowGrass, heath;
 export function nature() {
-  const fir = leaves(true),
-    oak = leaves(false),
+  const fir = pictures(true),
+    oak = pictures(false);
+  // The trees were once painted here, a stroke at a time, by chance. Everything planted after
+  // them stands where it does because of those chances, so they are still used up.
+  skip(1613599);
+  const
     blade = grass(false),
     heather = grass(true);
   firCrown = fir; oakCrown = oak; meadowGrass = blade; heath = heather;

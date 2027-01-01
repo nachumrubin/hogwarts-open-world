@@ -109,6 +109,20 @@ const LEAF = `#include <color_fragment>
  vec3 green_=mix(vec3(.17,.30,.085),vec3(.25,.34,.1),fract(vColor.r*37.));
  green_=mix(green_,vec3(.31,.5,.12),yearly.w*.8);
  diffuseColor.rgb=mix(bright_*vec3(.62,.52,.42),bright_*mix(green_,vColor.rgb,yearly.z),leafy_);`;
+// The trees of the hills (world/HillTrees.js). Their pictures say where there is wood and where
+// leaves, and how bright each is, and the models keep no colour of their own either.
+const TURNED = `vec3 green_=mix(vec3(.17,.30,.085),vec3(.25,.34,.1),fract(vColor.r*37.));
+ green_=mix(mix(green_,vec3(.31,.5,.12),yearly.w*.8),vColor.rgb,yearly.z);`;
+const PHOTO = (kind) => `vec3 c_=texture2D(map,vMapUv).rgb;
+ bool leaf_=c_.b>.34;${kind === "leaf" ? "if(hash_(floor(vMapUv*vec2(420.,170.)))>yearly.y)leaf_=false;" : ""}
+ if(!leaf_&&c_.g<.17)discard;
+ diffuseColor.a=1.;
+ if(leaf_){${kind === "leaf" ? TURNED : "vec3 green_=vColor.rgb*vec3(1.35,1.05,.58);"}diffuseColor.rgb=c_.r*c_.r*green_*${kind === "leaf" ? "2.1" : "1.5"};}
+ else{float w_=clamp((c_.g-.43)/.57,.36,1.);diffuseColor.rgb=w_*w_*${kind === "leaf" ? "(wood_>1.5?vec3(.8,.74,.66):vec3(.8,.7,.56))" : "(wood_>1.5?vec3(.9,.58,.4):vec3(.78,.62,.5))"};}`;
+const SPRAY = `if(vMapUv.y<.5&&vLeafy.y>yearly.y)discard;
+ ${TURNED}
+ if(vMapUv.y>.5){if(diffuseColor.a<.5)discard;green_=vColor.rgb*vec3(1.35,1.05,.58);}
+ diffuseColor.rgb=vLeafy.z>.5?vec3(.12,.09,.06):diffuseColor.rgb*vLeafy.x*green_*(vMapUv.y>.5?1.9:2.1);`;
 const OLD = `float old_=step(diffuseColor.b,diffuseColor.r*.97)*step(diffuseColor.r*1.1,diffuseColor.g);
  if(old_>.5&&hash_(floor(vMapUv*140.)+floor(hp.xz*.4))>.36+.64*yearly.y)discard;
  float dim_=dot(diffuseColor.rgb,vec3(.333)),kind_=hash_(floor(hp.xz/17.));
@@ -159,7 +173,9 @@ export function weathered(m, object) {
     apply(s) {
       s.uniforms.yearly = yearly; s.uniforms.seasonal = turf;
       let f = head + s.fragmentShader;
-      if (kind === "leaf") f = f.replace("#include <color_fragment>", LEAF);
+      if (m.userData.photographed) f = f.replace("#include <map_fragment>", "").replace("#include <color_fragment>", PHOTO(kind));
+      else if (kind === "spray") f = f.replace("#include <color_fragment>", SPRAY);
+      else if (kind === "leaf") f = f.replace("#include <color_fragment>", LEAF);
       if (kind === "old") f = f.replace("#include <map_fragment>", "#include <map_fragment>\n" + OLD);
       if (kind === "blade" || kind === "straw" || kind === "under") f = f.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb*=seasonal;");
       s.fragmentShader = f.replace(/#include <lights_(lambert|phong|physical)_fragment>/, (all) => FINAL(kind) + "\n" + all)

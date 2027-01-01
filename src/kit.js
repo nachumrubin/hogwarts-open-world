@@ -125,6 +125,7 @@ export function flush(shadow = true, parent = scene) {
         alphaTest: m.alphaTest,
         side: T.DoubleSide,
       });
+    if (o.customDepthMaterial) m.userData.shade?.(o.customDepthMaterial);
     o.matrixAutoUpdate = false;
     parent.add(o);
     if (parent !== scene) continue;

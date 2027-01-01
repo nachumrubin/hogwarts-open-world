@@ -33,6 +33,7 @@ export async function seededSlowly(value, breathe, job) {
 }
 export const rand = () =>
   (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+export const skip = (n) => { for (; n > 0; n--) seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; };
 export const range = (a, b) => mix(a, b, rand()),
   pick = (a) => a[floor(rand() * a.length)];
 const table = Float32Array.from({ length: 65536 }, () => rand() * 2 - 1);

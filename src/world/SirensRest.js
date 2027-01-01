@@ -3,6 +3,7 @@ import { add, flush, plain, rock, rod } from "../kit";
 import { cos, sin, height, range, seeded, tau, pick } from "../land";
 import { island } from "./layout";
 import { treeCards } from "./specimens";
+import { hill, WIDE } from "./HillTrees";
 
 export const perches = [
   { x: -4.3, z: -5.6, yaw: 0.5 },
@@ -55,8 +56,7 @@ export function sirensRest(oak, heather, blade, boulder) {
       const x = island.x + dx,
         z = island.z + dz,
         y = height(x, z) - 0.26;
-      rod(plain, 0x584438, x, y, z, x, y + h * 0.56, z, 0.23, 0.47);
-      treeCards(oak, 0xe6a262, x, y, z, h, h * 0.94, dx, 5);
+      treeCards(oak, hill({ x, y, z }, h, false, false, dx, 0xe6a262), x, y, z, h, h * WIDE.leafy, dx, 3);
     }
     for (let i = 0; i < 430; i++) {
       const x = island.x + range(-12, 12),

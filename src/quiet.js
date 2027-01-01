@@ -12,7 +12,7 @@ export const breathe = () => new Promise((go) => {
 });
 // Areas far from the start are made ready one after another, once the game is running, and
 // long before he can get to them.
-const order = ["wilds", "flora", "ancients", "grove", "hollow", "sanctuary"], done = new Set();
+const order = ["wilds", "flora", "hills", "ancients", "grove", "hollow", "sanctuary"], done = new Set();
 export const quiet = { on: false, since: 0 };
 export const early = (name) => quiet.on && clock.value - quiet.since > 2 && order.slice(0, order.indexOf(name)).every((n) => done.has(n));
 export const finished = (name) => done.add(name);
