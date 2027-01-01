@@ -1,6 +1,7 @@
 import * as T from "three";
 import { camera, clock, paint, glowTexture } from "./kit";
 import { dyeing, tints } from "./people";
+import { loadMoves } from "./moves";
 import { pictured } from "./light";
 import { rand, seeded, sin, cos, tau, mix } from "./land";
 
@@ -194,7 +195,9 @@ function poseStudent(create, n, house, variant, pixels) {
   const carrying = variant === 0;
   const right = [0, 1, 3, 5].includes(variant),
     left = [3, 4, 7].includes(variant);
-  pose(0, false, false, 8, 1, carrying ? "Wave wand" : "Idle");
+  pose(0, false, false, 8, 1, carrying ? "Wave wand" : variant === 2 ? "Shout" : variant === 6 ? "Fold" : "Idle");
+  // Halfway through a shout, with a hand to the mouth.
+  if (variant === 2) for (let i = 0; i < 4; i++) pose(0.25, false, false, 8, 1, "Shout");
   if (right) raise(actor, "R", variant === 3 ? 0.7 : 0.28, carrying);
   if (left) raise(actor, "L", variant === 4 ? 0.1 : 0.56, false);
   actor.updateMatrixWorld(true);
@@ -401,6 +404,7 @@ function simplify(parts) {
 // by now. They are fetched back beforehand.
 const kept = new Map(), CAST = [0, 1, 2, 5, 8, 9, 12, 10, 3, 4, 7, 8, 11, 13, 14, 15];
 export async function unpack(create) {
+  await loadMoves();
   const maps = new Set();
   for (const n of CAST) create(n, {}).actor.traverse((o) => { if (o.isSkinnedMesh) maps.add(o.material.map); });
   for (const map of maps) if (!kept.has(map)) kept.set(map, pixelsOf(await pictured(map)));

@@ -2,6 +2,7 @@ import { bogLayer, dressBank, updateGrove } from "./ThestralGrove";
 import {approved} from "./approved";
 import {treeCards,specimen} from "./specimens";
 import { Color } from "three";
+import { hill, WIDE } from "./HillTrees";
 import { plain, plane, rod, flush } from "../kit";
 import { height, rand, range, pick, noise, PI, seeded } from "../land";
 import { clearing } from "../refuges";
@@ -136,16 +137,17 @@ export function populate(fir, oak, blade, heather, boulder) {
             // Dead timber thins out raggedly where the bog meets the living forest.
             if (id === 4 && bog(x, z) < 0.3 + 0.3 * noise(x * 0.31, z * 0.31)) continue;
             const layer = id === 4 ? bogLayer(x, z, h) : undefined;
-            register({ x, z, y, h, r, type, layer });
-            const bark = id === 2 ? 0x9d9988 : id >= 4 ? 0x403936 : 0x493928;
-            rod(
+            const tree = { x, z, y, h, r, type, layer };
+            register(tree);
+            const bark = 0x403936;
+            if (id >= 4) rod(
               layer || plain,
               bark,
               x,
               y,
               z,
               x,
-              y + h * (id >= 4 ? 1 : 0.65),
+              y + h,
               z,
               r,
               0.27,
@@ -178,7 +180,7 @@ export function populate(fir, oak, blade, heather, boulder) {
               // The birches in the glades glow softly against the dark wood.
               const leaf = id === 2 && wood(x, z) > 0.25
                 ? new Color(c).lerp(new Color(0x6d6a3c), 0.42).multiplyScalar(0.8) : c;
-              treeCards(pine ? fir : oak, leaf, x, y, z, h, h * (pine ? .58 : .79), angle);
+              treeCards(pine ? fir : oak, hill(tree, h, pine, id === 2, angle, leaf), x, y, z, h, h * (pine ? WIDE.needled : WIDE.leafy), angle);
             }
           }
       }

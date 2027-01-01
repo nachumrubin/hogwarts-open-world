@@ -113,21 +113,23 @@ export const groundStart = `
  float wa=wander(uv*.043),wb=wander(uv.yx*.21+7.),wc=wander(uv*.9+3.);
  vec3 lie=inverseTransformDirection(vNormal,viewMatrix);
  float slope=abs(lie.y),rise=(a.r-.08)*9.,swell=0.;
+ // Where the snow lies deep nobody sees what is under it, so that is not read at all.
+ float open_=1.-yearly.x*smoothstep(.84,.94,slope)*smoothstep(1.,3.,wp.y)*smoothstep(3.,3.6,gd.x);
 `;
 // Open country: turf, bald heath and scree in place of a single grass.
 export const openCountry = `
  vec3 meadow=mix(base,a*vec3(1.02,1.78,2.7),laid);
- lay(meadow,rise,${LAWN},uv,.4,wb,vec3(.062,.075,.034),.3+.45*wa+.3*(wc-.5));
+ lay(meadow,rise,${LAWN},uv,.4,wb,vec3(.062,.075,.034),(.3+.45*wa+.3*(wc-.5))*open_);
  // Straw and moss come and go in broad patches, which also read from a broom.
- vec3 broad=mix(scan(${HEATH},uv*.017).rgb,scan(${HEATH},mat2(.8,.6,-.6,.8)*uv*.0061).rgb,.5)/vec3(1.35,.98,.22);
- meadow*=mix(vec3(1.),clamp(broad,.45,1.9),.62*laid);
+ if(open_>.01){vec3 broad=mix(scan(${HEATH},uv*.017).rgb,scan(${HEATH},mat2(.8,.6,-.6,.8)*uv*.0061).rgb,.5)/vec3(1.35,.98,.22);
+ meadow*=mix(vec3(1.),clamp(broad,.45,1.9),.62*laid);}
  meadow*=mix(vec3(1.),mix(vec3(.84,.97,.9),vec3(1.32,1.06,.92),smoothstep(.3,.75,wb*.6+wa*.4)),laid);
- lay(meadow,rise,${HEATH},uv,.105,wb,vec3(.049,.074,.135),smoothstep(.62,.86,wa*.55+wc*.45)*.8);
- lay(meadow,rise,${SCREE},uv,.33,wc,vec3(.088,.086,.078),smoothstep(.93,.84,slope+(wc-.5)*.07));
+ lay(meadow,rise,${HEATH},uv,.105,wb,vec3(.049,.074,.135),smoothstep(.62,.86,wa*.55+wc*.45)*.8*open_);
+ lay(meadow,rise,${SCREE},uv,.33,wc,vec3(.088,.086,.078),smoothstep(.93,.84,slope+(wc-.5)*.07)*open_);
  // Tussocks and hollows a few paces across. They are read from two of the scans' own heights,
  // and shade the hills far beyond where single stones can be made out.
  float afar=length(vViewPosition);
- if(afar<260.){
+ if(afar<260.&&open_>.01){
   vec4 q1_=scan(${SCREE},uv*.052),q2_=scan(${MOSSROCK},turn_*uv*.021);
   swell=(q1_.a*4.2+q2_.a*3.6)*(1.-smoothstep(90.,260.,afar))*laid*(1.-.7*gd.z)*smoothstep(.8,3.,wp.y);
   meadow*=clamp(1.+swell*.022,.62,1.4);
@@ -201,7 +203,7 @@ export const cliffs = `
 `;
 export const snowfield = `
  float white=smoothstep(222.,351.,wp.y+st.r*47.)*smoothstep(.3,.79,slope);
- if(white>0.){vec4 drift_=strew(${SNOW},uv,.09,wb);base=mix(base,mix(vec3(.89,.9,1.),drift_.rgb*vec3(.8,.83,.92),laid),white);rise=mix(rise,drift_.a,white*laid);}
+ if(white>0.){vec4 drift_=strew(${SNOW},uv,.09,wb);base=mix(base,mix(vec3(.89,.9,1.),drift_.rgb*vec3(.8,.83,.92),laid),white);rise=mix(rise,drift_.a,white*laid);snow_=white*laid;}
 `;
 export const shallows = `
  vec4 cobble=strew(${PEBBLE},wp.xz,.43,wb);
@@ -240,10 +242,10 @@ export const village = `
   cover_*=mix(.2+.45*drift_,1.,smoothstep(-.6,.9,lane));
   cover_=mix(cover_,cover_*.55,1.-smoothstep(0.,2.2,past)*smoothstep(-.2,1.2,lane));
   // The town is swept: what lies here is this, not the open country's snow.
-  float white_=wintry*shelf*dry*mix(cover_,1.,.4*yearly.x)*yearly.x;
+  float white_=wintry*shelf*dry*mix(cover_,1.,mix(.68,.4,pave)*yearly.x)*yearly.x;
   bare_=max(bare_,mix(1.,0.,step(wintry,.5)));
   lay(base,rise,${SNOW},uv,.23,wb,vec3(.6,.635,.71),white_);
-  soaked*=1.-white_;
+  soaked*=1.-white_;snow_=max(snow_,smoothstep(.3,.8,white_)*laid);
   lamplight=tn.a;
  } else base=mix(base,vec3(dot(base,vec3(.4)))*vec3(1.02,.92,.68),wintry*.6*yearly.x);
 `;

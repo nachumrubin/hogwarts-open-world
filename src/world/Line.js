@@ -7,6 +7,7 @@ import { scene, camera, clock, day, lampPower, artPath, flush, rock, slate, ston
 import { seeded, rand, range, pick } from "../land";
 import { firCrown, oakCrown, heath, meadowGrass, boulder } from "../nature";
 import { treeCards } from "./specimens";
+import { oneOf, WIDE } from "./HillTrees";
 import { BED, BRIDGE, END, FARMS, LOCH, RIVER, TOWN, TRACK, EDGE, country, lineHeight, riverAt, rough } from "./LineLand";
 import { ballast, backs, board, easel, fronts, lightUp, mill, stage, redbrick, station, stock, tarmac, warehouse } from "./LineKit";
 import { kingsCross } from "./KingsCross";
@@ -88,7 +89,7 @@ function bore(u, from, to) {
   for (let z = from + 15; z < to - 4; z += 26) { box(lit, 0xffb257, c - 3.55, BED + 4.6, z, 0.08, 0.2, 0.3); box(plain, 0x2a2521, c - 3.55, BED + 4.75, z, 0.24, 0.08, 0.4); }
 }
 // ---- what grows and what grazes
-const tree = (u, z, h, pine) => { const y = soil(u, z); cyl(plain, pine ? 0x493928 : 0x5a4b3a, X(u), y + h * 0.28, z, h * 0.019, h * 0.6, 0.5, 6); treeCards(pine ? firCrown : oakCrown, pick(pine ? FIR : OAK), X(u), y - 0.3, z, h, h * (pine ? 0.58 : 0.82), rand() * PI); };
+const tree = (u, z, h, pine) => { const y = soil(u, z); treeCards(pine ? firCrown : oakCrown, oneOf(pick(pine ? FIR : OAK), u, z), X(u), y - 0.3, z, h, h * (pine ? WIDE.needled : WIDE.leafy), rand() * PI); };
 const wet = (u, z) => soil(u, z) < 16.4 && z < 2300;
 function heather(from, to, n) {
   for (let i = 0; i < n; i++) { const s = rand() < 0.5 ? -1 : 1, u = s * (5.5 + 70 * rand() ** 1.6), z = range(from, to), h = range(0.4, 1); if (wet(u, z)) continue; plane(rand() < 0.3 ? heath : meadowGrass, pick([0x939453, 0x96994b, 0x737843]), X(u), soil(u, z) + 0.35 * h, z, h * 2.4, h, rand() * PI); }
@@ -187,7 +188,7 @@ const PIECES = [
     const near = (z) => z >= from && z < to;
     // Hedges, thinner in the distance, with an oak standing in them here and there.
     for (const s of [-1, 1]) {
-      const bush = (u, z) => { const h = range(1.7, 2.9); treeCards(oakCrown, pick([0x5f7238, 0x6d7a3a, 0x7d8240, 0x566a36]), X(u), soil(u, z) - h * 0.34, z, h * 1.35, h * 2.2, rand() * PI, 2); if (rand() < 0.045) tree(u, z, range(9, 15), false); };
+      const bush = (u, z) => { const h = range(1.7, 2.9); treeCards(oakCrown, pick([0x5f7238, 0x6d7a3a, 0x7d8240, 0x566a36]), X(u), soil(u, z) - h, z, h * 2.15, h * 2.2, rand() * PI, 2); if (rand() < 0.045) tree(u, z, range(9, 15), false); };
       for (const u of FIELDS.slice(0, 3)) for (let z = from; z < to; z += u > 200 ? 6 : 3.4) if (abs(z - 2884) > 40 || u > 30) bush(s * u, z);
       for (let z = FARMS[0]; z <= FARMS[1]; z += LONG) if (near(z)) for (let u = 26; u < 300; u += u > 130 ? 6 : 3.4) bush(s * u, z);
       for (let z = FARMS[0] + LONG / 2; z < FARMS[1]; z += LONG) if (near(z)) for (const u of [68, 170]) {

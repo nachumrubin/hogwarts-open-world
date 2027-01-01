@@ -2,6 +2,7 @@
 // shape drawn in WoodLand.js, with the hollow's own trees among them.
 import { height, noise, path, rand, range, seeded, pick } from "../land";
 import { clearing } from "../refuges";
+import { hillTrees } from "./HillTrees";
 import { register, nearTree, reserved } from "./WorldPopulator";
 import { ancients, TALL } from "./AncientTrees";
 import { thicket } from "./Thicket";
@@ -74,12 +75,13 @@ export function wildwood(others) {
     t.site.layer = { visible: false };
     return false;
   });
-  const stand = ancients([...others, ...trees]), floorGrowth = thicket(flora.patches), turf = sward(), wild = wilds();
+  const stand = ancients([...others, ...trees]), hills = hillTrees(), floorGrowth = thicket(flora.patches), turf = sward(), wild = wilds();
   return {
-    trees, stand, flora, floor: floorGrowth, turf, wild,
+    trees, stand, hills, flora, floor: floorGrowth, turf, wild,
     get ready() { return stand.ready; },
     update(dt, p) {
       stand.update();
+      hills.update();
       flora.update(dt, p);
       floorGrowth.update(p);
       turf.update(p);

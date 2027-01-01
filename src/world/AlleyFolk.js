@@ -5,6 +5,7 @@ import { clock } from "../kit";
 import { range, rand, seeded } from "../land";
 import { loadVillagers, voiceOf } from "../students";
 import { loadPerson } from "../people";
+import { listening } from "../moves";
 import { linesOf, speak } from "../voices";
 import { throng } from "./Throng";
 import { KNOCK, SQUARE, TOP, X, Z, alleyGround, crook, edge, mouth } from "./AlleyLand";
@@ -62,7 +63,7 @@ export function shoppers(root) {
       if (d < 1.15) q.push += (dx >= 0 ? 1 : -1) * dt * 1.7 * (1.15 - d) * 2; else q.push *= Math.exp(-dt * 0.7); q.push = max(-1, min(1, q.push)); if (d < 0.75 && !q.still) hold = 0.15;
       if (!q.still && !q.with) q.s += q.way * q.pace * hold * dt; if (!q.still) spot(q);
       const want = q.still ? (d < 2.4 ? atan2(p.x - q.x, p.z - q.z) : q.look) : (q.way > 0 ? PI : 0) + (q.way > 0 ? 1 : -1) * -0.25 * (q.veer ?? 0); q.face += turn(want - q.face) * (1 - Math.exp(-dt * (q.still ? 2.5 : 4)));
-      q.clip = q.still ? ((q.time + q.n) % 23 < 9 ? "Talk" : (q.time + q.n) % 31 > 28.5 ? "Greet" : "Idle") : "Walk"; q.time += dt * (q.still ? 1 : (q.with?.pace ?? q.pace) * hold / (1.02 * q.size));
+      q.clip = q.still ? ((q.time + q.n) % 23 < 9 ? "Talk" : (q.time + q.n) % 31 > 28.5 ? "Greet" : q.n % 3 ? "Idle" : "Fold") : q.n % 6 === 1 ? "Carry" : "Walk"; q.time += dt * (q.still ? 1 : (q.with?.pace ?? q.pace) * hold / (1.02 * q.size));
       press.put(q); if (d < 8) close.push(q);
     });
     press.end();
@@ -96,7 +97,7 @@ export function shoppers(root) {
         if (q.cry && d < 34 && !night && (q.next -= dt) < 0) { const said = speak(q.cry, "cry", { x: q.x, y: alleyGround(q.x, q.z) + 1.6, z: q.z }, 1.7); q.next = (said?.long ?? 2) + range2(3, 8); q.says = t + (said?.long ?? 0); }
         if (!show) continue;
         q.body.actor.position.set(q.x, alleyGround(q.x, q.z), q.z); q.body.actor.rotation.y = q.face; if (d < 9) close.push(q);
-        const chat = q.cry ? t < (q.says ?? 0) : q.still && !q.goblin && ((t + q.id * 5) % 15 < 8 || t < (q.says ?? 0)); q.body.pose(dt, moving, false, t + q.id, q.pace, moving ? undefined : !q.goblin && (t + q.id * 3) % 41 < 3 ? "Greet" : chat ? "Talk" : "Idle");
+        const chat = q.cry ? t < (q.says ?? 0) : q.still && !q.goblin && ((t + q.id * 5) % 15 < 8 || t < (q.says ?? 0)); q.body.pose(dt, moving, false, t + q.id, q.pace, !q.still && q.id % 5 === 1 ? (moving ? "Carry" : "Hold") : moving ? undefined : !q.goblin && (t + q.id * 3) % 41 < 3 ? "Greet" : chat ? "Talk" : q.goblin ? ((t + q.id) % 26 < 17 ? "Fold" : "Idle") : listening(t, q.id));
       }
       if (last < 0 || t < last) word = t + 4; last = t;
       if (close.length && t > word) { const q = close[Math.floor(Math.random() * close.length)], who = q.who !== undefined ? { hedgewitch: "villager", burly: "shopkeeper", witchmother: "granny", dealer: "shopkeeper", aberforth: "shopkeeper" }[CAST[q.who]] ?? CAST[q.who] : q.goblin ? "teller" : people.indexOf(q) % 9 === 4 ? "shopkeeper" : people.indexOf(q) % 5 === 2 ? "villager" : q.id % 4 ? ["shopkeeper", "granny", "villager"][(q.id % 4) - 1] : voiceOf(q.id), said = speak(who, KIND(who), { x: q.x, y: alleyGround(q.x, q.z) + 1.5, z: q.z }, 0.9); word = t + (said?.long ?? 2) + 0.6 + Math.random() * 2.6; q.says = t + (said?.long ?? 0); }

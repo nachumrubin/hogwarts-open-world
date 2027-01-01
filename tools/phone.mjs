@@ -68,7 +68,7 @@ async function pack(file) {
   console.log(place(file), (statSync(file).size / 1024) | 0, "KB >", (ready.length / 1024) | 0, "KB", pictures.size, "pictures");
 }
 // Stone, wood, grass and paths, the other way up, as compressed pictures cannot be turned over later.
-const ART = ["", "castle", "alley"].flatMap((d) => readdirSync("public/art/" + d).filter((f) => f.endsWith(".jpg") && !/_n\.jpg|bark|sky/.test(f)).map((f) => (d ? d + "/" : "") + f.slice(0, -4)));
+const ART = ["", "castle", "alley"].flatMap((d) => readdirSync("public/art/" + d).filter((f) => f.endsWith(".jpg") && !/_n\.jpg|bark|sky|^hill/.test(f)).map((f) => (d ? d + "/" : "") + f.slice(0, -4)));
 if (part === "art") for (const k of ART.filter((_, i) => i % of === one - 1)) {
   const to = `public/phone/art/${k}.ktx2`, x = await press(readFileSync(`public/art/${k}.jpg`), false, true); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, x); console.log(k, (x.length / 1024) | 0, "KB");
 } else if (part !== "list") for (const f of files.filter((f) => f.includes(part)).filter((_, i) => i % of === one - 1)) await pack(f);

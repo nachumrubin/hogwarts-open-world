@@ -22,6 +22,7 @@ Harry Potter, Hogwarts, Hogsmeade and all related names, characters and places w
 | [RABBIT - Realistic 3D Model (DEMO FREE)](https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-d70284ea0d7644988bdcd327c3ffb59a) | WildMesh 3D | CC BY-NC 4.0 |
 | [Black Dragon with Idle Animation](https://sketchfab.com/3d-models/black-dragon-with-idle-animation-fb0053a2e59b43868e934c239bf4eb36) | 3DHaupt | CC BY-NC 4.0 |
 | [Hagrid's hut](https://sketchfab.com/3d-models/hagrids-hut-915ea9ebeda44e08b3f9957e31b66b85) | Katydid | [Sketchfab Standard](https://sketchfab.com/licenses) |
+| Trees of the hills, the birch glades and the island (oak, lime, birch, spruce, fir, pine) | generated with [Free Tree](https://freetreegenerator.com) | [Free Tree Output License 1.0](https://freetreegenerator.com/?legal=terms) |
 | Feral Werewolf in Tattered Clothes | bravedrifter872 (Meshy Community) | CC0 |
 | Candy floss cart with lollipop jars | NightFoundry (Meshy Community) | CC0 |
 | Vintage Train Passenger Bench | cobaltcanyon (Meshy Community) | CC0 |
@@ -98,6 +99,7 @@ Most of the people, buildings, furniture and magical creatures are my own models
 | --- | --- | --- |
 | Ground, rock, bark, stone and wood textures, the sky, and some trees, plants and rocks | [Poly Haven](https://polyhaven.com) | CC0 |
 | Walking, running and swimming | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) by Quaternius | CC0 |
+| Folded arms, carrying, lanterns, planting, watering, chopping, leaning on a rail, falling and getting up | [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) and [Universal Animation Library 2](https://quaternius.com/packs/universalanimationlibrary2.html) by Quaternius | CC0 |
 | Voices | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by hexgrad. The lines were written for the game, and no real person's voice was copied | Apache 2.0 |
 | The lake's water, caustics and kelp, adapted | [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura | MIT |
 | 3D engine | [Three.js](https://threejs.org) | MIT |
@@ -134,3 +136,29 @@ Hogsmeade is built from twelve private Meshy models supplied by the owner: five 
 The lake uses a Three.js WebGL adaptation of [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura. The animated wave and caustic texture, underwater surface, light integration, kelp motion, schooling paths, gliding rays and hull geometry draw on its WGSL shaders and procedural world. The game uses its own terrain, depth buffer and camera. See [the MIT notice](public/licenses/abyssal-garden.txt).
 
 Three.js, its Reflector and BufferGeometryUtils add-ons and meshoptimizer use the MIT license. Cinzel, Cormorant Garamond and Inter are distributed through Fontsource under the SIL Open Font License. See public/licenses.
+
+## Code and ideas
+
+The footprints, powder and sparkle of the snow (`src/world/SnowWork.js`, `src/season.js`) and the Weasleys’ fireworks (`src/world/Whizbangs.js`) are adapted from [wobble-fx](https://github.com/dxu/wobble-fx) by dxu, used under the MIT licence:
+
+> MIT License
+>
+> Copyright (c) 2026 dxu
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.

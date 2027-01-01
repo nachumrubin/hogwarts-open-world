@@ -394,7 +394,9 @@ function person(i) {
       z + dz,
     );
     if (moving && late && !called && distance < 13) { called = true; speak("boy", "chat", { x: x + dx, y: group.position.y + 1.5, z: z + dz }, 1, i % 2 ? 4 : 5); }
-    student.pose(dt, moving, gathering, t, late && moving ? 3.5 : pace, late && moving ? "Run" : prof && gathering && !moving && t % 15 < 9 ? "Talk" : undefined);
+    // Whoever has no books to hold tries the charm with a proper lunge of the wand arm. Those with empty hands fold their arms while they wait.
+    const charm = gathering && !moving && !prof && !student.habit && (t + i * 7.7) % 18 < 1.95, waits = !moving && !gathering && !student.habit && (t + i * 5) % 31 < 14;
+    student.pose(dt, moving, gathering, t, late && moving ? 3.5 : pace, late && moving ? "Run" : prof && moving ? "Formal" : prof && gathering && t % 15 < 9 ? "Talk" : charm ? "Cast" : waits ? "Fold" : undefined);
   };
 }
 function bird(i) {

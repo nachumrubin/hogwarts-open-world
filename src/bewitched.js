@@ -5,6 +5,7 @@ import { clock, scene, hit } from "./kit";
 import { floorAt } from "./player/PlayerController";
 import { speak, linesOf } from "./voices";
 import { plume } from "./handheld";
+import { loaded } from "./moves";
 
 const { sin, cos, PI, min, max, exp, abs, hypot, atan2, random } = Math;
 const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -103,8 +104,11 @@ export function under(one, dt, t) {
     const speakUp = (when) => { if (!h.said && c > when) { h.said = true; const who = one.voice; if (linesOf(who, "hexed")) speak(who, "hexed", { x: h.at.x, y: h.at.y + 1.5, z: h.at.z }, 1.15); } return c > when && c < when + 2; };
     if (h.kind === "stun") {
       const k = smooth(0.06, 0.5, c) ** 1.4 * (1 - smooth(3.3, 4.3, c)); turn(h.to, 16);
-      if (h.sits) one.slump = k; else { lean = h.way * (PI / 2) * k - h.slope * h.way * k; up = 0.13 * k + 0.12 * sin(k * PI); back = 0.35 * k * h.way; }
-      talk = speakUp(4.4); if (talk) clip = h.sits ? "Sit talk" : "Talk";
+      if (h.sits) one.slump = k;
+      // Off their feet and on to their back, and up again a little later. Towards a wall they go down stiff as a board.
+      else if (h.way < 0 && loaded()) { clip = c < 3.1 ? "Blown" : c < 4.75 ? "Rise" : "Idle"; const flat = smooth(0.1, 0.45, c) * (1 - smooth(3.5, 4.3, c)); lean = h.slope * flat; up = 0.03 * flat; }
+      else { lean = h.way * (PI / 2) * k - h.slope * h.way * k; up = 0.13 * k + 0.12 * sin(k * PI); back = 0.35 * k * h.way; }
+      talk = speakUp(4.8); if (talk) clip = h.sits ? "Sit talk" : "Talk";
     } else if (h.kind === "disarm") {
       const k = smooth(0, 0.18, c) * (1 - smooth(0.5, 1.1, c)); turn(h.to, 9); if (!h.sits) { back = -0.4 * smooth(0, 0.25, c); lean = -0.24 * k; } one.startle = k;
       talk = speakUp(0.9); if (talk) clip = h.sits ? "Sit talk" : "Talk";

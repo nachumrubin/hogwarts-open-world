@@ -12,6 +12,7 @@ import { towards, watcher } from "./Watcher";
 import { ALLEY, PUB, YARD, Z as street, alleyGround } from "../world/AlleyLand";
 import { doors } from "../world/AlleyLots";
 import { birdcage } from "../world/Alley";
+import { sized, spark } from "../world/Whizbangs";
 import { Y, chance, counter, floating, framed, frogs, goods, hearth, lantern, one, premises, put, shelves, stock, tape, tone, writing } from "./Shops";
 
 const { sin, cos, PI, abs, min, max, hypot } = Math, V = (x, y, z) => new T.Vector3(x, y, z), IRON = 0x2a2626, BRASS = 0xb98a34;
@@ -269,8 +270,8 @@ function wheezes() {
   for (const [x, z] of [[4.4, 2.4], [3.6, 3.4], [-5, 4]]) { m.at(u(x), Y, v(z), 0, () => { put(m, "barrel"); for (let i = 0; i < 10; i++) m.at(sin(i * 2.4) * 0.17, 0.7, cos(i * 2.4) * 0.17, i, () => goods.rocket(m), 1.4); }); drum(u(x), v(z), 0.34, Y, Y + 0.9); }
   m.at(u(0.2), Y, v(-2.4), 0, () => m.stand("cage"), 1.3); drum(u(0.2), v(-2.4), 0.45, Y, Y + 1.1); const puffs = Array.from({ length: 5 }, (_, i) => loose(r, (g) => { g.add(new T.Mesh(new T.IcosahedronGeometry(0.085, 2), lit(i % 2 ? 0xe870b0 : 0x9a60d8, { roughness: 1 }))); for (const e of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(0.013, 6, 6), lit(0x18120e)); o.position.set(e * 0.03, 0.02, 0.08); g.add(o); } })); r.updates.push((dt, p, t) => puffs.forEach((g, i) => g.position.set(u(0.2) + 0.2 * sin(i * 1.26 + t * 0.4), Y + 0.32 + 0.16 * abs(sin(t * 3 + i)), v(-2.4) + 0.2 * cos(i * 1.26 + t * 0.4))));
   // Fireworks that go round and round: a wheel of light, and a dragon of sparks overhead.
-  const N = 220, wheel = new T.InstancedMesh(new T.IcosahedronGeometry(0.03, 0), new T.MeshBasicMaterial(), N), at = new T.Object3D(), c = new T.Color(); wheel.frustumCulled = false; for (let i = 0; i < N; i++) wheel.setColorAt(i, i < 110 ? c.setHSL((i % 5) * 0.2, 0.9, 0.62) : c.set([0xffc040, 0xff6a30, 0xffe890][i % 3])); r.extras.push(wheel);
-  r.updates.push((dt, p, t) => { for (let i = 0; i < N; i++) { if (i < 110) { const arm = i % 5, k = Math.floor(i / 5) / 22, a = t * 3 - k * 2.2 + arm * 1.257; at.position.set(u(0) + sin(a) * k * 0.95, Y + 4.2 + cos(a) * k * 0.95, v(-0.6)); at.scale.setScalar(1.4 - k * 0.8); } else { const k = (i - 110) / 110, a = t * 0.9 - k * 2.6, R = 3.3 + 0.5 * sin(a * 2); at.position.set(u(0) + sin(a) * R, Y + 3.5 + 0.35 * sin(a * 3 + t) + 0.12 * sin(i * 9), v(0.4) + cos(a) * R * 0.85 + 0.1 * cos(i * 7)); at.scale.setScalar((1 - k) * 2 + 0.2); } at.updateMatrix(); wheel.setMatrixAt(i, at.matrix); } wheel.instanceMatrix.needsUpdate = true; });
+  const box = new T.Group(), fly = spark(box, "dragon"), spin = spark(box, "wheel"); r.extras.push(box);
+  r.updates.push(() => { sized(); if (!fly.busy) fly.light("dragon", { at: new T.Vector3(u(0), Y + 3.75, v(0.3)), reach: new T.Vector3(3.6, 0.5, 3), scale: 1.5, life: 600 }); if (!spin.busy) spin.light("wheel", { at: new T.Vector3(u(0), Y + 4.1, v(-1.6)), reach: new T.Vector3(0, 0, 0), scale: 0.72, tilt: 0.001, life: 600 }); fly.tend(); spin.tend(); });
   floating(r, u(0), Y + 2.5, v(2), 2.4, undefined, 24);
   for (const [x, z, col] of [[-3.6, -2.2, [1, 0.55, 0.8]], [3.6, -2.2, [0.75, 0.62, 1]], [-3.4, 3, WARM], [2.4, 2.4, WARM]]) lantern(r, u(x), Y + 2.9, v(z), 2.6, 8, col); r.lamp(u(0), Y + 4.2, v(0), 8, [1, 0.7, 0.5]);
   for (const [id, x, z, a] of [[450, -4.7, -1.6, -PI / 2], [453, 4.7, -0.4, PI / 2], [456, 1.3, -0.4, 2.4], [459, -1, -3.2, 2.9], [462, 1.6, 3, 0.4]]) r.shopper(id, u(x), v(z), a, id % 2 ? "Gryffindor" : "Hufflepuff");
