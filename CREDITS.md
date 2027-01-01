@@ -135,3 +135,29 @@ Hogsmeade is built from twelve private Meshy models supplied by the owner: five 
 The lake uses a Three.js WebGL adaptation of [Abyssal Garden](https://github.com/noniv/abyssal-garden) by Maksymilian Dendura. The animated wave and caustic texture, underwater surface, light integration, kelp motion, schooling paths, gliding rays and hull geometry draw on its WGSL shaders and procedural world. The game uses its own terrain, depth buffer and camera. See [the MIT notice](public/licenses/abyssal-garden.txt).
 
 Three.js, its Reflector and BufferGeometryUtils add-ons and meshoptimizer use the MIT license. Cinzel, Cormorant Garamond and Inter are distributed through Fontsource under the SIL Open Font License. See public/licenses.
+
+## Code and ideas
+
+The footprints, powder and sparkle of the snow (`src/world/SnowWork.js`, `src/season.js`) are adapted from [wobble-fx](https://github.com/dxu/wobble-fx) by dxu, used under the MIT licence:
+
+> MIT License
+>
+> Copyright (c) 2026 dxu
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.

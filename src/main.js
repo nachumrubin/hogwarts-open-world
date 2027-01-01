@@ -4,6 +4,7 @@ import { plainer } from "./castle/Mason";
 import { openGate, quiet, tend } from "./quiet";
 import { clouds } from "./world/Clouds";
 import { airborne } from "./world/Airborne";
+import { snowWork } from "./world/SnowWork";
 import { balance } from "./player/Balance";
 import { spellwork } from "./player/SpellWork";
 import { pranks } from "./Pranks";
@@ -64,7 +65,7 @@ import {
   rand,
   seeded,
 } from "./land";
-import { sky, terrain, lake, skyPower, fill, veil } from "./air";
+import { sky, terrain, lake, skyPower, fill, veil, sunDir } from "./air";
 import { castle } from "./castle";
 import { nature } from "./nature";
 import { hud, toast, $ } from "./hud";
@@ -607,6 +608,7 @@ const dive = depths(),
   play = playtime();
 const moments = encounters(p, audio), cumulus = clouds(), aloft = airborne();
 const magic = wands(p, audio, toast);
+const drifts = snowWork(p, aloft.dust);
 const japes = pranks(magic.dust, aloft.dust), wonders = marvels(audio);
 magic.work = spellwork(p, audio, toast, { stock: moments.wild.stock, wild: moments.wild.woods.wild, village: hogsmeade.things, aloft });
 {
@@ -673,6 +675,7 @@ function draw(t = performance.now()) {
   for (let i = bumps.length; i--;) if (clock.value >= bumps[i].after) { const [c] = bumps.splice(i, 1); audio.voice(p, c, c.kind); }
   for (const c of japes.calls.splice(0)) audio.voice(p, c, c.kind);
   aloft.update(dt, p, hypot(speed, side)); hush(dt);
+  drifts.update(dt, hypot(speed, side), sunDir.value, day.value * (1 - 0.8 * heaven.front));
   for (const c of aloft.calls.splice(0)) audio.voice(p, c, c.kind);
   updateHud();
   const squid = dive(p);
@@ -764,7 +767,7 @@ if (import.meta.env.DEV)
     fly,
     travel,
     mount,
-    aloft, cumulus, poise, japes, wonders,
+    aloft, drifts, cumulus, poise, japes, wonders,
     sway: () => ({ speed, side }),
     draw,
     rail,
