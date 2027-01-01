@@ -1,8 +1,9 @@
 // Whatever in Diagon Alley minds its own business without anybody's help: paper birds with the post,
-// fireworks over the joke shops, books that will not stay on the cart, a fiddle with no fiddler.
+// fireworks over the Weasleys’ shop, books that will not stay on the cart, a fiddle with no fiddler.
 import * as T from "three";
 import { clock } from "../kit";
 import { light as phone } from "../light";
+import { whizbangs } from "./Whizbangs";
 import { ALLEY, X, Z, arch, edge, middle, rise } from "./AlleyLand";
 
 const { sin, cos, PI, max, min, floor, abs, hypot, random, atan2 } = Math;
@@ -29,17 +30,20 @@ export function wonders(root, calls, thing, LOTS) {
       o.instanceMatrix.needsUpdate = true;
     }); }
 
-  // Rockets and sparks, all out of one box.
-  { const N = phone ? 420 : 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N), bits = Array.from({ length: N }, () => ({ t: 9, long: 1 })), g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("color", new T.BufferAttribute(col, 3)); g.setAttribute("size", new T.BufferAttribute(size, 1));
+  // Fireworks. Only the Weasleys sell the kind that is let off in the street.
+  { const l = lot("Weasleys"), s = ALLEY.z - l.out(0, 0)[1], place = (u, v, y) => { const [x, z] = l.out(u, v); return new T.Vector3(x, y, z); };
+    const box = whizbangs(root, call, { doors: [place(-2.9, 0.9, l.y + 1), place(2.9, 0.9, l.y + 1), place(0.5, -2.5, l.y + 11)], over: new T.Vector3(X(middle(s)), ground(s), Z(s)) });
+    wonders.box = box; jobs.push((dt, p) => box.update(dt, p)); }
+
+  // The sparks of somebody trying wands.
+  { const N = 80, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N), bits = Array.from({ length: N }, () => ({ t: 9, long: 1 })), g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(pos, 3)); g.setAttribute("color", new T.BufferAttribute(col, 3)); g.setAttribute("size", new T.BufferAttribute(size, 1));
     const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tall: { value: 600 } }, vertexShader: "attribute float size;attribute vec3 color;varying vec3 c;uniform float tall;void main(){c=color;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=size*tall/max(.5,-m.z);}", fragmentShader: "varying vec3 c;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float a=max(smoothstep(.62,.4,d),.8*(1.-d));gl_FragColor=vec4(mix(c,vec3(1.6,1.5,1.3),smoothstep(.3,.05,d)),a);\n#include <colorspace_fragment>\n}" });
     const o = new T.Points(g, mat); o.frustumCulled = false; o.name = "Sparks"; o.renderOrder = 5; root.add(o); let next = 0; const v = new T.Vector3();
     const spark = (x, y, z, vx, vy, vz, c, long, big, fall = 2.2, drag = 1.6) => { const b = bits[next]; Object.assign(b, { x, y, z, vx, vy, vz, long, big, fall, drag, t: 0 }); tint.set(c); col.set([tint.r, tint.g, tint.b], next * 3); next = (next + 1) % N; };
     const burst = (x, y, z, n, power, long = 1.9, big = 1.7) => { const a = FIRE[floor(random() * 6)], c = FIRE[floor(random() * 6)], ring = random() < 0.35; for (let i = 0; i < n; i++) { const h = ring ? 0 : 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - h * h), w = i * 2.39996, k = power * (ring && i % 2 ? 0.55 : 0.92 + 0.16 * random()); spark(x, y, z, r * cos(w) * k, (ring ? r * sin(w) : h) * k, (ring ? 0.2 : r * sin(w)) * k, i % 3 ? a : c, long * (0.7 + 0.5 * random()), big); } };
-    const homes = [[83, -1, 13], [45, -1, 12], [83, -1, 13]], fly = []; let wait = 2, wand = 5;
+    let wand = 5;
     jobs.push((dt, p, t) => {
       mat.uniforms.tall.value = innerHeight * min(devicePixelRatio, 2) * 0.5;
-      if ((wait -= dt) < 0) { const [s, e, h] = homes[floor(random() * 3)]; wait = 2.6 + random() * 4.5; if (abs(Z(s) - p.z) < 95) { const x = X(edge(e, s) + e * 1.5), y = ground(s) + 9, z = Z(s); fly.push({ x, y, z, vx: -e * (1.4 + random()), vz: (random() - 0.5) * 3, up: 10 + random() * 3, t: 0, long: 1 + random() * 0.35 }); call("whizz", x, y - 6, z); } }
-      for (let i = fly.length; i--;) { const f = fly[i]; f.t += dt; f.x += (f.vx + 2 * sin(f.t * 17)) * dt; f.y += f.up * dt * (1 - 0.5 * f.t); f.z += (f.vz + 2 * cos(f.t * 17)) * dt; spark(f.x, f.y, f.z, 0, -0.6, 0, 0xffc860, 0.7, 1.1, 0.6); if (f.t > f.long) { fly.splice(i, 1); burst(f.x, f.y, f.z, phone ? 120 : 170, 7 + random() * 2.4); call("burst", f.x, f.y - 7, f.z); } }
       // Somebody trying wands, with mixed success.
       if ((wand -= dt) < 0) { wand = 5 + random() * 9; const l = lot("Ollivanders"), [x, z] = l.out(0.3, 0.7); if (hypot(x - p.x, z - p.z) < 45) { burst(x, l.y + 1.5, z, 26, 2.3, 1, 0.34); call("poof", x, l.y + 1.5, z); } }
       for (let i = 0; i < N; i++) { const b = bits[i]; b.t += dt; if (b.t > b.long) { size[i] = 0; continue; } const k = Math.exp(-b.drag * dt); b.vx *= k; b.vz *= k; b.vy = b.vy * k - b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; pos.set([b.x, b.y, b.z], i * 3); size[i] = b.big * (1 - (b.t / b.long) ** 2) * (0.75 + 0.25 * sin(t * 40 + i)); }

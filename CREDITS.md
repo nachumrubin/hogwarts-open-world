@@ -138,7 +138,7 @@ Three.js, its Reflector and BufferGeometryUtils add-ons and meshoptimizer use th
 
 ## Code and ideas
 
-The footprints, powder and sparkle of the snow (`src/world/SnowWork.js`, `src/season.js`) are adapted from [wobble-fx](https://github.com/dxu/wobble-fx) by dxu, used under the MIT licence:
+The footprints, powder and sparkle of the snow (`src/world/SnowWork.js`, `src/season.js`) and the Weasleys’ fireworks (`src/world/Whizbangs.js`) are adapted from [wobble-fx](https://github.com/dxu/wobble-fx) by dxu, used under the MIT licence:
 
 > MIT License
 >

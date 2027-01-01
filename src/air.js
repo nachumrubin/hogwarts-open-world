@@ -1,5 +1,6 @@
 import { glimmer } from "./player/glim";
 import { AIR, dawnMist, lamps, lumen, luminous } from "./lumen";
+import { blaze } from "./world/Whizbangs";
 import { weathered, yearly, turf, sky as heaven, moonDir, moonFace } from "./season";
 import { willow } from "./world/layout";
 import {chunks,biome} from './world/TerrainManager'
@@ -198,6 +199,7 @@ export function sky(renderer) {
     shade.value = dark;
     ambient.intensity = (0.43 + light * (0.9 + 0.25 * dark)) * (1 - dark * 0.52) + fill.value * (0.35 + 1.15 * (1 - light));
     if (fill.value) ambient.color.lerp(lamplit, 0.75 * (1 - light));
+    if (blaze.power > 0.01 && clock.value - blaze.seen < 0.3) { ambient.color.lerp(blaze.hue, 0.55 * blaze.power); ambient.intensity += 0.9 * blaze.power; }
     sun.color
       .set(0xb7d7ff)
       .lerp(new T.Color(0xfff3e0), light)
