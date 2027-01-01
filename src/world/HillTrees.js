@@ -1,22 +1,29 @@
-// The trees of the open hills. Near the player each is a real model; the rest are three crossed
-// pictures, taken of those same models by tools/hillcards.mjs, and cost next to nothing.
+// The trees of the open hills. Out to a good distance each is a real model, at one of three levels
+// of detail; the rest are three crossed pictures, taken of those same models by tools/hillcards.mjs,
+// and cost next to nothing. No tree changes at a stroke: over a stretch of the way both are drawn,
+// each in the grains of the picture that the other leaves out.
 //
 // A tree's tint also says which model it is: blue carries 2 x (0, 1, 2), and 6 more if the tree
 // has a model to take over from its pictures. Both materials take their colours from the season.
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { artPath, camera, clock, detail, scene } from "../kit";
-import { light } from "../light";
+import { careful, light } from "../light";
 import { read } from "../creatures";
 import { breathe, early, finished } from "../quiet";
 
-const { hypot, floor, max } = Math;
+const { hypot, floor, max, min } = Math;
 const LEAFY = ["oak2", "lime", "birch"], NEEDLED = ["spruce", "fir", "scots"];
 // How much of the picture lies above the ground, in heights of the tree.
 const WINDOW = 1.03, FOOT = 0.03, CELL = 30;
 export const WIDE = { leafy: 0.96, needled: 0.6 };
 
-const eye = { value: new T.Vector3(0, 1e6, 0) }, reach = { value: 0 };
+const eye = { value: new T.Vector3(0, 1e6, 0) };
+// Where the first level gives way to the second, the second to the third, and that to the pictures.
+const edges = { value: new T.Vector3() }, FADE = 0.22;
+const share = (edge) => `smoothstep(${edge}*${(1 - FADE).toFixed(2)},${edge}+.01,far_)`;
+// The same grain for both sides of a change, so together they leave no hole.
+const grain = "float grain_=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));";
 const loader = new T.TextureLoader();
 
 // ---- Far off
@@ -28,15 +35,18 @@ export function pictures(needled) {
   m.userData.season = needled ? "needle" : "leaf";
   m.userData.photographed = true;
   m.onBeforeCompile = (s) => {
-    s.uniforms.eye = eye; s.uniforms.reach = reach; s.uniforms.time = clock;
-    s.vertexShader = "uniform vec3 eye;uniform float reach,time;flat varying float wood_;\n" + s.vertexShader
+    s.uniforms.eye = eye; s.uniforms.edges = edges; s.uniforms.time = clock;
+    s.vertexShader = "uniform vec3 eye,edges;uniform float time;flat varying float wood_,shown_;\n" + s.vertexShader
       .replace("#include <uv_vertex>", `#include <uv_vertex>\n${pick}wood_=kind_;vMapUv.x=(clamp(uv.x,.004,.996)+kind_)/3.;`)
       .replace("#include <color_vertex>", "#include <color_vertex>\nvColor.b-=2.*(kind_+3.*twin_);")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         transformed.x+=sin(instanceMatrix[3].x+time*1.4+2.*uv.y)*uv.y*.004;
         // Mirrored in the lake (seen from below it) the picture is enough.
-        if(twin_>.5&&cameraPosition.y>0.&&distance((modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,eye)<reach)transformed*=0.;`);
-    s.fragmentShader = "flat varying float wood_;\n" + s.fragmentShader.replace("#include <normal_fragment_maps>",
+        shown_=1.;
+        if(twin_>.5&&cameraPosition.y>0.&&edges.z>0.){float far_=distance((modelMatrix*vec4(instanceMatrix[3].xyz-vec3(0.,instanceMatrix[1].y*.47,0.),1.)).xyz,eye);shown_=${share("edges.z")};}
+        if(shown_<=0.)transformed*=0.;`);
+    s.fragmentShader = "flat varying float wood_,shown_;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      if(shown_<1.){${grain}if(grain_>=shown_)discard;}`).replace("#include <normal_fragment_maps>",
       "normal=normalize(mix(normal,mat3(viewMatrix)*vec3(0.,1.,0.),.76));");
   };
   m.customProgramCacheKey = () => "hill picture " + needled;
@@ -71,7 +81,8 @@ export function hill(tree, h, pine, birch, angle, tint) {
 }
 // The same variety for trees that are never seen from close by.
 export const oneOf = (tint, x, z) => { const c = new T.Color(tint); c.b += 2 * floor((Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1) * 2.4); return c; };
-const ROOM = light ? 40 : 90;
+// The most trees that are ever models at once.
+const ROOM = light ? 120 : 240, MARGIN = 5;
 export function hillTrees() {
   const root = new T.Group(), pose = new T.Object3D(), pools = [], close = [];
   const frustum = new T.Frustum(), ball = new T.Sphere(), view = new T.Matrix4();
@@ -84,20 +95,27 @@ export function hillTrees() {
     const facts = gltf.parser.json.extras.trees, made = {};
     const pictures = {}; gltf.scene.traverse((o) => { if (o.isMesh) pictures[o.material.name] = o.material; });
     for (const m of Object.values(pictures)) for (const t of [m.map, m.normalMap]) if (t) t.anisotropy = light ? 2 : 4;
-    const sway = `attribute vec4 leafy;varying vec4 vLeafy;uniform float time;\n`;
-    const dress = (m, key, moved) => {
+    const sway = `attribute vec4 leafy;varying vec4 vLeafy;flat varying vec2 part_;uniform float time;uniform vec3 eye,edges;\n`;
+    const dress = (m, key, moved, whole) => {
       m.onBeforeCompile = (s) => {
-        s.uniforms.time = clock;
-        s.vertexShader = sway + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+        s.uniforms.time = clock; s.uniforms.eye = eye; s.uniforms.edges = edges;
+        // Its level of detail travels in the blue of its tint.
+        s.vertexShader = sway + s.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nvColor.b-=2.*floor(instanceColor.b*.5+.01);").replace("#include <begin_vertex>", `#include <begin_vertex>
           vLeafy=leafy;
           #ifdef USE_INSTANCING
           float beat_=time*.9+instanceMatrix[3].x*.4+instanceMatrix[3].z*.27,high_=smoothstep(3.,20.,position.y);
           transformed.xz+=high_*high_*.1*vec2(sin(beat_),cos(beat_*.83));
           ${moved ? "transformed+=.035*leafy.w*vec3(sin(time*2.3+leafy.y*60.),sin(time*1.9+leafy.y*90.),cos(time*2.1+leafy.y*40.));" : ""}
+          float level_=floor(instanceColor.b*.5+.01),far_=distance((modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz,eye);
+          float a_=${share("edges.x")},b_=${share("edges.y")},c_=${share("edges.z")};
+          part_=level_<.5?vec2(max(a_,c_),1.):level_<1.5?vec2(max(b_,c_),a_):vec2(c_,b_);
+          if(part_.x>=part_.y)transformed*=0.;
           #endif`);
-        s.fragmentShader = "varying vec4 vLeafy;\n" + s.fragmentShader;
+        s.fragmentShader = "varying vec4 vLeafy;flat varying vec2 part_;\n" + s.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+          if(part_.x>0.||part_.y<1.){${grain}if(grain_<part_.x||grain_>=part_.y)discard;}`);
         // Light falls through a leaf and round it, so its two faces differ little.
-        if (moved) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", "normal=normalize(mix(normal,mat3(viewMatrix)*vec3(0.,1.,0.),.6));");
+        if (moved) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", "if(abs(vLeafy.z-.5)>.2)normal=normalize(mix(normal,mat3(viewMatrix)*vec3(0.,1.,0.),.6));");
+        if (whole) { s.uniforms.wood = { value: pictures.bark.map }; s.fragmentShader = "#define WHOLE\nuniform sampler2D wood;\n" + s.fragmentShader; }
         else s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.62)*.8*vLeafy.x;");
       };
       m.customProgramCacheKey = () => key;
@@ -105,11 +123,12 @@ export function hillTrees() {
     };
     const bark = dress(new T.MeshLambertMaterial({ map: pictures.bark.map, normalMap: pictures.bark.normalMap }), "hill bark", false);
     const leaf = dress(new T.MeshLambertMaterial({ map: pictures.leaf.map, alphaTest: 0.42, side: T.DoubleSide }), "hill leaf", true);
-    leaf.userData.season = "spray";
+    const whole = dress(new T.MeshLambertMaterial({ map: pictures.leaf.map, alphaTest: 0.42, side: T.DoubleSide }), "hill tree", true, true);
+    leaf.userData.season = whole.userData.season = "spray";
     for (const name of [...LEAFY, ...NEEDLED]) {
       const levels = [];
-      for (const level of [0, 1]) {
-        const pair = [["bark", bark], ["leaf", leaf]].map(([part, material]) => {
+      for (const level of [0, 1, 2]) {
+        const pair = (level ? [["tree", whole]] : [["bark", bark], ["leaf", leaf]]).map(([part, material]) => {
           const g = gltf.scene.getObjectByName(`${name}_${level}_${part}`).geometry;
           g.setAttribute("leafy", g.attributes.color); g.deleteAttribute("color");
           const mesh = new T.InstancedMesh(g, material, ROOM);
@@ -127,7 +146,9 @@ export function hillTrees() {
     for (const t of all) t.tree.r = made[t.name].thick * (t.h / WINDOW / made[t.name].high);
     sets = made;
   }
-  const put = (m, t, r, g, b) => { m.setMatrixAt(m.count, pose.matrix); m.setColorAt(m.count++, tone.setRGB(r, g, b)); };
+  const put = (m, t, r, g, b) => { m.setMatrixAt(m.count, t.matrix); m.setColorAt(m.count++, tone.setRGB(r, g, b)); };
+  const far = () => (light ? (careful || detail.value === "Performance" ? 80 : 130) : { Performance: 90, High: 220 }[detail.value] ?? 160);
+  let limit = 0, before = 0; // How far the models may reach here; when that was last thought about.
   // A surface may wait a moment for its programs. Until they are built, the pictures stay.
   const built = () => {
     const done = new Set(pools.filter((m) => m.gated === m.material).map((m) => m.material));
@@ -143,37 +164,60 @@ export function hillTrees() {
           for (const t of cells.get(i * 1000 + j) ?? []) visit(t);
     },
     update() {
-      const c = camera.position;
+      const c = camera.position, dt = min(0.1, max(0, clock.value - before));
+      before = clock.value;
       if (!loading) {
         let any = false;
-        this.around(c.x, c.z, 120, () => (any = true));
+        this.around(c.x, c.z, 400, () => (any = true));
         if (any || early("hills")) loading = load().catch((e) => console.warn("Hill trees", e)).then(() => finished("hills"));
       }
       if (!sets) return;
-      const ready = built();
-      if (ready === last.ready && last.at.distanceToSquared(c) < 1 && last.turn.angleTo(camera.quaternion) < 0.05) return;
+      const ready = built(), tight = max(0.5, min(1, limit / far())), near = (light ? 18 : 30) * tight, half = (light ? 50 : 75) * tight;
+      // Every picture sees exactly how far he is, so the change goes on evenly as he moves.
+      eye.value.copy(c);
+      edges.value.set(near, half, ready ? edges.value.z + (limit - edges.value.z) * (1 - Math.exp(-dt * 2)) : 0);
+      if (ready === last.ready && last.at.distanceToSquared(c) < 4 && last.turn.angleTo(camera.quaternion) < 0.05) return;
       last.at.copy(c); last.turn.copy(camera.quaternion); last.ready = ready;
-      const far = light ? (detail.value === "Performance" ? 34 : 48) : { Performance: 46, High: 100 }[detail.value] ?? 75, fine = light ? 11 : 28;
-      eye.value.copy(c); reach.value = ready ? far : 0;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const m of pools) m.count = 0;
       close.length = 0;
-      this.around(c.x, c.z, far, (t) => {
-        const { x, y, z } = t.tree, d = hypot(x - c.x, y + t.h / 2 - c.y, z - c.z);
-        // The same test, on the same point, as the pictures use to step aside.
-        if (d >= far || t.tree.layer?.visible === false) return;
-        ball.center.set(x, y + t.h / 2, z); ball.radius = t.h * 0.7;
-        if (frustum.intersectsSphere(ball)) close.push([d, t]);
+      const all = far(), inside = all + MARGIN;
+      this.around(c.x, c.z, inside, (t) => {
+        const { x, y, z } = t.tree;
+        t.d = hypot(x - c.x, y - c.y, z - c.z);
+        if (t.d < inside && t.tree.layer?.visible !== false) close.push(t);
       });
-      close.sort((a, b) => a[0] - b[0]);
-      for (const [d, t] of close) {
-        const { x, y, z } = t.tree, set = sets[t.name], [bark, leaf] = set.levels[hypot(x - c.x, z - c.z) < fine && d < fine * 1.6 ? 0 : 1];
-        if (leaf.count >= ROOM) continue;
-        pose.position.set(x, y + (FOOT / WINDOW) * t.h, z); pose.rotation.set(0, t.angle, 0); pose.scale.setScalar(t.h / WINDOW / set.high); pose.updateMatrix();
-        put(bark, t, 1, 1, 1); put(leaf, t, t.tint.r, t.tint.g, t.tint.b);
+      close.sort((a, b) => a.d - b.d);
+      // In a grove, where the next trunks hide the rest, it ends much nearer than on open hills.
+      limit = all;
+      if (close.length > 40) limit = min(all, max(45, close[40].d ** 2 / (light ? 50 : 25)));
+      if (close.length > ROOM) limit = min(limit, close[ROOM - 1].d - MARGIN);
+      const end = max(limit, edges.value.z) + MARGIN;
+      for (let i = 0; i < close.length && i < ROOM; i++) {
+        const t = close[i], { x, y, z } = t.tree, { d } = t;
+        if (d > end) break;
+        ball.center.set(x, y + t.h / 2, z); ball.radius = t.h * 0.7 + 3;
+        if (!frustum.intersectsSphere(ball)) continue;
+        const set = sets[t.name];
+        if (!t.matrix) {
+          pose.position.set(x, y + (FOOT / WINDOW) * t.h, z); pose.rotation.set(0, t.angle, 0); pose.scale.setScalar(t.h / WINDOW / set.high); pose.updateMatrix();
+          t.matrix = pose.matrix.clone();
+        }
+        // Near a change it is drawn at both levels; the surface itself decides which grain shows.
+        for (let k = 0; k < 3; k++) {
+          const from = k === 0 ? -1e3 : (k === 1 ? near : half) * (1 - FADE) - MARGIN, to = k === 0 ? near + MARGIN : k === 1 ? half + MARGIN : 1e6;
+          if (d < from || d > to) continue;
+          const level = set.levels[k], leaf = level[level.length - 1];
+          if (!k) put(level[0], t, 1, 1, 1);
+          put(leaf, t, t.tint.r, t.tint.g, t.tint.b + 2 * k);
+        }
       }
-      for (const m of pools) { m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; }
+      for (const m of pools) {
+        m.visible = m.count > 0;
+        // Only the part in use goes to the graphics chip.
+        if (m.count) for (const a of [m.instanceMatrix, m.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, m.count * a.itemSize); a.needsUpdate = true; }
+      }
     },
   };
 }

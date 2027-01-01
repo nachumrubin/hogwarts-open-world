@@ -127,7 +127,7 @@ def main(folder, out):
     facts = {}
     for k, tree in enumerate(order):
         sheet, x0 = TREES[tree]
-        for level, lod in enumerate((2, 3)):
+        for level, lod in enumerate((2, 3, 4)):
             parts = load(f"{folder}/{tree}/lod{lod}.glb")
             t = parts["trunk_static"]
             u = t["uv"][t["i"]].mean(1)[:, 0]
@@ -140,7 +140,7 @@ def main(folder, out):
             stub = .06 + .3 * np.clip(u / max(SOIL[tree][0], .2), 0, 1)
             t["uv"][:, 0] = np.where(inside, own + np.clip(w, .004, .996), (BARKS.index("oak2") if tree == "birch" else own) + stub) / len(BARKS)
             t["c"] = np.column_stack([t["c"] @ [.3, .6, .1], np.zeros((len(u), 2)), np.zeros(len(u))])
-            mesh(f"{tree}_{level}_bark", t, 0, False)
+            if level == 0: mesh(f"{tree}_{level}_bark", t, 0, False)
             if level == 0:
                 p = t["p"]
                 low = p[(p[:, 1] > 1) & (p[:, 1] < 1.9) & (np.hypot(p[:, 0], p[:, 2]) < 1.6)]
@@ -172,7 +172,13 @@ def main(folder, out):
             lit = (.5 + .5 * np.clip(rim, 0, 1) ** 1.4) * (.72 + .28 * rise) * np.sqrt(np.clip(m["c"] @ [.3, .6, .1], 0, 1))
             m["c"] = np.column_stack([lit, chance, twig, np.clip(r / 8, 0, 1)])
             m["uv"] = (np.clip(uv, 0, 1) + [k % 3, k // 3]) / [3, 2]
-            mesh(f"{tree}_{level}_leaf", m, 1, True)
+            if level == 0: mesh(f"{tree}_{level}_leaf", m, 1, True)
+            else:
+                # Further off wood and leaves are one shape, drawn in one go. A half marks the wood.
+                t["c"][:, 2] = .5
+                whole = {key: np.concatenate([t[key], m[key]]) for key in ("p", "n", "uv", "c")}
+                whole["i"] = np.concatenate([t["i"], m["i"] + len(t["p"])])
+                mesh(f"{tree}_{level}_tree", whole, 1, False)
             print(tree, level, len(t["i"]), "+", len(i))
     for im, kind in ((bark, "WEBP"), (bumps, "WEBP"), (leaves, "WEBP")):
         doc["images"].append(dict(bufferView=view(picture(im, kind)), mimeType="image/webp"))

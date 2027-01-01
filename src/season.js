@@ -119,10 +119,20 @@ const PHOTO = (kind) => `vec3 c_=texture2D(map,vMapUv).rgb;
  diffuseColor.a=1.;
  if(leaf_){${kind === "leaf" ? TURNED : "vec3 green_=vColor.rgb*vec3(1.35,1.05,.58);"}diffuseColor.rgb=c_.r*c_.r*green_*${kind === "leaf" ? "2.1" : "1.5"};}
  else{float w_=clamp((c_.g-.43)/.57,.36,1.);diffuseColor.rgb=w_*w_*${kind === "leaf" ? "(wood_>1.5?vec3(.8,.74,.66):vec3(.8,.7,.56))" : "(wood_>1.5?vec3(.9,.58,.4):vec3(.78,.62,.5))"};}`;
-const SPRAY = `if(vMapUv.y<.5&&vLeafy.y>yearly.y)discard;
+const SPRAY = `bool wood_=false;
+ #ifdef WHOLE
+ vec3 bark_=texture2D(wood,vMapUv).rgb;wood_=abs(vLeafy.z-.5)<.2;
+ #endif
+ if(!wood_&&vMapUv.y<.5&&vLeafy.y>yearly.y)discard;
  ${TURNED}
- if(vMapUv.y>.5){if(diffuseColor.a<.5)discard;green_=vColor.rgb*vec3(1.35,1.05,.58);}
- diffuseColor.rgb=vLeafy.z>.5?vec3(.12,.09,.06):diffuseColor.rgb*vLeafy.x*green_*(vMapUv.y>.5?1.9:2.1);`;
+ // Small in the picture, a sprig would fade away between its needles. It may not.
+ if(!wood_&&diffuseColor.a<mix(vMapUv.y>.5?.5:.42,.13,smoothstep(8.,70.,length(vViewPosition))))discard;
+ diffuseColor.a=1.;
+ if(vMapUv.y>.5)green_=vColor.rgb*vec3(1.35,1.05,.58);
+ diffuseColor.rgb=vLeafy.z>.7?vec3(.12,.09,.06):diffuseColor.rgb*vLeafy.x*green_*(vMapUv.y>.5?1.9:2.1);
+ #ifdef WHOLE
+ if(wood_)diffuseColor.rgb=mix(vec3(dot(bark_,vec3(.3,.6,.1))),bark_,.62)*.8*vLeafy.x;
+ #endif`;
 const OLD = `float old_=step(diffuseColor.b,diffuseColor.r*.97)*step(diffuseColor.r*1.1,diffuseColor.g);
  if(old_>.5&&hash_(floor(vMapUv*140.)+floor(hp.xz*.4))>.36+.64*yearly.y)discard;
  float dim_=dot(diffuseColor.rgb,vec3(.333)),kind_=hash_(floor(hp.xz/17.));
